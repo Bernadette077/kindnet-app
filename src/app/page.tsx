@@ -80,7 +80,10 @@ export default function LandingPage() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ margin: "-100px" }}
           transition={{ duration: 0.5 }}
-          whileHover={{ y: -8 }}
+          whileHover={{ 
+            y: [0, -15, 0],
+            transition: { duration: 2, repeat: Infinity, ease: "easeInOut" }
+          }}
           className="mb-6 cursor-default transition-all duration-300 ease-out"
         >
           <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight">
@@ -199,6 +202,10 @@ export default function LandingPage() {
               initial={{ opacity: 0, y: 30 }}
               whileInView={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.2, duration: 0.8 }}
+              whileHover={{ 
+                y: [0, -10, 0],
+                transition: { duration: 2, repeat: Infinity, ease: "easeInOut" }
+              }}
             >
               <h2 className="text-3xl md:text-5xl font-extrabold mb-4 tracking-tight text-white">
                 Features That <span className="text-[#B620C4]/60 drop-shadow-[0_0_15px_rgba(182,32,196,0.9)]">Make a Difference</span>
