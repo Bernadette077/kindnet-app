@@ -145,8 +145,6 @@ export default function LandingPage() {
             </Link>
           </div>
 
-        
-
         {/* The subtle Glassy Line - positioned perfectly at the bottom */}
         <div className="absolute bottom-0 left-8 right-8 h-[1px] bg-gradient-to-r from-transparent via-white/10 to-transparent" />
       </nav>
