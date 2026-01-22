@@ -1,9 +1,63 @@
 "use client"
-import { useState } from 'react'
-import Link from 'next/link'
+import { useState, useEffect } from 'react'
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion"
 import { Button } from "@/components/ui/button"
 import { ShieldCheck, BarChart3, Gift, Users, ChevronDown, Sparkles, Heart, X, Shield, Circle } from "lucide-react"
+import HowItWorks from "../components/ui/HowItWorks"
+import Link from 'next/link'
+
+const Portal = ({ children, onClose }: { children: React.ReactNode, onClose: () => void }) => {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+
+    // 1. Calculate the width of the scrollbar
+    const scrollBarWidth = window.innerWidth - document.documentElement.clientWidth;
+    
+    // 2. Lock the scroll
+    document.body.style.overflow = 'hidden';
+    
+    // 3. Add padding to the body so the content doesn't "jump"
+    document.body.style.paddingRight = `${scrollBarWidth}px`;
+    
+    return () => {
+      // 4. Reset everything when the popup closes
+      document.body.style.overflow = 'unset';
+      document.body.style.paddingRight = '0px';
+    };
+  }, []);
+
+  if (!mounted) return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[9999]">
+      {/* 1. The Backdrop (Now handles closing) */}
+      <motion.div 
+        initial={{ opacity: 0 }} 
+        animate={{ opacity: 1 }} 
+        exit={{ opacity: 0 }} 
+        onClick={onClose} // This is the magic line
+        className="absolute inset-0 bg-black/60 backdrop-blur-md cursor-pointer" 
+      />
+      
+      {/* 2. The Content Container (pointer-events-none so clicks pass through to backdrop) */}
+      <div className="absolute inset-0 flex items-center justify-center p-4 pointer-events-none">
+        {/* The actual Modal (pointer-events-auto so you can still click buttons inside) */}
+        <motion.div 
+          initial={{ opacity: 0, scale: 0.95, y: 20 }} 
+          animate={{ opacity: 1, scale: 1, y: 0 }} 
+          exit={{ opacity: 0, scale: 0.95, y: 20 }} 
+          className="w-full max-w-lg bg-zinc-900/95 border border-white/10 p-8 md:p-12 rounded-[40px] shadow-2xl backdrop-blur-2xl pointer-events-auto relative"
+        >
+          {children}
+        </motion.div>
+      </div>
+    </div>,
+    document.body
+  );
+};
 
 export default function LandingPage() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -23,6 +77,8 @@ export default function LandingPage() {
   ];
 
   return (
+    
+    // {Radial PurpleBackground - Hero Section }
     <div className="relative min-h-screen w-full bg-black text-white overflow-hidden font-sans">
 
       <style dangerouslySetInnerHTML={{ __html: `
@@ -48,6 +104,7 @@ export default function LandingPage() {
         }}
       />
 
+      {/* {Hero Section - Moving Animation} */}
       <div className="absolute top-40 left-[12%] animate-bounce duration-[4000ms] opacity-20">
         <Heart className="text-[#B620C4] h-8 w-8" />
       </div>
@@ -55,43 +112,56 @@ export default function LandingPage() {
         <Sparkles className="text-yellow-400 h-10 w-10" />
       </div>
 
-      <nav className="relative z-10 flex items-center justify-between px-8 py-6 max-w-7xl mx-auto">
+      {/* {Navbar Section} */}
+      <div className="fixed top-0 left-0 w-full z-[100] border-b border-white/5 bg-black/5 backdrop-blur-md">
+      <nav className="relative flex items-center justify-between px-8 py-3 max-w-7xl mx-auto">
         <div className="flex items-center gap-2 group cursor-pointer">
           <div className="h-8 w-8 rounded-full border-2 border-white/80 group-hover:border-purple-400 transition-colors shadow-[0_0_15px_rgba(182,32,196,0.5)]" />
-          <span className="text-2xl font-bold tracking-tight">KindNet.</span>
+          <span className="text-2xl font-bold tracking-tight text-white">KindNet.</span>
         </div>
+        
         <div className="flex items-center gap-4">
           <Link href="/login">
-            <Button variant="outline" className="rounded-full bg-white text-black hover:bg-gray-200 border-none px-6 transition-transform hover:scale-105">
+            <Button variant="outline" className="rounded-full bg-white text-black hover:bg-gray-200 border-none px-6 transition-transform hover:scale-105 h-9 text-sm">
               Sign In
             </Button>
           </Link>
           <Link href="/signup">
-            <Button variant="outline" className="rounded-full border-white/40 bg-transparent hover:bg-white/10 px-6 text-white transition-transform hover:scale-105">
+            <Button variant="outline" className="rounded-full border-white/40 bg-transparent hover:bg-white/10 px-6 text-white transition-transform hover:scale-105 h-9 text-sm">
               Sign Up
             </Button>
           </Link>
         </div>
-      </nav>
 
+        {/* The subtle Glassy Line - positioned perfectly at the bottom */}
+        <div className="absolute bottom-0 left-8 right-8 h-[1px] bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+      </nav>
+    </div>
+
+      {/* {Hero Section} */}
       <main className="relative z-10 flex flex-col items-center justify-center text-center px-4 pt-32 pb-64">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ margin: "-100px" }}
           transition={{ duration: 0.5 }}
-          whileHover={{ 
-            y: [0, -15, 0],
-            transition: { duration: 2, repeat: Infinity, ease: "easeInOut" }
-          }}
-          className="mb-6 cursor-default transition-all duration-300 ease-out"
+          className="mb-6 cursor-default"
         >
-          <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight">
-            <span className="block">Social Media That</span>
-            <span className="bg-gradient-to-r from-yellow-200 via-yellow-400 to-yellow-600 bg-clip-text text-transparent drop-shadow-[0_0_15px_rgba(250,204,21,0.3)] block">
-              Cares About You
-            </span>
-          </h1>
+          <motion.div
+            initial={{ y: 0 }}
+            whileHover={{ y: [0, -15, 0] }}
+            transition={{ 
+              y: { duration: 2, repeat: Infinity, ease: "easeInOut" },
+              default: { duration: 0.5, ease: "easeOut" } 
+            }}
+          >
+            <h1 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tighter text-white">
+              <span className="block">Social Media That</span>
+              <span className="bg-gradient-to-r from-yellow-200 via-yellow-400 to-yellow-600 bg-clip-text text-transparent drop-shadow-[0_0_15px_rgba(250,204,21,0.3)] block">
+                Cares About You
+              </span>
+            </h1>
+          </motion.div>
         </motion.div>
         
         <motion.p 
@@ -111,9 +181,7 @@ export default function LandingPage() {
           transition={{ duration: 0.8, delay: 0.3 }}
           className="flex flex-wrap justify-center gap-3"
         >
-          <Button className="rounded-full bg-white text-black hover:bg-gray-200 px-9 py-3 text-sm font-bold shadow-xl transition-all hover:shadow-purple-500/20">
-            Explore
-          </Button>
+          <Button className="rounded-full bg-white text-black hover:bg-gray-200 px-9 py-3 text-sm font-bold shadow-xl transition-all hover:shadow-purple-500/20">Explore</Button>
           <Button variant="outline" asChild className="rounded-full border-white/1000 bg-white/5 backdrop-blur-sm hover:bg-white/10 px-6 py-3 text-sm font-medium transition-all text-white">
             <a href="#features">Learn More</a>
           </Button>
@@ -128,172 +196,133 @@ export default function LandingPage() {
            <ChevronDown className="h-6 w-6 group-hover:text-purple-400 transition-colors" />
         </motion.div>
       </main>
+      
+      {/* {Feature Section} */}
+<section 
+  id="features" 
+  className="relative z-10 bg-[#09090b] pt-32 pb-40"
+  style={{
+    maskImage: 'linear-gradient(to bottom, transparent, black 150px)',
+    WebkitMaskImage: 'linear-gradient(to bottom, transparent, black 150px)'
+  }}
+>
+  {/* Background Elements - Kept as per your design */}
+  <div className="absolute inset-0 overflow-hidden pointer-events-none">
+    <motion.div animate={{ x: [0, 40, 0], y: [0, -50, 20, 0], rotate: 360, scale: [1, 1.2, 1], opacity: [0.1, 0.5, 0.7] }} transition={{ duration: 20, repeat: Infinity, ease: "linear" }} className="absolute top-20 right-[15%] z-0"><Circle className="text-yellow-400 h-16 w-16" /></motion.div>
+    <motion.div animate={{ x: [0, -30, 20, 0], y: [0, 40, -40, 0], scale: [1, 1.4, 1], opacity: [0.1, 0.6, 0.1] }} transition={{ duration: 12, repeat: Infinity, ease: "easeInOut" }} className="absolute top-40 left-[10%] z-0"><Shield className="text-green-400 h-8 w-8" /></motion.div>
+    <motion.div animate={{ x: [0, 50, -30, 0], y: [0, -60, 30, 0], rotate: -360, scale: [1, 1.3, 1], opacity: [0.1, 0.3, 0.1] }} transition={{ duration: 25, repeat: Infinity, ease: "linear" }} className="absolute top-[60%] right-[10%] z-0"><Shield className="text-blue-400 h-12 w-12" /></motion.div>
+    <motion.div animate={{ y: [50, -20, 50], scale: [1, 1.3, 1], opacity: [0.1, 0.35, 0.1] }} transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }} className="absolute bottom-30 left-[15%] z-0"><Heart className="text-[#B620C4] h-10 w-10" /></motion.div>
+  </div>
 
-      <section 
-        id="features" 
-        className="relative z-10 bg-[#09090b] pt-32 pb-40"
-        style={{
-          maskImage: 'linear-gradient(to bottom, transparent, black 150px)',
-          WebkitMaskImage: 'linear-gradient(to bottom, transparent, black 150px)'
+  <div className="max-w-7xl mx-auto text-center relative z-10 px-6">
+    {/* HEADER SECTION - Matches HowItWorks style */}
+    <motion.div 
+      initial={{ opacity: 0 }}
+      whileInView={{ opacity: 1 }}
+      viewport={{ margin: "-100px" }} 
+      transition={{ duration: 1 }}
+      className="mb-24"
+    >
+      <motion.div
+        initial={{ opacity: 0, y: 30 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.2, duration: 0.8 }}
+        whileHover={{ 
+          y: [0, -10, 0],
+          transition: { duration: 2, repeat: Infinity, ease: "easeInOut" }
         }}
       >
+        <h2 className="text-4xl md:text-5xl font-black text-white mb-6 tracking-tighter">
+          Features That <span className="bg-gradient-to-r from-[#B620C4] to-purple-400 bg-clip-text text-transparent">Make a Difference</span>
+        </h2>
+      </motion.div>
+      <p className="text-zinc-500 max-w-xl mx-auto text-lg leading-relaxed">
+        KindNet combines social connectivity with powerful safety tools to build a better web.
+      </p>
+    </motion.div>
+
+    {/* GRID SECTION */}
+    {/* GRID SECTION - Restored to your original center-aligned style */}
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 relative">
+      {features.map((feature, i) => (
         <motion.div 
-          animate={{ 
-            x: [0, 40, -0, 0], 
-            y: [0, -50, 20, 0], 
-            rotate: 360,
-            scale: [1, 1.2, 1],
-            opacity: [0.1, 0.5, 0.7] 
-          }}
-          transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
-          className="absolute top-20 right-[15%] z-0"
+          key={feature.id}
+          onClick={() => setSelectedId(feature.id)}
+          initial={{ opacity: 0, y: 50 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.8, delay: 0.1 * i, ease: "easeOut" }}
+          /* RESTORED: items-center for centering and p-8 for spacing */
+          className={`group p-8 rounded-[32px] border border-white/5 bg-white/[0.02] hover:bg-white/[0.05] transition-all duration-500 hover:-translate-y-4 cursor-pointer ${feature.border} text-center flex flex-col items-center relative z-20`}
         >
-          <Circle className="text-yellow-400 h-16 w-16" />
+          {/* Icon Container */}
+          <div className={`h-14 w-14 rounded-2xl ${feature.color} flex items-center justify-center mb-6 transition-all duration-500 group-hover:scale-110 group-hover:rotate-6 shadow-lg`}>
+            {feature.icon}
+          </div>
+
+          {/* Text Content - Restored to Center */}
+          <h3 className="text-xl font-bold mb-3 text-white group-hover:text-purple-300 transition-colors">
+            {feature.title}
+          </h3>
+          <p className="text-zinc-500 text-sm leading-relaxed mb-4">
+            {feature.desc}
+          </p>
+
+          {/* Action Text */}
+          <span className="text-xs font-bold text-white/40 uppercase tracking-widest group-hover:text-white transition-colors">
+            Read more +
+          </span>
         </motion.div>
+      ))}
+    </div>
+  </div>
 
-        <motion.div 
-          animate={{ 
-            x: [0, -30, 20, 0], 
-            y: [0, 40, -40, 0],
-            scale: [1, 1.4, 1], 
-            opacity: [0.1, 0.6, 0.1] 
-          }}
-          transition={{ duration: 12, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute top-40 left-[10%] z-0"
-        >
-          <Shield className="text-green-400 h-8 w-8" />
-        </motion.div>
+  {/* PORTAL POP-UP - Matches HowItWorks structure exactly */}
+  <AnimatePresence>
+    {selectedId && (
+      <Portal onClose={() => setSelectedId(null)}>
+        <div className="relative w-full max-w-lg mx-auto">
+          {/* Close Button */}
+          <button 
+            onClick={() => setSelectedId(null)} 
+            className="absolute top-0 right-0 p-2 rounded-full bg-white/5 hover:bg-white/10 transition-colors z-50"
+          >
+            <X className="w-5 h-5 text-white/50" />
+          </button>
 
-        <motion.div 
-          animate={{ 
-            x: [0, 50, -30, 0], 
-            y: [0, -60, 30, 0], 
-            rotate: -360,
-            scale: [1, 1.3, 1],
-            opacity: [0.1, 0.3, 0.1]
-          }}
-          transition={{ duration: 25, repeat: Infinity, ease: "linear" }}
-          className="absolute top-[60%] right-[10%] z-0"
-        >
-          <Shield className="text-blue-400 h-12 w-12" />
-        </motion.div>
-
-        <motion.div 
-          animate={{ 
-            y: [50, -20, 50], 
-            scale: [1, 1.3, 1],
-            opacity: [0.1, 0.35, 0.1]
-          }}
-          transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute bottom-30 left-[15%] z-0"
-        >
-          <Heart className="text-[#B620C4] h-10 w-10" />
-        </motion.div>
-
-        <motion.div 
-          initial={{ opacity: 0 }}
-          whileInView={{ opacity: 1 }}
-          viewport={{ margin: "-100px" }} 
-          transition={{ duration: 1 }}
-          className="relative z-10 px-6 md:px-20 text-white"
-        >
-          <div className="max-w-7xl mx-auto text-center">
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2, duration: 0.8 }}
-              whileHover={{ 
-                y: [0, -10, 0],
-                transition: { duration: 2, repeat: Infinity, ease: "easeInOut" }
-              }}
-            >
-              <h2 className="text-3xl md:text-5xl font-extrabold mb-4 tracking-tight text-white">
-                Features That <span className="text-[#B620C4]/60 drop-shadow-[0_0_15px_rgba(182,32,196,0.9)]">Make a Difference</span>
-              </h2>
-              
-              <p className="text-zinc-500 max-w-2xl mx-auto mb-20 text-sm md:text-base leading-relaxed">
-                KindNet combines social connectivity with powerful safety tools to build a better web.
-              </p>
-            </motion.div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              {features.map((feature, i) => (
-                <motion.div 
-                  key={feature.id}
-                  onClick={() => setSelectedId(feature.id)}
-                  initial={{ opacity: 0, y: 50 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.8, delay: 0.1 * i, ease: "easeOut" }}
-                  className={`group p-8 rounded-[32px] border border-white/5 bg-white/[0.02] hover:bg-white/[0.05] transition-all duration-500 hover:-translate-y-4 cursor-pointer ${feature.border} text-left relative z-20`}
-                >
-                  <div className={`h-14 w-14 rounded-2xl ${feature.color} flex items-center justify-center mb-6 transition-all duration-500 group-hover:scale-110 group-hover:rotate-6`}>
-                    {feature.icon}
-                  </div>
-                  <h3 className="text-xl font-bold mb-3 text-white group-hover:text-purple-300 transition-colors">
-                    {feature.title}
-                  </h3>
-                  <p className="text-zinc-500 text-sm leading-relaxed mb-4">
-                    {feature.desc}
-                  </p>
-                  <span className="text-xs font-bold text-white/40 uppercase tracking-widest group-hover:text-white transition-colors">
-                    Read more +
-                  </span>
-                </motion.div>
-              ))}
+          {/* Feature Icon */}
+          <div className={`w-16 h-16 rounded-2xl ${features.find(f => f.id === selectedId)?.color} flex items-center justify-center mb-6 shadow-lg`}>
+            <div className="text-white">
+              {features.find(f => f.id === selectedId)?.icon}
             </div>
           </div>
-        </motion.div>
 
-        <AnimatePresence>
-          {selectedId && (
-            <>
-              <motion.div 
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                onClick={() => setSelectedId(null)}
-                className="fixed inset-0 bg-black/60 backdrop-blur-md z-[100]"
-              />
-              
-              <div className="fixed inset-0 z-[101] flex items-center justify-center p-4 pointer-events-none">
-                <motion.div 
-                  initial={{ opacity: 0, scale: 0.95, y: 20 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                  className="w-full max-w-lg bg-zinc-900/95 border border-white/10 p-8 md:p-12 rounded-[40px] shadow-2xl backdrop-blur-2xl pointer-events-auto relative"
-                >
-                  <button 
-                    onClick={() => setSelectedId(null)}
-                    className="absolute top-6 right-6 p-2 rounded-full bg-white/5 hover:bg-white/10"
-                  >
-                    <X className="w-5 h-5 text-white/50" />
-                  </button>
+          {/* Content */}
+          <div className="text-xs font-bold text-white/30 mb-2 uppercase tracking-widest">
+            Feature Detail
+          </div>
 
-                  <div className={`h-16 w-16 rounded-2xl mb-8 flex items-center justify-center ${features.find(f => f.id === selectedId)?.color}`}>
-                    {features.find(f => f.id === selectedId)?.icon}
-                  </div>
+          <h2 className="text-2xl font-bold mb-4 text-white">
+            {features.find(f => f.id === selectedId)?.title}
+          </h2>
 
-                  <h2 className="text-3xl font-bold mb-4 text-white">
-                    {features.find(f => f.id === selectedId)?.title}
-                  </h2>
-                  
-                  <p className="text-zinc-400 text-lg leading-relaxed mb-8">
-                    {features.find(f => f.id === selectedId)?.longDesc}
-                  </p>
+          <p className="text-zinc-400 text-base leading-relaxed mb-8">
+            {features.find(f => f.id === selectedId)?.longDesc}
+          </p>
 
-                  <Button 
-                    onClick={() => setSelectedId(null)}
-                    className="w-full rounded-full bg-white text-black hover:bg-zinc-200 py-6 text-base font-bold"
-                  >
-                    Close
-                  </Button>
-                </motion.div>
-              </div>
-            </>
-          )}
-        </AnimatePresence>
-      </section>
+          <Button 
+            onClick={() => setSelectedId(null)} 
+            className="w-full rounded-2xl bg-white text-black hover:bg-zinc-200 py-6 text-sm font-bold shadow-xl"
+          >
+            Got it
+          </Button>
+        </div>
+      </Portal>
+    )}
+  </AnimatePresence>
+</section>
+          
+      <HowItWorks />
     </div>
   )
 }
