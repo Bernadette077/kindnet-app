@@ -106,7 +106,7 @@ export default function LandingPage() {
       />
 
       {/* {Hero Section - Moving Animation} */}
-      <div className="absolute top-40 left-[12%] animate-bounce duration-[4000ms] opacity-20">
+      <div className="absolute top-40 left-[12%] animate-bounce duration-[4000ms] opacity-60">
         <Heart className="text-[#B620C4] h-8 w-8" />
       </div>
       <div className="absolute top-60 right-[18%] animate-pulse opacity-20">
