@@ -6,7 +6,7 @@ import {
   Home, Users, BarChart2, Heart, Bell, Search, 
   MoreHorizontal, Image, Video, X 
 } from 'lucide-react';
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ui/(LandingPage)/button";
 
 export default function DashboardPage() {
   const pathname = usePathname();

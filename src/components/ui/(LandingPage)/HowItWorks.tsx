@@ -3,7 +3,7 @@ import { useState, useRef, useEffect } from 'react'
 import { createPortal } from "react-dom"
 import { motion, AnimatePresence, useMotionValue, useSpring } from "framer-motion"
 import { MessageSquare, ShieldCheck, Sparkles, X } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/ui/(LandingPage)/button"
 
 // --- PORTAL COMPONENT WITH SCROLL STABILITY ---
 const Portal = ({ children, onClose }: { children: React.ReactNode; onClose: () => void }) => {

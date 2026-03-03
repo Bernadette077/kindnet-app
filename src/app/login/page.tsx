@@ -4,9 +4,9 @@ import { useActionState } from 'react'
 import { login } from './action'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { Button } from "@/components/ui/(LandingPage)/button"
+import { Input } from "@/components/ui/(LandingPage)/input"
+import { Label } from "@/components/ui/(LandingPage)/label"
 import { ArrowLeft } from 'lucide-react'
 
 export default function LoginPage() {
@@ -16,8 +16,16 @@ export default function LoginPage() {
     <div className="relative min-h-screen w-full bg-[#09090b] flex items-center justify-center px-4 overflow-hidden font-sans">
       
       {/* 1. Background Orbs (Matching Landing Page) */}
-      <div className="absolute top-[-10%] left-[-10%] w-[500px] h-[500px] bg-[#B620C4] opacity-20 blur-[120px] rounded-full pointer-events-none" />
-      <div className="absolute bottom-[-10%] right-[-10%] w-[400px] h-[400px] bg-purple-600 opacity-10 blur-[100px] rounded-full pointer-events-none" />
+      <div className="absolute top-[-10%] left-[-10%] w-[500px] h-[500px] bg-[#B620C4] opacity-30 blur-[120px] rounded-full pointer-events-none" />
+      <div className="absolute bottom-[-10%] right-[-10%] w-[400px] h-[400px] bg-purple-600 opacity-40 blur-[100px] rounded-full pointer-events-none" />
+
+      {/* NEW: Light purple gradient behind the box that disappears on small screens */}
+      <div 
+        className="absolute w-[600px] h-[600px] rounded-full pointer-events-none 
+                   bg-[radial-gradient(circle,rgba(182,32,196,0.15)_0%,rgba(182,32,196,0)_70%)] 
+                   blur-3xl transition-opacity duration-500
+                   opacity-0 md:opacity-40 lg:opacity-100" 
+      />
 
       {/* 2. Back to Home Link */}
       <Link href="/" className="absolute top-8 left-8 flex items-center gap-2 text-white/40 hover:text-white transition-colors text-xs font-bold uppercase tracking-widest">
@@ -34,14 +42,13 @@ export default function LoginPage() {
         <div className="bg-white/[0.03] backdrop-blur-xl border border-white/10 p-8 md:p-10 rounded-[2rem] shadow-2xl">
           
           <div className="text-center mb-10">
-             <div className="h-10 w-10 rounded-full border-2 border-[#B620C4] mx-auto mb-4 shadow-[0_0_15px_rgba(182,32,196,0.4)]" />
              <h1 className="text-3xl font-black tracking-tighter text-white mb-2">Welcome Back</h1>
              <p className="text-white/40 text-sm">Continue your journey with KindNet</p>
           </div>
 
           <form action={formAction} className="space-y-6">
             {state?.error && (
-              <p className="text-xs font-bold text-red-400 text-center bg-red-400/10 p-3 rounded-xl border border-red-400/20">
+              <p className="text-xs font-bold text-red-400 text-center bg-red-400/10 p-3 rounded-xl border border-red-400/50">
                 {state.error}
               </p>
             )}

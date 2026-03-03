@@ -4,9 +4,9 @@ import { useActionState } from 'react'
 import { register } from './action' // Assuming you'll have a register action
 import Link from 'next/link'
 import { motion } from 'framer-motion'
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { Button } from "@/components/ui/(LandingPage)/button"
+import { Input } from "@/components/ui/(LandingPage)/input"
+import { Label } from "@/components/ui/(LandingPage)/label"
 import { ArrowLeft, UserCircle2 } from 'lucide-react'
 
 export default function RegisterPage() {

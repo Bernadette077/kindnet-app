@@ -2,10 +2,10 @@
 import { useState, useEffect } from 'react'
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/ui/(LandingPage)/button"
 import { ShieldCheck, BarChart3, Gift, Users, ChevronDown, Sparkles, Heart, X, Shield, Circle } from "lucide-react"
-import HowItWorks from "../components/ui/HowItWorks"
-import LandingAction from '@/components/ui/LandingAction';
+import HowItWorks from "../components/ui/(LandingPage)/HowItWorks"
+import LandingAction from '@/components/ui/(LandingPage)/LandingAction';
 import Link from 'next/link'
 
 const Portal = ({ children, onClose }: { children: React.ReactNode, onClose: () => void }) => {
@@ -117,7 +117,7 @@ export default function LandingPage() {
       <div className="fixed top-0 left-0 w-full z-[100] border-b border-white/5 bg-black/5 backdrop-blur-md">
       <nav className="relative flex items-center justify-between px-8 py-3 max-w-7xl mx-auto">
         <div className="flex items-center gap-2 group cursor-pointer">
-          <div className="h-8 w-8 rounded-full border-2 border-white/80 group-hover:border-purple-400 transition-colors shadow-[0_0_15px_rgba(182,32,196,0.5)]" />
+          {/* <div className="h-8 w-8 rounded-full border-2 border-white/80 group-hover:border-purple-400 transition-colors shadow-[0_0_15px_rgba(182,32,196,0.5)]" /> */}
           <span className="text-xl font-bold tracking-tight text-white/90">KindNet.</span>
         </div>
 
@@ -129,12 +129,12 @@ export default function LandingPage() {
         </div> */}
         
         <div className="flex items-center gap-8">
-            <Link 
+            {/* <Link 
               href="/register" 
               className="text-xs font-bold uppercase tracking-widest text-white/40 hover:text-white transition-colors"
             >
               Register
-            </Link>
+            </Link> */}
             <Link href="/login">
               <Button 
                 variant="outline" 
