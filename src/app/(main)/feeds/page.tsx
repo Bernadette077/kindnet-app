@@ -258,7 +258,8 @@ export default function DashboardPage() {
 
               return (
                 <PostCard 
-                  key={post.post_id || index} 
+                  key={post.post_id || index}
+                  post_id={post.post_id}
                   author={fullName} // Displays "First Last"
                   username={username} // Make sure your PostCard component accepts this prop!
                   timestamp={new Date(post.created_at).toLocaleDateString()}
