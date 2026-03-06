@@ -1,15 +1,32 @@
 'use client'
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Navbar from "@/components/ui/(SocialApp)/Navbar";
 import CommentDrawer from "@/components/ui/(SocialApp)/CommentDrawer";
+import CreatePostModal from "@/components/ui/(SocialApp)/CreatePostModel";
+import { useRouter } from 'next/navigation';
+import PostCard from "@/components/ui/(SocialApp)/PostCard";
+import { createPost } from './actions'; 
+import { createClient } from '../../../../utils/supabase/client'; 
 
 import { 
-  Heart, MoreHorizontal, MessageCircle, Send, Bookmark, Image, Smile, SendHorizonal
+  Heart, MoreHorizontal, MessageCircle, Bookmark, Image as ImageIcon, Smile
 } from 'lucide-react';
 
 export default function DashboardPage() {
-  const pfp = "https://wallpaperaccess.com/full/1128330.jpg";
+  // const pfp = "https://wallpaperaccess.com/full/1128330.jpg";
+  const supabase = createClient();
+  const router = useRouter(); // 2. INITIALIZE THIS
+
+  // --- STATE MANAGEMENT ---
+  const [user, setUser] = useState<any>(null); // New state for session
+  const [posts, setPosts] = useState<any[]>([]); // New state for real feed
+
   const [postText, setPostText] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isPostModalOpen, setIsPostModalOpen] = useState(false);
+  const [selectedImage, setSelectedImage] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
 
   const [isCommentsOpen, setIsCommentsOpen] = useState(false);
   const [selectedAuthor, setSelectedAuthor] = useState('');
@@ -19,36 +36,169 @@ export default function DashboardPage() {
     setIsCommentsOpen(true);
   };
 
+  // 1. IDENTIFY SESSION & FETCH POSTS
+  useEffect(() => {
+  
+  // Check initial session immediately
+    const checkInitialSession = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        router.push('/login'); // Kicks them out if no session exists on load
+      }
+    };
+    checkInitialSession();
+  
+  // Listen for changes (like deleting the cookie/logging out)
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session) {
+        setUser(session.user);
+      } else {
+        setUser(null);
+        router.push('/login'); // 3. ADD THIS: Kicks them out if session is lost
+      }
+      fetchPosts();
+    });
+    
+  // 2. Real-time listener for new posts (keep your existing logic here)
+  const channel = supabase
+    .channel('schema-db-changes')
+    .on('postgres_changes', { 
+      event: 'INSERT', 
+      schema: 'public', 
+      table: 'posts' 
+    }, () => {
+      fetchPosts();
+    })
+    .subscribe();
+
+  // Cleanup both subscriptions on unmount
+  return () => {
+    subscription.unsubscribe();
+    supabase.removeChannel(channel);
+  };
+}, []);
+
+    // --- ADD THIS FUNCTION HERE ---
+    const fetchPosts = async () => {
+    const { data, error } = await supabase
+      .from('posts')
+      .select(`
+        *,
+        profiles:author_id (
+          first_name,
+          last_name,
+          account_tag
+        )
+      `)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      console.error("Supabase Error:", error.message);
+    } else {
+      setPosts(data);
+    }
+  };
+
+  // --- REFINED UPLOAD & POST LOGIC ---
+  const handlePostSubmit = async () => {
+    if (!postText.trim() && !selectedImage) return;
+    setIsSubmitting(true);
+
+    try {
+      let imageUrl = null;
+
+      if (selectedImage) {
+        const fileExt = selectedImage.name.split('.').pop();
+        const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`;
+        const filePath = `post-images/${fileName}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from('posts')
+          .upload(filePath, selectedImage);
+
+        if (uploadError) throw uploadError;
+
+        const { data: urlData } = supabase.storage
+          .from('posts')
+          .getPublicUrl(filePath);
+        
+        imageUrl = urlData.publicUrl;
+      }
+
+      // Pass the user's name or email so the DB can save it
+      const authorName = user?.user_metadata?.full_name || user?.email || "User";
+      const result = await createPost(postText, imageUrl, authorName);
+      
+      if (result?.error) {
+        alert(result.error);
+      } else {
+        setPostText('');
+        setSelectedImage(null);
+        setPreviewUrl(null);
+        setIsPostModalOpen(false);
+        setShowEmojiPicker(false);
+        fetchPosts(); // Refresh feed manually just in case
+      }
+    } catch (error) {
+      console.error("Critical Post Error:", error);
+      alert("Could not create post.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const addEmoji = (emoji: string) => {
+    setPostText(prev => prev + emoji);
+  };
+
+  // Helper for dynamic user info
+  const userDisplayName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || "User";
+  const userPfp = user?.user_metadata?.avatar_url || "https://wallpaperaccess.com/full/1128330.jpg";
+
   return (
-    // Changed bg-black to #050505 for better gradient blending
-    <div className="min-h-screen bg-[#050505] text-white font-sans selection:bg-[#B620C4]/50 relative overflow-x-hidden">
+    // <div className="min-h-screen bg-[#050505] text-white font-sans selection:bg-[#B620C4]/50 relative overflow-x-hidden">
+    <div className="min-h-screen bg-[#050505] text-white font-sans relative overflow-x-hidden">
+      
+      {/* --- MODAL COMPONENT --- */}
+      <CreatePostModal 
+        isOpen={isPostModalOpen}
+        onClose={() => setIsPostModalOpen(false)}
+        postText={postText}
+        setPostText={setPostText}
+        previewUrl={previewUrl}
+        setPreviewUrl={setPreviewUrl}
+        setSelectedImage={setSelectedImage}
+        handlePostSubmit={handlePostSubmit}
+        isSubmitting={isSubmitting}
+        pfp={userPfp}
+        addEmoji={addEmoji}
+        showEmojiPicker={showEmojiPicker}
+        setShowEmojiPicker={setShowEmojiPicker}
+      />
 
       {/* --- AMBIENT BACKGROUND ORBS --- */}
       <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
-        {/* Top Left Orb */}
-        <div className="absolute top-[-10%] left-[-10%] w-[600px] h-[600px] bg-[#B620C4] opacity-[0.1] blur-[120px] rounded-full" />
-        {/* Bottom Right Orb */}
-        <div className="absolute bottom-[-10%] right-[-10%] w-[500px] h-[500px] bg-purple-900 opacity-[0.1] blur-[100px] rounded-full" />
+        <div className="absolute top-[-40%] left-[-10%] w-[600px] h-[600px] bg-[#B620C4] opacity-[0.2] blur-[120px] rounded-full" />
+        <div className="absolute bottom-[-40%] right-[-10%] w-[500px] h-[500px] bg-purple-900 opacity-[0.3] blur-[100px] rounded-full" />
       </div>
 
       <div className="relative z-10">
         <Navbar/>
 
-        {/* --- MAIN LAYOUT --- */}
         <div className="max-w-[1200px] mx-auto pt-24 pb-10 px-4 flex flex-row justify-center gap-8">
           
           {/* LEFT COLUMN: USER PROFILE */}
           <aside className="hidden lg:block w-[280px] shrink-0">
-            <div className="sticky top-24 bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-white/5 p-6 text-center">
+            <div className="sticky top-24 bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-6 text-center">
               <div className="relative inline-block mb-4">
                 <img 
-                  src={pfp} 
-                  className="w-20 h-20 rounded-full object-cover border-2 border-[#B620C4] p-1" 
-                  alt="Profile" 
+                  src={userPfp} 
+                  className="w-20 h-20 rounded-full mx-auto object-cover border-2 border-[#B620C4] p-1 mb-4" 
+                alt="Profile" 
                 />
               </div>
-              <h3 className="font-bold text-lg leading-tight">Pheobe James</h3>
-              <p className="text-gray-500 text-sm mb-4">@pheobe</p>
+              <h3 className="font-bold text-lg">{userDisplayName}</h3>
+              <p className="text-gray-500 text-sm mb-4">@{userDisplayName.toLowerCase().replace(/\s/g, '')}</p>
               
               <div className="flex justify-around px-2 mb-6 border-t border-white/5 py-4">
                 <div className="text-center">
@@ -72,84 +222,72 @@ export default function DashboardPage() {
           </aside>
 
           {/* MIDDLE COLUMN: FEED */}
-          <main className="w-full max-w-[600px] space-y-6">
+          <main className="w-full max-w-[450px] space-y-6">
             
-            {/* CREATE POST BOX */}
-            <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-white/5 p-4">
+            <div 
+              className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-4 cursor-pointer hover:bg-[#1a1a1a] transition-all group"
+              onClick={() => setIsPostModalOpen(true)}
+            >
               <div className="flex gap-4">
-                <img src={pfp} className="w-10 h-10 rounded-full object-cover" alt="" />
-                <div className="flex-1 bg-black/40 border border-white/5 rounded-xl px-4 py-2 flex items-center">
-                  <input 
-                    type="text" 
-                    value={postText}
-                    onChange={(e) => setPostText(e.target.value)}
-                    placeholder="What's on your mind?" 
-                    className="bg-transparent border-none outline-none focus:ring-0 w-full text-sm placeholder:text-gray-600 px-2 py-1"
-                  />
+                <img src={userPfp} className="w-10 h-10 rounded-full object-cover" alt="" />
+                <div className="flex-1 bg-black/40 border border-white/5 rounded-full px-4 py-2 flex items-center">
+                  <span className="text-sm text-gray-500">What's on your mind, {userDisplayName}?</span>
                 </div>
               </div>
               <div className="flex justify-between mt-4 pt-3 border-t border-white/5">
                 <div className="flex gap-4">
-                  <button className="flex items-center gap-2 text-xs font-bold text-gray-500 hover:text-white transition-colors">
-                    <Image size={16} className="text-[#B620C4]" /> Photo
-                  </button>
-                  <button className="flex items-center gap-2 text-xs font-bold text-gray-500 hover:text-white transition-colors">
+                  <div className="flex items-center gap-2 text-xs font-bold text-gray-500 group-hover:text-white transition-colors">
+                    <ImageIcon size={16} className="text-[#B620C4]" /> Photo
+                  </div>
+                  <div className="flex items-center gap-2 text-xs font-bold text-gray-500 group-hover:text-white transition-colors">
                     <Smile size={16} className="text-yellow-500" /> Emoji
-                  </button>
+                  </div>
                 </div>
-                <button className="bg-[#B620C4] p-2 rounded-lg hover:scale-105 transition-transform shadow-lg shadow-[#B620C4]/20">
-                  <SendHorizonal size={16} />
-                </button>
               </div>
             </div>
 
-            <PostCard 
-              author="Pheobe James"
-              onOpenComments={() => handleOpenComments("Pheobe James")} 
-              image="https://images.unsplash.com/photo-1517841905240-472988babdf9?w=800&q=80"
-              likes={1}
-              comments={0}
-            />
-            <PostCard 
-              author="Jane Doe" 
-              timestamp="25 days ago"
-              caption="Spent the afternoon in Monaco and i must say their coffee are really good."
-              image="https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?w=800&q=80"
-              likes={42}
-              comments={12}
-              onOpenComments={() => handleOpenComments("Jane Doe")}
-            />
+            {/* DYNAMIC FEED */}
+            {posts.map((post, index) => {
+              // 1. Combine First and Last name from the joined profiles table
+              const firstName = post.profiles?.first_name || "";
+              const lastName = post.profiles?.last_name || "";
+              const fullName = (firstName || lastName) ? `${firstName} ${lastName}` : "Anonymous";
+              
+              // 2. Get the account tag (username)
+              const username = post.profiles?.account_tag ? `@${post.profiles.account_tag}` : "";
+
+              return (
+                <PostCard 
+                  key={post.post_id || index} 
+                  author={fullName} // Displays "First Last"
+                  username={username} // Make sure your PostCard component accepts this prop!
+                  timestamp={new Date(post.created_at).toLocaleDateString()}
+                  caption={post.caption} 
+                  image={post.image_url}
+                  likes={post.likes_count || 0}
+                  comments={post.comments_count || 0}
+                  onOpenComments={() => handleOpenComments(fullName)}
+                />
+              );
+            })}
           </main>
 
-          {/* RIGHT COLUMN: STICKY SIDEBAR */}
+          {/* RIGHT COLUMN: SIDEBAR */}
           <aside className="hidden xl:block w-[300px] shrink-0">
             <div className="sticky top-24 space-y-6">
-              <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-white/5 p-5">
-                <div className="flex items-center justify-between mb-4">
-                    <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest">Friend Request</h4>
-                    <button className="text-[10px] font-bold text-[#B620C4] hover:underline">See All</button>
-                </div>
+              <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-5">
+                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-4 text-gray-400">Friend Request</h4>
                 <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-gray-800 rounded-full flex items-center justify-center overflow-hidden shrink-0 border border-white/5">
-                      <img src="https://i.pravatar.cc/150?u=egbon" className="w-full h-full object-cover" alt="Egbon" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <h4 className="font-bold text-xs truncate text-white">Egbon Emmanuel</h4>
-                      <p className="text-gray-500 text-[10px] truncate">@egbontech</p>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <button className="p-1.5 bg-[#B620C4]/10 hover:bg-[#B620C4] text-[#B620C4] hover:text-white rounded-lg transition-all border border-[#B620C4]/20">
-                          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                      </button>
-                      <button className="p-1.5 bg-gray-800/50 hover:bg-red-500/20 text-gray-400 hover:text-red-500 rounded-lg transition-all border border-white/5">
-                          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                      </button>
-                    </div>
+                  <img src="https://i.pravatar.cc/150?u=egbon" className="w-10 h-10 rounded-full object-cover border border-gray-800" alt="" />
+                  <div className="flex-1 min-w-0">
+                    <h4 className="font-bold text-xs text-white truncate">Egbon Emmanuel</h4>
+                    <p className="text-gray-500 text-[10px] truncate">@egbontech</p>
+                  </div>
                 </div>
               </div>
-
-              <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-white/5 p-5">
-                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-4">Suggestions</h4>
+              
+              <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-5">
+                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-4 text-gray-400">Suggestions</h4>
                 <div className="space-y-4">
                     <SuggestionItem name="John Doe" handle="@john" />
                     <SuggestionItem name="Bernard Yeap" handle="@BERNARD_YPC" />
@@ -169,52 +307,11 @@ export default function DashboardPage() {
   );
 }
 
-// --- REUSABLE COMPONENTS ---
-function PostCard({ author, timestamp, caption, image, likes, comments, onOpenComments }: any) {
-  return (
-    <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-white/5 overflow-hidden shadow-xl">
-      <div className="p-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-full bg-[#B620C4]/20 border border-[#B620C4]/30 overflow-hidden">
-            <img src={`https://i.pravatar.cc/150?u=${author}`} alt="" className="w-full h-full object-cover" />
-          </div>
-          <div>
-            <p className="text-sm font-bold text-white">{author}</p>
-            {timestamp && <p className="text-[10px] text-[#B620C4] font-bold uppercase tracking-tight">{timestamp}</p>}
-          </div>
-        </div>
-        <MoreHorizontal className="text-gray-500 hover:text-white cursor-pointer" size={20} />
-      </div>
-
-      {caption && <p className="px-4 pb-4 text-sm text-gray-300 leading-relaxed font-medium">{caption}</p>}
-
-      <div className="relative border-y border-white/5">
-        <img src={image} className="w-full h-auto max-h-[600px] object-cover" alt="Post content" />
-      </div>
-
-      <div className="p-4">
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-5">
-            <Heart size={22} className="hover:text-red-500 text-gray-400 cursor-pointer transition-colors" />
-            <MessageCircle size={22} className="hover:text-[#B620C4] text-gray-400 cursor-pointer transition-colors" onClick={onOpenComments} />
-            <Send size={22} className="hover:text-white text-gray-400 cursor-pointer transition-colors" />
-          </div>
-          <Bookmark size={22} className="hover:text-white text-gray-400 cursor-pointer transition-colors" />
-        </div>
-        <p className="text-sm font-bold mb-1">{likes} likes</p>
-        <p className="text-xs text-gray-500 cursor-pointer hover:underline hover:text-[#B620C4]" onClick={onOpenComments}>
-          View all {comments} comments
-        </p>
-      </div>
-    </div>
-  );
-}
-
 function SuggestionItem({ name, handle }: any) {
   return (
-    <div className="flex items-center justify-between group">
+    <div className="flex items-center justify-between group cursor-pointer">
       <div className="flex items-center gap-3">
-        <div className="w-9 h-9 rounded-full bg-gray-800 border border-white/5 overflow-hidden">
+        <div className="w-9 h-9 rounded-full bg-gray-800 border border-gray-800 overflow-hidden group-hover:border-[#B620C4]/50 transition-colors">
            <img src={`https://i.pravatar.cc/150?u=${name}`} alt="" />
         </div>
         <div className="min-w-0">
@@ -222,9 +319,7 @@ function SuggestionItem({ name, handle }: any) {
           <p className="text-[10px] text-gray-500 truncate uppercase tracking-tighter">{handle}</p>
         </div>
       </div>
-      <button className="text-[10px] font-bold text-[#B620C4] hover:text-white transition-colors uppercase">
-        Add
-      </button>
+      <button className="text-[10px] font-bold text-[#B620C4] hover:text-white transition-colors uppercase">Add</button>
     </div>
   );
 }

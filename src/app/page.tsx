@@ -85,7 +85,7 @@ export default function LandingPage() {
       <style dangerouslySetInnerHTML={{ __html: `
         @keyframes slow-pulse {
           0%, 100% { opacity: 0.4; transform: translateX(-50%) scale(1); }
-          50% { opacity: 0.6; transform: translateX(-50%) scale(1.1); }
+          50% { opacity: 0.8; transform: translateX(-50%) scale(1.1); }
         }
         @keyframes slow-spin {
           from { transform: rotate(0deg); }

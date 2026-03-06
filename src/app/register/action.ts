@@ -1,33 +1,69 @@
-'use client' // If this is a server action file, use 'use server' at the top instead
+'use server'
 
+import { createClient } from '../../../utils/supabase/server'
 import { redirect } from 'next/navigation'
 
+// --- REGISTER ACTION ---
 export async function register(prevState: any, formData: FormData) {
-  // 1. Extract the data from the form
-  const username = formData.get('username')
-  const email = formData.get('email')
-  const password = formData.get('password')
+  const supabase = await createClient()
 
-  // 2. Simple Validation Logic
-  if (!username || !email || !password) {
-    return { error: "All fields are required." }
+  const email = formData.get('email') as string
+  const password = formData.get('password') as string
+  const username = formData.get('username') as string
+  const firstName = formData.get('firstName') as string
+  const lastName = formData.get('lastName') as string
+  const day = formData.get('dob_day') as string
+  const month = formData.get('dob_month') as string
+  const year = formData.get('dob_year') as string
+
+  if (!email || !password || !username) {
+    return { error: "Required fields are missing." }
   }
 
-  if (password.toString().length < 6) {
-    return { error: "Password must be at least 6 characters long." }
+  const { data: authData, error: authError } = await supabase.auth.signUp({
+    email,
+    password,
+  })
+
+  if (authError) return { error: authError.message }
+
+  if (authData.user) {
+    const { error: profileError } = await supabase
+      .from('profiles')
+      .insert([
+        {
+          id: authData.user.id,
+          first_name: firstName,
+          last_name: lastName,
+          account_tag: username,
+          dob_day: parseInt(day),
+          dob_month: month,
+          dob_year: parseInt(year),
+        },
+      ])
+
+    if (profileError) return { error: profileError.message }
   }
 
-  try {
-    // 3. DATABASE LOGIC (This is where you'll eventually add your Prisma/Supabase code)
-    console.log("Registering user:", { username, email })
-    
-    // For now, we simulate a successful save to the database
-    // await db.user.create({ data: { username, email, password } })
-
-  } catch (err) {
-    return { error: "Something went wrong. Please try again." }
-  }
-
-  // 4. Redirect to login after successful registration
   redirect('/login')
+}
+
+// --- LOGIN ACTION ---
+export async function login(prevState: any, formData: FormData) {
+  const supabase = await createClient()
+
+  const email = formData.get('email') as string
+  const password = formData.get('password') as string
+
+  const { error } = await supabase.auth.signInWithPassword({
+    email,
+    password,
+  })
+
+  if (error) {
+    return { error: "Invalid login credentials." }
+  }
+
+  // On success, send them to the main app feed
+  redirect('/feeds') 
 }
