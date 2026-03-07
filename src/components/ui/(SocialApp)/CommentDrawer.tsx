@@ -1,271 +1,266 @@
 'use client'
 import React, { useState, useEffect, useRef } from 'react';
 import ToxicityScore from './ToxicityScore';
-import { X, Heart, MessageCircle, Send, Bookmark, MoreHorizontal, Smile, Flag, Link, Share2 } from 'lucide-react';
+import { X, Heart, MessageCircle, Smile, Loader2 } from 'lucide-react';
+import { createClient } from '../../../../utils/supabase/client';
 
 interface Comment {
-  id: number;
-  user: string;
-  text: string;
-  time: string;
-  avatar: string;
-  isLiked: boolean;
-  replies?: Comment[]; 
+  comment_id: string;
+  post_id: string;
+  author_id: string;
+  content: string;
+  created_at: string;
+  parent_id: string | null;
+  profiles: {
+    account_tag: string; // Updated to match your profiles table schema
+    first_name?: string;
+    last_name?: string;
+  };
 }
 
 interface CommentDrawerProps {
   isOpen: boolean;
   onClose: () => void;
+  post_id: string;
   postAuthor: string;
   postImage?: string;
   postCaption?: string;
   postDate?: string;
-  postHandle?: string;
 }
 
+
+
 export default function CommentDrawer({ 
-  isOpen, 
-  onClose, 
-  postAuthor, 
-  postImage, 
-  postCaption = "Spent the afternoon in Monaco and i must say their coffee are really good. The architecture here is just breathtaking. ✨",
-  postDate = "MARCH 1, 2026",
-  postHandle = "@PHEOBE"
+  isOpen, onClose, post_id, postAuthor, 
+  postImage: initialImage, 
+  postCaption: initialCaption, 
+  postDate 
 }: CommentDrawerProps) {
+  const supabase = createClient();
+  console.log("Current Drawer Post ID:", post_id);
+  
   const [commentText, setCommentText] = useState('');
   const [isMounted, setIsMounted] = useState(false);
-  const [postLiked, setPostLiked] = useState(false);
-  const [showMoreMenu, setShowMoreMenu] = useState(false); 
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [comments, setComments] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isPostLoading, setIsPostLoading] = useState(true);
   
-  const [isAuditOpen, setIsAuditOpen] = useState(false);
-  const [auditData, setAuditData] = useState({ 
-    score: 0, 
-    category: "None" as "Insult" | "Defamation" | "Sexual" | "Denigration" | "None",
-    text: "" 
+  const [postData, setPostData] = useState({ 
+    image: initialImage || '', 
+    caption: initialCaption || '' 
   });
 
-  const [comments, setComments] = useState<Comment[]>([
-    { 
-      id: 1, 
-      user: "Alex Rivera", 
-      text: "This looks absolutely incredible! Love the vibe.", 
-      time: "2h", 
-      avatar: "https://i.pravatar.cc/150?u=alex", 
-      isLiked: false,
-      replies: [
-        { id: 101, user: "Sarah Chen", text: "I agree! Monaco is just built different.", time: "1h", avatar: "https://i.pravatar.cc/150?u=sarah", isLiked: false }
-      ]
-    },
-    { id: 2, user: "Sarah Chen", text: "Where was this taken? The lighting is perfect. ✨", time: "1h", avatar: "https://i.pravatar.cc/150?u=sarah", isLiked: false },
-  ]);
+  const [replyingTo, setReplyingTo] = useState<{id: string, user: string} | null>(null);
+  const [isAuditOpen, setIsAuditOpen] = useState(false);
+  const [auditData, setAuditData] = useState({ score: 0, category: "None" as any, text: "" });
+  
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  // Logic to reset the menu state whenever the drawer closes
-  const handleDrawerClose = () => {
-    setShowMoreMenu(false); 
-    onClose();
-  };
-
-  // Safety net: If the drawer is closed via a parent component or 'Esc' key, reset the menu
-  useEffect(() => {
-    if (!isOpen) {
-      setShowMoreMenu(false);
+  // 1. FETCH POST DETAILS (The Left Panel)
+  const fetchPostDetails = async () => {
+    setIsPostLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('posts')
+        .select('image_url, caption') 
+        .eq('post_id', post_id)
+        .single();
+      
+      if (error) throw error;
+      if (data) {
+        setPostData({ 
+          image: data.image_url, 
+          caption: data.caption 
+        });
+      }
+    } catch (err) {
+      console.error("Error fetching post details:", err);
+    } finally {
+      setIsPostLoading(false);
     }
-  }, [isOpen]);
+  };
+
+  // 2. FETCH COMMENTS (The Linkage Fix)
+  const fetchComments = async () => {
+    setIsLoading(true);
+    try {
+      // We use profiles:author_id to explicitly tell Supabase which bridge to cross
+      const { data, error } = await supabase
+        .from('comments')
+        .select(`
+          *,
+          profiles:author_id (
+            account_tag,
+            first_name,
+            last_name
+          )
+        `)
+        .eq('post_id', post_id)
+        .order('created_at', { ascending: true });
+
+      if (error) throw error;
+      setComments(data || []);
+    } catch (err) {
+      console.error("Error fetching comments:", err.message || err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   useEffect(() => {
-    setIsMounted(true);
-  }, []);
+    if (isOpen && post_id) {
+      setPostData({ image: initialImage || '', caption: initialCaption || '' });
+      fetchPostDetails();
+      fetchComments();
+    }
+  }, [isOpen, post_id]);
 
-  const handlePostComment = () => {
+  useEffect(() => { setIsMounted(true); }, []);
+
+  // 3. INSERT COMMENT (Your Integrated Debug Version)
+  const handlePostComment = async () => {
     if (!commentText.trim()) return;
-    const isToxic = commentText.toLowerCase().includes('bad') || commentText.toLowerCase().includes('hate');
-    setAuditData({ score: isToxic ? 0.88 : 0.05, category: isToxic ? "Insult" : "None", text: commentText });
-
-    const newComment: Comment = {
-      id: Date.now(),
-      user: "Pheobe James", 
-      text: commentText,
-      time: "Just now",
-      avatar: "https://i.pravatar.cc/150?u=pheobe",
-      isLiked: false
-    };
     
-    setComments([newComment, ...comments]);
-    setCommentText(''); 
-    setIsAuditOpen(true);
-  };
+    // FIX: Use the 'post_id' from the component props directly 
+    // to ensure it's never null when the drawer is open.
+    const activePostId = post_id;
 
-  const toggleCommentLike = (id: number) => {
-    setComments(prev => prev.map(c => c.id === id ? { ...c, isLiked: !c.isLiked } : c));
-  };
+    if (!activePostId) {
+      console.error("CRITICAL: No post_id found.");
+      alert("System Error: Post ID is missing.");
+      return;
+    }
 
-  const handleReply = (user: string) => {
-    setCommentText(`@${user.toUpperCase().replace(/\s/g, '')} `);
-    inputRef.current?.focus();
+    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    if (userError || !user) return alert("Please log in to comment.");
+
+    const { data, error } = await supabase
+      .from('comments')
+      .insert({
+        post_id: activePostId, // Use the verified ID
+        author_id: user.id,
+        content: commentText,
+        status: 'active'
+      })
+      .select();
+
+    if (error) {
+      console.error("Database Insert Error:", error.message);
+      alert(`Database Error: ${error.message}`);
+    } else {
+      setCommentText('');
+      fetchComments();
+    }
   };
 
   if (!isMounted || !isOpen) return null;
 
-  return (
-    <>
-      <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 md:p-20">
-        {/* Backdrop uses the new handleDrawerClose */}
-        <div className="absolute inset-0 bg-black/60 transition-opacity" onClick={handleDrawerClose} />
+return (
+  <>
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center p-2 pt-20 md:p-4 md:pt-28 md:pb-10">
+        {/* <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} /> */}
+        <div className="absolute inset-0 bg-black/20" onClick={onClose} />
 
-        <div className="relative bg-[#0A0A0A] w-full max-w-[950px] h-full max-h-[750px] flex flex-col md:flex-row overflow-hidden border border-white/10 shadow-2xl animate-in fade-in zoom-in duration-300">
+        {/* MAIN CONTAINER: Changed height for mobile (90vh) vs desktop (75vh) */}
+        <div className="relative bg-[#050505] w-full max-w-[1000px] h-[90vh] md:h-[75vh] flex flex-col md:flex-row overflow-hidden border border-white/10 rounded-2xl shadow-2xl">
           
-          {/* Left Side: Post Image */}
-          <div className="flex-1 bg-black flex items-center justify-center overflow-hidden border-r border-white/5">
-            <img src={postImage || "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=800&q=80"} className="w-full h-full object-cover" alt="Post content" />
+          {/* MOBILE HEADER: Now explicitly visible at the top on small screens */}
+          <div className="md:hidden flex items-center justify-between p-4 border-b border-white/10 bg-black/40">
+            <div className="flex items-center gap-2">
+              <div className="w-6 h-6 rounded-full bg-purple-500 flex items-center justify-center text-[10px] font-bold">
+                {postAuthor.substring(0,2).toUpperCase()}
+              </div>
+              <span className="text-white font-bold text-xs uppercase tracking-widest">{postAuthor}</span>
+            </div>
+            <X className="text-white/50 w-5 h-5" onClick={onClose} />
           </div>
 
-          {/* Right Side: Post Details & Comments */}
-          <div className="flex-1 flex flex-col bg-[#0A0A0A]">
-            <div className="p-5 border-b border-white/5">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-3">
-                  <img src={`https://i.pravatar.cc/150?u=${postAuthor}`} className="w-8 h-8 rounded-full" alt="" />
-                  <div className="flex flex-col">
-                    <span className="text-xs font-bold text-white leading-none uppercase">{postAuthor}</span>
-                    <div className="flex items-center gap-2 mt-1">
-                      <span className="text-[10px] text-gray-500 font-bold uppercase tracking-tight">{postHandle}</span>
-                      <span className="text-[10px] text-gray-600">•</span>
-                      <span className="text-[10px] text-gray-500 font-bold">{postDate}</span>
-                    </div>
+          {/* LEFT: MEDIA SECTION - Reduced min-height for mobile to save space */}
+          <div className="flex-[1] md:flex-[1.2] bg-black flex items-center justify-center border-b md:border-b-0 md:border-r border-white/10 overflow-hidden min-h-[250px] md:min-h-0">
+            {isPostLoading ? (
+              <Loader2 className="animate-spin text-gray-500" />
+            ) : postData.image ? (
+              <img src={postData.image} className="max-w-full max-h-full object-contain" alt="Post" />
+            ) : (
+              <div className="text-gray-700 text-[10px] uppercase">No Media</div>
+            )}
+          </div>
+
+          {/* RIGHT: INTERACTION SECTION */}
+          <div className="flex-[1.5] md:w-[420px] flex flex-col bg-black/20 overflow-hidden">
+            
+            {/* DESKTOP HEADER: Hidden on mobile */}
+            <div className="hidden md:flex p-4 border-b border-white/10 items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-purple-500 to-pink-500 p-[1px]">
+                  <div className="w-full h-full rounded-full bg-black flex items-center justify-center text-[10px] text-white font-bold">
+                    {postAuthor.substring(0,2).toUpperCase()}
+                  </div>
+                </div>
+                <span className="font-bold text-white text-[11px] tracking-widest uppercase">{postAuthor}</span>
+              </div>
+              <X className="text-white/50 w-5 h-5 cursor-pointer" onClick={onClose} />
+            </div>
+
+            {/* Scrollable Comments: flex-1 ensures this fills the remaining height */}
+            <div className="flex-1 overflow-y-auto p-4 md:p-5 space-y-4 scrollbar-hide">
+               <div className="flex gap-3 mb-4">
+                  <div className="text-[12px] md:text-[13px] leading-snug">
+                    <span className="font-bold text-white mr-2 uppercase text-[10px]">{postAuthor}</span>
+                    <span className="text-gray-300">{postData.caption || "No caption provided."}</span>
                   </div>
                 </div>
 
-                {/* 3-DOT MENU BUTTON */}
-                <div className="relative">
-                  <button 
-                    onClick={() => setShowMoreMenu(!showMoreMenu)}
-                    className="p-1 hover:bg-white/5 rounded-full transition-colors"
-                  >
-                    <MoreHorizontal size={16} className="text-gray-500 cursor-pointer" />
-                  </button>
-
-                  {showMoreMenu && (
-                    <div className="absolute right-0 mt-2 w-40 bg-[#121212] border border-white/10 rounded-xl shadow-2xl z-[120] overflow-hidden animate-in fade-in slide-in-from-top-2">
-                      <button className="w-full px-4 py-3 text-[10px] font-black text-left text-red-500 hover:bg-red-500/10 flex items-center gap-2 uppercase tracking-widest border-b border-white/5">
-                        <Flag size={12} /> Report Bullying
-                      </button>
-                      <button 
-                        onClick={() => setShowMoreMenu(false)}
-                        className="w-full px-4 py-3 text-[10px] font-bold text-left text-white hover:bg-white/5 flex items-center gap-2 uppercase tracking-widest border-b border-white/5"
-                      >
-                        <Link size={12} /> Copy Link
-                      </button>
-                      <button 
-                        onClick={() => setShowMoreMenu(false)}
-                        className="w-full px-4 py-3 text-[10px] font-bold text-left text-white hover:bg-white/5 flex items-center gap-2 uppercase tracking-widest"
-                      >
-                        <Share2 size={12} /> Share to...
-                      </button>
+              {isLoading ? (
+                <div className="py-5 flex justify-center"><Loader2 className="animate-spin text-white/20" /></div>
+              ) : (
+                comments.map((comment) => (
+                  <div key={comment.comment_id} className="flex gap-3">
+                    <div className="w-6 h-6 md:w-7 md:h-7 rounded-full bg-zinc-900 shrink-0 flex items-center justify-center text-[8px] text-zinc-500 border border-white/5 uppercase">
+                      {comment.profiles?.account_tag?.substring(0,2) || '??'}
                     </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="mt-4">
-                <p className="text-[12.5px] text-gray-300 leading-relaxed">
-                  <span className="font-bold text-white mr-2">{postAuthor}</span>
-                  {postCaption}
-                </p>
-              </div>
-            </div>
-
-            {/* COMMENTS LIST */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-8 scrollbar-hide">
-              {comments.map((comment) => (
-                <div key={comment.id} className="flex flex-col gap-4">
-                  <div className="flex gap-3 group">
-                    <img src={comment.avatar} className="w-7 h-7 rounded-full object-cover shrink-0" alt="" />
-                    <div className="flex-1">
-                      <p className="text-[12px] text-white leading-snug">
-                        <span className="font-bold mr-2">{comment.user}</span>
-                        {comment.text}
+                    <div className="text-[12px] md:text-[13px]">
+                      <p className="text-gray-200">
+                        <span className="font-bold mr-2 text-[10px] text-purple-400">@{comment.profiles?.account_tag || 'user'}</span>
+                        {comment.content}
                       </p>
-                      <div className="flex gap-4 mt-2">
-                        <span className="text-[10px] text-gray-500">{comment.time}</span>
-                        <button 
-                          onClick={() => handleReply(comment.user)}
-                          className="text-[10px] font-bold text-gray-500 hover:text-white uppercase tracking-tighter"
-                        >
-                          Reply
-                        </button>
-                      </div>
                     </div>
-                    <button onClick={() => toggleCommentLike(comment.id)} className="mt-1">
-                      <Heart size={12} className={comment.isLiked ? 'fill-red-500 text-red-500' : 'text-gray-700 hover:text-gray-400'} />
-                    </button>
                   </div>
-
-                  {comment.replies && comment.replies.length > 0 && (
-                    <div className="ml-10 space-y-6 border-l border-white/10 pl-4">
-                      {comment.replies.map((reply) => (
-                        <div key={reply.id} className="flex gap-3">
-                          <img src={reply.avatar} className="w-5 h-5 rounded-full object-cover shrink-0" alt="" />
-                          <div className="flex-1">
-                            <p className="text-[11.5px] text-gray-300 leading-snug">
-                              <span className="font-bold text-white mr-2">{reply.user}</span>
-                              {reply.text}
-                            </p>
-                            <div className="flex gap-4 mt-1">
-                              <span className="text-[9px] text-gray-600">{reply.time}</span>
-                              <button onClick={() => handleReply(reply.user)} className="text-[9px] font-bold text-gray-600 hover:text-white uppercase">Reply</button>
-                            </div>
-                          </div>
-                          <button className="mt-1">
-                            <Heart size={10} className="text-gray-800 hover:text-red-500" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
+                ))
+              )}
             </div>
 
-            {/* FOOTER */}
-            <div className="mt-auto">
-              <div className="p-4 border-t border-white/5">
-                <div className="flex justify-between items-center mb-2">
-                  <div className="flex gap-4">
-                    <Heart size={22} onClick={() => setPostLiked(!postLiked)} className={postLiked ? 'fill-red-500 text-red-500' : 'text-white'} />
-                    <MessageCircle size={22} className="text-white" />
-                    <Send size={22} className="text-white" />
-                  </div>
-                  <Bookmark size={22} className="text-white" />
-                </div>
-                <p className="text-xs font-bold text-white">{postLiked ? '1,235' : '1,234'} likes</p>
-              </div>
-
-              <div className="p-4 border-t border-white/5 flex items-center gap-3">
-                <Smile size={20} className="text-gray-500" />
+            {/* FOOTER: Input Bar - Added extra bottom padding for mobile safe areas */}
+            <div className="p-4 border-t border-white/5 bg-black/40 pb-8 md:pb-4">
+              <div className="flex items-center gap-3 bg-white/[0.04] rounded-xl px-4 py-2 border border-white/10">
+                <Smile size={18} className="text-gray-500" />
                 <input 
-                  ref={inputRef}
                   type="text" 
                   value={commentText}
                   onChange={(e) => setCommentText(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handlePostComment()}
                   placeholder="Add a comment..." 
-                  className="bg-transparent border-none outline-none text-[12.5px] w-full text-white placeholder:text-gray-700" 
+                  className="bg-transparent border-none outline-none text-[13px] w-full text-white placeholder:text-gray-600" 
                 />
-                <button onClick={handlePostComment} className="text-[12.5px] font-bold text-[#B620C4]">Post</button>
-              </div>
+                <button 
+                  onClick={handlePostComment} 
+                  className="text-[10px] font-bold text-purple-500 uppercase"
+                >
+                  Post
+                </button>
             </div>
           </div>
         </div>
       </div>
+    </div>
 
-      <ToxicityScore 
-        isOpen={isAuditOpen} 
-        onClose={() => setIsAuditOpen(false)}
-        score={auditData.score}
-        category={auditData.category}
-        userComment={auditData.text}
-      />
-    </>
-  );
+    <ToxicityScore 
+      isOpen={isAuditOpen} 
+      onClose={() => setIsAuditOpen(false)}
+      score={auditData.score}
+      category={auditData.category}
+      userComment={auditData.text}
+    />
+  </>
+);
 }

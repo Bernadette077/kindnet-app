@@ -29,9 +29,11 @@ export default function DashboardPage() {
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
 
   const [isCommentsOpen, setIsCommentsOpen] = useState(false);
+  const [selectedPost, setSelectedPost] = useState<any>(null); 
   const [selectedAuthor, setSelectedAuthor] = useState('');
 
-  const handleOpenComments = (author: string) => {
+  const handleOpenComments = (author: string, post: any) => {
+    setSelectedPost(post)
     setSelectedAuthor(author);
     setIsCommentsOpen(true);
   };
@@ -260,14 +262,15 @@ export default function DashboardPage() {
                 <PostCard 
                   key={post.post_id || index}
                   post_id={post.post_id}
-                  author={fullName} // Displays "First Last"
-                  username={username} // Make sure your PostCard component accepts this prop!
+                  author={fullName} 
+                  username={username}
                   timestamp={new Date(post.created_at).toLocaleDateString()}
                   caption={post.caption} 
                   image={post.image_url}
                   likes={post.likes_count || 0}
                   comments={post.comments_count || 0}
-                  onOpenComments={() => handleOpenComments(fullName)}
+                  // FIXED TYPO: Changed the dot (.) to a comma (,)
+                  onOpenComments={() => handleOpenComments(fullName, post)}
                 />
               );
             })}
@@ -301,6 +304,7 @@ export default function DashboardPage() {
         <CommentDrawer 
           isOpen={isCommentsOpen} 
           onClose={() => setIsCommentsOpen(false)} 
+          post_id={selectedPost?.post_id}
           postAuthor={selectedAuthor} 
         />
       </div>
