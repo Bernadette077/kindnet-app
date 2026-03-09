@@ -1,8 +1,9 @@
 'use client'
 import React, { useState, useEffect, useRef } from 'react';
 import ToxicityScore from './ToxicityScore';
-import { X, Heart, MessageCircle, Smile, Loader2 } from 'lucide-react';
+import { X, Smile, Loader2, MoreHorizontal, ChevronDown, ChevronUp } from 'lucide-react';
 import { createClient } from '../../../../utils/supabase/client';
+import { formatDistanceToNowStrict } from 'date-fns';
 
 interface Comment {
   comment_id: string;
@@ -11,8 +12,10 @@ interface Comment {
   content: string;
   created_at: string;
   parent_id: string | null;
+  is_edited?: boolean;
+  reactions: Record<string, string[]>;
   profiles: {
-    account_tag: string; // Updated to match your profiles table schema
+    account_tag: string;
     first_name?: string;
     last_name?: string;
   };
@@ -25,91 +28,91 @@ interface CommentDrawerProps {
   postAuthor: string;
   postImage?: string;
   postCaption?: string;
-  postDate?: string;
+  postDate?: string; // Passed from PostCard
 }
-
-
 
 export default function CommentDrawer({ 
   isOpen, onClose, post_id, postAuthor, 
   postImage: initialImage, 
-  postCaption: initialCaption, 
-  postDate 
+  postCaption: initialCaption,
+  postDate
 }: CommentDrawerProps) {
   const supabase = createClient();
-  console.log("Current Drawer Post ID:", post_id);
   
   const [commentText, setCommentText] = useState('');
   const [isMounted, setIsMounted] = useState(false);
-  const [comments, setComments] = useState<any[]>([]);
+  const [comments, setComments] = useState<Comment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isPostLoading, setIsPostLoading] = useState(true);
+  const [replyingTo, setReplyingTo] = useState<{id: string, user: string} | null>(null);
+  const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+  const [editText, setEditText] = useState('');
+  const [expandedThreads, setExpandedThreads] = useState<Record<string, boolean>>({});
   
   const [postData, setPostData] = useState({ 
     image: initialImage || '', 
-    caption: initialCaption || '' 
+    caption: initialCaption || '',
+    created_at: postDate || ''
   });
 
-  const [replyingTo, setReplyingTo] = useState<{id: string, user: string} | null>(null);
-  const [isAuditOpen, setIsAuditOpen] = useState(false);
-  const [auditData, setAuditData] = useState({ score: 0, category: "None" as any, text: "" });
-  
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // 1. FETCH POST DETAILS (The Left Panel)
-  const fetchPostDetails = async () => {
-    setIsPostLoading(true);
-    try {
-      const { data, error } = await supabase
-        .from('posts')
-        .select('image_url, caption') 
-        .eq('post_id', post_id)
-        .single();
-      
-      if (error) throw error;
-      if (data) {
-        setPostData({ 
-          image: data.image_url, 
-          caption: data.caption 
-        });
-      }
-    } catch (err) {
-      console.error("Error fetching post details:", err);
-    } finally {
-      setIsPostLoading(false);
+  useEffect(() => {
+    if (!isOpen) {
+      setEditingCommentId(null);
+      setActiveMenuId(null);
+      setReplyingTo(null);
+      setEditText('');
     }
+  }, [isOpen]);
+
+  const formatTimeShort = (dateString: string) => {
+    if (!dateString) return "";
+    try {
+      const date = new Date(dateString);
+      const now = new Date();
+      const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
+      if (diffInSeconds < 60) return "Just Now";
+      const distance = formatDistanceToNowStrict(date, { addSuffix: false });
+      return distance
+        .replace(' hours', 'h').replace(' hour', 'h')
+        .replace(' minutes', 'm').replace(' minute', 'm')
+        .replace(' seconds', 's').replace(' second', 's')
+        .replace(' days', 'd').replace(' day', 'd')
+        .replace(' weeks', 'w').replace(' week', 'w')
+        .replace(' months', 'mo').replace(' month', 'mo');
+    } catch (e) { return ""; }
   };
 
-  // 2. FETCH COMMENTS (The Linkage Fix)
   const fetchComments = async () => {
     setIsLoading(true);
     try {
-      // We use profiles:author_id to explicitly tell Supabase which bridge to cross
       const { data, error } = await supabase
         .from('comments')
-        .select(`
-          *,
-          profiles:author_id (
-            account_tag,
-            first_name,
-            last_name
-          )
-        `)
+        .select(`*, profiles!author_id (account_tag, first_name, last_name)`)
         .eq('post_id', post_id)
         .order('created_at', { ascending: true });
-
       if (error) throw error;
       setComments(data || []);
-    } catch (err) {
-      console.error("Error fetching comments:", err.message || err);
+    } catch (err: any) {
+      console.error("Error:", err.message);
     } finally {
       setIsLoading(false);
     }
   };
 
+  const fetchPostDetails = async () => {
+    setIsPostLoading(true);
+    try {
+      const { data } = await supabase.from('posts').select('image_url, caption, created_at').eq('post_id', post_id).single();
+      if (data) setPostData({ image: data.image_url, caption: data.caption, created_at: data.created_at });
+    } catch (err) { console.error(err); } 
+    finally { setIsPostLoading(false); }
+  };
+
   useEffect(() => {
     if (isOpen && post_id) {
-      setPostData({ image: initialImage || '', caption: initialCaption || '' });
       fetchPostDetails();
       fetchComments();
     }
@@ -117,150 +120,277 @@ export default function CommentDrawer({
 
   useEffect(() => { setIsMounted(true); }, []);
 
-  // 3. INSERT COMMENT (Your Integrated Debug Version)
-  const handlePostComment = async () => {
-    if (!commentText.trim()) return;
-    
-    // FIX: Use the 'post_id' from the component props directly 
-    // to ensure it's never null when the drawer is open.
-    const activePostId = post_id;
-
-    if (!activePostId) {
-      console.error("CRITICAL: No post_id found.");
-      alert("System Error: Post ID is missing.");
-      return;
-    }
-
-    const { data: { user }, error: userError } = await supabase.auth.getUser();
-    if (userError || !user) return alert("Please log in to comment.");
-
-    const { data, error } = await supabase
+  const handleEditComment = async (commentId: string) => {
+    if (!editText.trim()) return;
+    const { error } = await supabase
       .from('comments')
-      .insert({
-        post_id: activePostId, // Use the verified ID
-        author_id: user.id,
-        content: commentText,
-        status: 'active'
-      })
-      .select();
-
-    if (error) {
-      console.error("Database Insert Error:", error.message);
-      alert(`Database Error: ${error.message}`);
+      .update({ content: editText, is_edited: true })
+      .eq('comment_id', commentId);
+    
+    if (!error) {
+      setEditingCommentId(null);
+      setEditText('');
+      fetchComments(); // Refresh list to show saved change
     } else {
-      setCommentText('');
+      alert("Failed to save changes: " + error.message);
+    }
+  };
+
+  const handleReact = async (commentId: string, emojiType: string) => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return alert("Log in to react!");
+    const targetComment = comments.find(c => c.comment_id === commentId);
+    if (!targetComment) return;
+    let currentReactions = { ...(targetComment.reactions || {}) };
+    const userId = user.id;
+    let alreadyHadThisEmoji = false;
+    Object.keys(currentReactions).forEach((emoji) => {
+      if (currentReactions[emoji].includes(userId)) {
+        if (emoji === emojiType) alreadyHadThisEmoji = true;
+        currentReactions[emoji] = currentReactions[emoji].filter(id => id !== userId);
+        if (currentReactions[emoji].length === 0) delete currentReactions[emoji];
+      }
+    });
+    if (!alreadyHadThisEmoji) {
+      if (!currentReactions[emojiType]) currentReactions[emojiType] = [];
+      currentReactions[emojiType].push(userId);
+    }
+    const { error } = await supabase.from('comments').update({ reactions: currentReactions }).eq('comment_id', commentId);
+    if (!error) fetchComments();
+  };
+
+  const handlePostComment = async () => {
+    if (!commentText.trim() || isLoading) return;
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return alert("Please log in.");
+    const currentComment = commentText;
+    const currentReplyId = replyingTo?.id || null;
+    setCommentText('');
+    setReplyingTo(null); 
+    const { error } = await supabase.from('comments').insert({
+      post_id, author_id: user.id, content: currentComment, parent_id: currentReplyId, status: 'active', reactions: {} 
+    });
+    if (error) {
+      alert(error.message);
+      setCommentText(currentComment); 
+    } else {
       fetchComments();
     }
   };
 
+  const handleDeleteComment = async (commentId: string) => {
+    if (!confirm("Are you sure?")) return;
+    const { error } = await supabase.from('comments').delete().eq('comment_id', commentId);
+    if (!error) fetchComments();
+  };
+
   if (!isMounted || !isOpen) return null;
 
-return (
-  <>
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center p-2 pt-20 md:p-4 md:pt-28 md:pb-10">
-        {/* <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} /> */}
-        <div className="absolute inset-0 bg-black/20" onClick={onClose} />
+  const ReactionDisplay = ({ comment }: { comment: Comment }) => {
+    if (!comment.reactions || Object.keys(comment.reactions).length === 0) return null;
+    return (
+      <div className="flex items-center gap-2 ml-1">
+        {Object.entries(comment.reactions).map(([emoji, users]) => (
+          <div key={emoji} className="flex items-center gap-0.5 text-[10px]">
+            <span>{emoji}</span>
+            <span className="text-gray-500 font-medium">{users.length}</span>
+          </div>
+        ))}
+      </div>
+    );
+  };
 
-        {/* MAIN CONTAINER: Changed height for mobile (90vh) vs desktop (75vh) */}
-        <div className="relative bg-[#050505] w-full max-w-[1000px] h-[90vh] md:h-[75vh] flex flex-col md:flex-row overflow-hidden border border-white/10 rounded-2xl shadow-2xl">
-          
-          {/* MOBILE HEADER: Now explicitly visible at the top on small screens */}
-          <div className="md:hidden flex items-center justify-between p-4 border-b border-white/10 bg-black/40">
-            <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-full bg-purple-500 flex items-center justify-center text-[10px] font-bold">
-                {postAuthor.substring(0,2).toUpperCase()}
-              </div>
-              <span className="text-white font-bold text-xs uppercase tracking-widest">{postAuthor}</span>
+  const ReactButtonTooltip = ({ commentId }: { commentId: string }) => (
+    <div className="relative group/react flex items-center">
+      <button className="hover:text-white transition-colors cursor-pointer py-1">React</button>
+      <div className="absolute bottom-[80%] left-0 pb-4 hidden group-hover/react:flex flex-col z-[110]">
+        <div className="bg-zinc-900 border border-white/10 p-1.5 rounded-full flex gap-2 shadow-2xl">
+          {['❤️', '😂', '😢', '😠', '😞'].map((emoji) => (
+            <button key={emoji} onClick={() => handleReact(commentId, emoji)} className="hover:scale-150 transition-transform text-base px-0.5 active:scale-90">{emoji}</button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-2 pt-16 md:p-4">
+      <div className="absolute inset-0 bg-black/60 " onClick={onClose} />
+
+      <div className="relative bg-[#141414] w-[80%] md:w-full max-w-[1000px] h-full max-h-[85vh] md:h-[75vh] flex flex-col md:flex-row overflow-hidden border border-white/10 rounded-2xl shadow-2xl">
+        
+        {/* MOBILE HEADER */}
+        <div className="flex md:hidden p-4 border-b border-white/1 items-center justify-between shrink-0 bg-[#050505]">
+          <div className="flex items-center gap-3">
+            <div className="w-7 h-7 rounded-full bg-purple-600 flex items-center justify-center text-[9px] text-white font-bold">
+              {postAuthor.substring(0,2).toUpperCase()}
             </div>
-            <X className="text-white/50 w-5 h-5" onClick={onClose} />
+            <span className="font-bold text-white text-[10px] uppercase tracking-widest">{postAuthor}</span>
+          </div>
+          <X className="text-white/50 w-5 h-5 cursor-pointer" onClick={onClose} />
+        </div>
+
+        {/* IMAGE SECTION */}
+        <div className="flex-[0.8] md:flex-[1.2] bg-[#050505] flex items-center justify-center border-b md:border-b-0 md:border-r border-white/5 overflow-hidden shrink-0">
+          {isPostLoading ? (
+            <div className="flex flex-col items-center gap-2">
+              <Loader2 className="animate-spin text-purple-500" />
+              <span className="text-[10px] text-zinc-500 uppercase font-bold tracking-widest">Loading Media</span>
+            </div>
+          ) : (
+            <img 
+              src={postData.image} 
+              className="w-full h-full object-contain select-none" 
+              alt="Post Content" 
+            />
+          )}
+        </div>
+
+        {/* COMMENTS SECTION */}
+        <div className="flex-[1.5] md:w-[420px] flex flex-col bg-black/10 overflow-hidden">
+          <div className="hidden md:flex p-4 border-b border-white/0 items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-full bg-purple-500 flex items-center justify-center text-[10px] text-white font-bold">{postAuthor.substring(0,2).toUpperCase()}</div>
+              <span className="font-bold text-white text-[11px] uppercase tracking-widest">{postAuthor}</span>
+            </div>
+            <X className="text-white/50 w-5 h-5 cursor-pointer" onClick={onClose} />
           </div>
 
-          {/* LEFT: MEDIA SECTION - Reduced min-height for mobile to save space */}
-          <div className="flex-[1] md:flex-[1.2] bg-black flex items-center justify-center border-b md:border-b-0 md:border-r border-white/10 overflow-hidden min-h-[250px] md:min-h-0">
-            {isPostLoading ? (
-              <Loader2 className="animate-spin text-gray-500" />
-            ) : postData.image ? (
-              <img src={postData.image} className="max-w-full max-h-full object-contain" alt="Post" />
-            ) : (
-              <div className="text-gray-700 text-[10px] uppercase">No Media</div>
+          <div className="flex-1 overflow-y-auto p-4 md:p-5 space-y-6 scrollbar-hide" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+            {/* ENHANCED CAPTION SECTION */}
+            {!isPostLoading && postData.caption && (
+              <div className="flex gap-3 mb-8 p-3 bg-white/[0.02] border-l-2 border-purple-500/50 rounded-r-lg">
+                <div className="w-8 h-8 rounded-full bg-purple-500 shrink-0 flex items-center justify-center text-[10px] text-white font-bold uppercase">{postAuthor.substring(0, 2)}</div>
+                <div className="flex flex-col flex-1">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="font-bold text-purple-400 text-[13px]">{postAuthor}</span>
+                    <span className="text-[10px] text-zinc-500 font-bold uppercase tracking-widest">
+                      {formatTimeShort(postData.created_at)}
+                    </span>
+                  </div>
+                  <p className="text-gray-200 text-[13px] leading-relaxed">{postData.caption}</p>
+                </div>
+              </div>
+            )}
+
+            {isLoading ? <div className="py-5 flex justify-center"><Loader2 className="animate-spin text-white/20" /></div> : (
+              comments.filter(c => !c.parent_id).map((comment) => {
+                const replies = comments.filter(r => r.parent_id === comment.comment_id);
+                const isExpanded = expandedThreads[comment.comment_id];
+
+                return (
+                  <div key={comment.comment_id} className="space-y-4">
+                    <div className="flex gap-3 group relative">
+                      <div className="w-8 h-8 rounded-full bg-zinc-900 shrink-0 flex items-center justify-center text-[10px] text-zinc-500 border border-white/5 uppercase font-bold">{comment.profiles?.account_tag?.substring(0, 2)}</div>
+                      <div className="flex flex-col flex-1">
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1">
+                            {editingCommentId === comment.comment_id ? (
+                              <div className="mt-1 flex flex-col gap-2">
+                                <input autoFocus className="bg-zinc-800 border border-purple-500/50 rounded-lg px-3 py-2 text-[13px] text-white outline-none w-full" value={editText} onChange={(e) => setEditText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleEditComment(comment.comment_id)} />
+                                <div className="flex gap-3">
+                                  <button onClick={() => handleEditComment(comment.comment_id)} className="text-[10px] text-purple-400 font-bold uppercase">Save</button>
+                                  <button onClick={() => setEditingCommentId(null)} className="text-[10px] text-gray-500 font-bold uppercase">Cancel</button>
+                                </div>
+                              </div>
+                            ) : (
+                              <p className="text-gray-200 text-[13px] leading-relaxed"><span className="font-bold mr-2 text-purple-400">@{comment.profiles?.account_tag}</span>{comment.content}</p>
+                            )}
+                          </div>
+                          
+                          {/* 3-DOT MENU WITH HOVER LOGIC */}
+                          <div className={`relative transition-opacity duration-200 ${activeMenuId === comment.comment_id ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
+                            <MoreHorizontal size={16} className="text-gray-600 hover:text-white cursor-pointer ml-2" onClick={() => setActiveMenuId(activeMenuId === comment.comment_id ? null : comment.comment_id)} />
+                            {activeMenuId === comment.comment_id && (
+                              <div className="absolute right-0 mt-2 w-28 bg-zinc-900 border border-white/10 rounded-xl shadow-2xl z-20 py-1 overflow-hidden">
+                                <button className="w-full text-left px-4 py-2 text-[10px] text-gray-300 hover:bg-purple-500 font-bold" onClick={() => { setEditingCommentId(comment.comment_id); setEditText(comment.content); setActiveMenuId(null); }}>Edit</button>
+                                <button className="w-full text-left px-4 py-2 text-[10px] text-red-500 hover:bg-red-500/10 font-bold" onClick={() => { handleDeleteComment(comment.comment_id); setActiveMenuId(null); }}>Delete</button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-4 mt-2 text-[9px] text-gray-500 font-bold uppercase tracking-tighter">
+                          <span>{formatTimeShort(comment.created_at)}</span>
+                          {comment.is_edited && <span className="text-gray-600 italic normal-case font-semibold tracking-normal ml-[-2px]"> (Edited)</span>}
+                          <ReactButtonTooltip commentId={comment.comment_id} />
+                          <button onClick={() => { setReplyingTo({ id: comment.comment_id, user: comment.profiles.account_tag }); setCommentText(`@${comment.profiles.account_tag} `); inputRef.current?.focus(); }}>Reply</button>
+                          <ReactionDisplay comment={comment} />
+                        </div>
+
+                        {/* PERSISTENT REPLY TOGGLE */}
+                        {replies.length > 0 && (
+                          <button 
+                            onClick={() => setExpandedThreads(prev => ({ ...prev, [comment.comment_id]: !isExpanded }))}
+                            className="flex items-center gap-3 mt-4 text-[9px] text-zinc-500 hover:text-purple-400 font-bold uppercase transition-colors"
+                          >
+                            <div className="w-8 border-t border-zinc-800" />
+                            {isExpanded ? 'Hide replies' : `View ${replies.length} replies`}
+                            {isExpanded ? <ChevronUp size={12}/> : <ChevronDown size={12}/>}
+                          </button>
+                        )}
+
+                        {isExpanded && replies.map(reply => (
+                          <div key={reply.comment_id} className="mt-4 flex gap-3 group/reply relative">
+                            <div className="w-6 h-6 rounded-full bg-zinc-900 shrink-0 flex items-center justify-center text-[8px] text-zinc-600 border border-white/5 uppercase">{reply.profiles?.account_tag?.substring(0, 2)}</div>
+                            <div className="flex flex-col flex-1">
+                              <div className="flex items-start justify-between">
+                                <div className="flex-1">
+                                  {editingCommentId === reply.comment_id ? (
+                                     <div className="mt-1 flex flex-col gap-2">
+                                       <input autoFocus className="bg-zinc-800 border border-purple-500/50 rounded-lg px-2 py-1 text-[12px] text-white outline-none w-full" value={editText} onChange={(e) => setEditText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleEditComment(reply.comment_id)} />
+                                       <div className="flex gap-3">
+                                         <button onClick={() => handleEditComment(reply.comment_id)} className="text-[9px] text-purple-400 font-bold uppercase">Save</button>
+                                         <button onClick={() => setEditingCommentId(null)} className="text-[9px] text-gray-500 font-bold uppercase">Cancel</button>
+                                       </div>
+                                     </div>
+                                  ) : (
+                                    <p className="text-gray-300 text-[12px]"><span className="font-bold mr-2 text-purple-400/80">@{reply.profiles?.account_tag}</span>{reply.content}</p>
+                                  )}
+                                </div>
+
+                                {/* REPLY MENU HOVER LOGIC */}
+                                <div className={`relative transition-opacity duration-200 ${activeMenuId === reply.comment_id ? 'opacity-100' : 'opacity-0 group-hover/reply:opacity-100'}`}>
+                                  <MoreHorizontal size={14} className="text-gray-700 hover:text-white cursor-pointer ml-2" onClick={() => setActiveMenuId(activeMenuId === reply.comment_id ? null : reply.comment_id)} />
+                                  {activeMenuId === reply.comment_id && (
+                                    <div className="absolute right-0 mt-1 w-24 bg-zinc-900 border border-white/10 rounded-lg shadow-2xl z-20 py-1">
+                                      <button className="w-full text-left px-3 py-1.5 text-[9px] text-gray-300 hover:bg-purple-500 font-bold capitalize" onClick={() => { setEditingCommentId(reply.comment_id); setEditText(reply.content); setActiveMenuId(null); }}>Edit</button>
+                                      <button className="w-full text-left px-3 py-1.5 text-[9px] text-red-500 hover:bg-red-500/10 font-bold capitalize" onClick={() => { handleDeleteComment(reply.comment_id); setActiveMenuId(null); }}>Delete</button>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-4 mt-1 text-[8px] text-gray-600 font-bold uppercase">
+                                <span>{formatTimeShort(reply.created_at)}</span>
+                                {reply.is_edited && <span className="text-zinc-700 italic normal-case ml-[-2px]"> (edited)</span>}
+                                <ReactButtonTooltip commentId={reply.comment_id} />
+                                <ReactionDisplay comment={reply} />
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
             )}
           </div>
 
-          {/* RIGHT: INTERACTION SECTION */}
-          <div className="flex-[1.5] md:w-[420px] flex flex-col bg-black/20 overflow-hidden">
-            
-            {/* DESKTOP HEADER: Hidden on mobile */}
-            <div className="hidden md:flex p-4 border-b border-white/10 items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-purple-500 to-pink-500 p-[1px]">
-                  <div className="w-full h-full rounded-full bg-black flex items-center justify-center text-[10px] text-white font-bold">
-                    {postAuthor.substring(0,2).toUpperCase()}
-                  </div>
-                </div>
-                <span className="font-bold text-white text-[11px] tracking-widest uppercase">{postAuthor}</span>
+          <div className="p-4 border-t border-white/0 bg-black/10 pb-6 shrink-0">
+            {replyingTo && (
+              <div className="flex items-center justify-between text-[10px] text-gray-500 mb-2 px-1">
+                <span>Replying to <span className="text-purple-500">@{replyingTo.user}</span></span>
+                <button onClick={() => setReplyingTo(null)} className="text-white/30 hover:text-white">Cancel</button>
               </div>
-              <X className="text-white/50 w-5 h-5 cursor-pointer" onClick={onClose} />
-            </div>
-
-            {/* Scrollable Comments: flex-1 ensures this fills the remaining height */}
-            <div className="flex-1 overflow-y-auto p-4 md:p-5 space-y-4 scrollbar-hide">
-               <div className="flex gap-3 mb-4">
-                  <div className="text-[12px] md:text-[13px] leading-snug">
-                    <span className="font-bold text-white mr-2 uppercase text-[10px]">{postAuthor}</span>
-                    <span className="text-gray-300">{postData.caption || "No caption provided."}</span>
-                  </div>
-                </div>
-
-              {isLoading ? (
-                <div className="py-5 flex justify-center"><Loader2 className="animate-spin text-white/20" /></div>
-              ) : (
-                comments.map((comment) => (
-                  <div key={comment.comment_id} className="flex gap-3">
-                    <div className="w-6 h-6 md:w-7 md:h-7 rounded-full bg-zinc-900 shrink-0 flex items-center justify-center text-[8px] text-zinc-500 border border-white/5 uppercase">
-                      {comment.profiles?.account_tag?.substring(0,2) || '??'}
-                    </div>
-                    <div className="text-[12px] md:text-[13px]">
-                      <p className="text-gray-200">
-                        <span className="font-bold mr-2 text-[10px] text-purple-400">@{comment.profiles?.account_tag || 'user'}</span>
-                        {comment.content}
-                      </p>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-
-            {/* FOOTER: Input Bar - Added extra bottom padding for mobile safe areas */}
-            <div className="p-4 border-t border-white/5 bg-black/40 pb-8 md:pb-4">
-              <div className="flex items-center gap-3 bg-white/[0.04] rounded-xl px-4 py-2 border border-white/10">
-                <Smile size={18} className="text-gray-500" />
-                <input 
-                  type="text" 
-                  value={commentText}
-                  onChange={(e) => setCommentText(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handlePostComment()}
-                  placeholder="Add a comment..." 
-                  className="bg-transparent border-none outline-none text-[13px] w-full text-white placeholder:text-gray-600" 
-                />
-                <button 
-                  onClick={handlePostComment} 
-                  className="text-[10px] font-bold text-purple-500 uppercase"
-                >
-                  Post
-                </button>
+            )}
+            <div className="flex items-center gap-3 bg-white/[0.04] rounded-xl px-4 py-3 border border-white/10">
+              <Smile size={18} className="text-gray-500" />
+              <input ref={inputRef} value={commentText} onChange={(e) => setCommentText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handlePostComment()} placeholder={replyingTo ? "Add a reply..." : "Add a comment..."} className="bg-transparent border-none outline-none text-[13px] w-full text-white" />
+              <button onClick={handlePostComment} className="text-[10px] font-bold text-purple-500 uppercase">Post</button>
             </div>
           </div>
         </div>
       </div>
     </div>
-
-    <ToxicityScore 
-      isOpen={isAuditOpen} 
-      onClose={() => setIsAuditOpen(false)}
-      score={auditData.score}
-      category={auditData.category}
-      userComment={auditData.text}
-    />
-  </>
-);
+  );
 }

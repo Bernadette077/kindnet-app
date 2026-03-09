@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { createClient } from '../../../../utils/supabase/client';
-import { Heart, MessageCircle, Bookmark, MoreHorizontal, Image as ImageIcon, X } from 'lucide-react';
+import { Heart, MessageCircle, Bookmark, Share2, MoreHorizontal, Image as ImageIcon, X } from 'lucide-react';
+import { formatDistanceToNowStrict } from 'date-fns';
 
 interface PostCardProps {
   post_id: string;
@@ -8,6 +9,7 @@ interface PostCardProps {
   username: string;
   timestamp: string;
   caption: string;
+  pfp?: string;     
   image?: string;
   likes: number;
   comments: number;
@@ -19,6 +21,7 @@ export default function PostCard({
   author,
   username,
   timestamp,
+  pfp,
   caption,
   image,
   likes,
@@ -35,6 +38,16 @@ export default function PostCard({
   const [isSaving, setIsSaving] = useState(false);
   const [newImageFile, setNewImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(image || null);
+
+ // 1. Format the time (e.g., "5m", "2h")
+  const timeAgo = formatDistanceToNowStrict(new Date(timestamp), { addSuffix: false })
+    .replace(' seconds', 's')
+    .replace(' minutes', 'm')
+    .replace(' hours', 'h')
+    .replace(' days', 'd')
+    .replace(' weeks', 'w')
+    .replace(' months', 'mo')
+    .replace(' years', 'y');
 
   // 2. Add this inside your PostCard component
     useEffect(() => {
@@ -136,14 +149,19 @@ export default function PostCard({
       <div className="p-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-full bg-[#B620C4]/20 border border-[#B620C4]/30 overflow-hidden">
-            <img src={`https://i.pravatar.cc/150?u=${author}`} alt="" className="w-full h-full object-cover" />
+            {/* UPDATED: Uses the pfp prop with a fallback */}
+            <img 
+              src={pfp || "https://wallpaperaccess.com/full/1128330.jpg"} 
+              alt={author} 
+              className="w-full h-full object-cover" 
+            />
           </div>
           <div className="flex flex-col">
             <h4 className="font-bold text-sm text-white leading-tight">{author}</h4>
-            <div className="flex items-center gap-2 mt-0.5">
+           <div className="flex items-center gap-2 mt-0.5">
               <span className="text-gray-500 text-xs font-medium">{username}</span>
               <span className="text-gray-600 text-[10px]">•</span>
-              <span className="text-gray-500 text-[10px]">{timestamp}</span>
+              <span className="text-gray-500 text-[10px]">{timeAgo} ago</span>
             </div>
           </div>
         </div>
@@ -171,9 +189,9 @@ export default function PostCard({
       </div>
 
       {/* CONTENT AREA */}
-      <div className="px-4 pb-4">
+      <div className="pb-4"> {/* Removed horizontal padding here to allow image to go full-width */}
         {isEditing ? (
-          <div className="space-y-3">
+          <div className="space-y-3 px-4"> {/* Added padding back only for the edit form */}
             <textarea
               className="w-full bg-black/40 border border-gray-700 rounded-lg p-3 text-sm text-white focus:border-[#B620C4] outline-none min-h-[100px] resize-none"
               placeholder="Edit your caption..."
@@ -215,36 +233,57 @@ export default function PostCard({
           </div>
         ) : (
           <>
-            {caption && <p className="text-sm text-gray-200 leading-relaxed font-medium mb-3">{editedCaption}</p>}
+            {/* 1. CAPTION AT THE TOP (Restored) */}
+            {caption && (
+            <div className="px-4 pb-3">
+              <p className="text-sm text-gray-200 leading-relaxed font-medium">
+                {editedCaption}
+              </p>
+            </div>
+          )}
+          
+            {/* 1. The Image: Using bg-black ensures no weird gaps if the image is tall */}
             {imagePreview && (
-              <div className="relative -mx-4 border-y border-white/5">
-                <img src={imagePreview} className="w-full h-auto max-h-[600px] object-cover" alt="Post content" />
+              <div className="relative border-y border-white/5 bg-black">
+                <img src={imagePreview} className="w-full h-auto max-h-[580px] object-contain block mx-auto" alt="Post content" />
               </div>
             )}
-          </>
-        )}
-      </div>
 
-      {/* INTERACTION SECTION (Only show if not editing) */}
-      {!isEditing && (
-        <div className="p-4 pt-2">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-5">
-              <Heart 
-                size={22} 
-                onClick={handleLike}
-                className={`transition-all duration-300 ${isLiked ? 'text-red-500 fill-red-500 scale-110' : 'text-gray-400 hover:text-red-500'}`} 
-              />
-              <MessageCircle size={22} className="hover:text-[#B620C4] text-gray-400 cursor-pointer transition-colors" onClick={onOpenComments} />
-            </div>
-            <Bookmark size={22} className="hover:text-white text-gray-400 cursor-pointer transition-colors" />
-          </div>
-          <p className="text-sm font-bold mb-1 text-white">{localLikes} likes</p>
-          <p className="text-xs text-gray-500 cursor-pointer hover:underline hover:text-[#B620C4] transition-colors" onClick={onOpenComments}>
-            View all {comments} comments
-          </p>
-        </div>
-      )}
+            {/* INTERACTION SECTION (Now aligned with the caption) */}
+            {!isEditing && (
+              <div className="px-4 pt-3">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-4"> {/* Consistent gap like IG */}
+                    <Heart 
+                      size={26} 
+                      onClick={handleLike}
+                      className={`cursor-pointer transition-all duration-200 active:scale-125 ${isLiked ? 'text-red-500 fill-red-500' : 'text-gray-300 hover:text-gray-500'}`} 
+                    />
+                    <MessageCircle 
+                      size={26} 
+                      className="hover:text-gray-500 text-gray-300 cursor-pointer transition-colors" 
+                      onClick={onOpenComments} 
+                    />
+                  </div>
+                  <Bookmark size={26} className="hover:text-gray-500 text-gray-300 cursor-pointer transition-colors" />
+                </div>
+
+                {/* Likes and Caption Area */}
+                <div className="space-y-1">
+                  <p className="text-sm font-bold text-white">{localLikes.toLocaleString()} likes</p>
+                  
+
+                  {comments > 0 && (
+                    <p className="text-sm text-gray-500 cursor-pointer hover:text-gray-400 transition-colors pt-1" onClick={onOpenComments}>
+                      View all {comments} comments
+                    </p>
+                  )}
+                </div>
+              </div>
+            )} 
+          </>
+        )}   
+      </div>         
     </div>
   );
 }

@@ -32,53 +32,72 @@ export default function DashboardPage() {
   const [selectedPost, setSelectedPost] = useState<any>(null); 
   const [selectedAuthor, setSelectedAuthor] = useState('');
 
+  // 1. Define the missing states
+  const [profile, setProfile] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
   const handleOpenComments = (author: string, post: any) => {
     setSelectedPost(post)
     setSelectedAuthor(author);
     setIsCommentsOpen(true);
   };
 
-  // 1. IDENTIFY SESSION & FETCH POSTS
+  // 1. IDENTIFY SESSION & FETCH DATA
   useEffect(() => {
-  
-  // Check initial session immediately
     const checkInitialSession = async () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
-        router.push('/login'); // Kicks them out if no session exists on load
+        router.push('/login');
+      } else {
+        // Fetch profile if session exists on initial load
+        fetchProfile(session.user.id);
       }
     };
+    
     checkInitialSession();
-  
-  // Listen for changes (like deleting the cookie/logging out)
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (session) {
         setUser(session.user);
+        fetchProfile(session.user.id); // Fetch profile data here
       } else {
         setUser(null);
-        router.push('/login'); // 3. ADD THIS: Kicks them out if session is lost
+        setProfile(null);
+        router.push('/login');
       }
       fetchPosts();
     });
     
   // 2. Real-time listener for new posts (keep your existing logic here)
   const channel = supabase
-    .channel('schema-db-changes')
-    .on('postgres_changes', { 
-      event: 'INSERT', 
-      schema: 'public', 
-      table: 'posts' 
-    }, () => {
-      fetchPosts();
-    })
-    .subscribe();
+      .channel('schema-db-changes')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'posts' }, () => {
+        fetchPosts();
+      })
+      .subscribe();
 
-  // Cleanup both subscriptions on unmount
-  return () => {
-    subscription.unsubscribe();
-    supabase.removeChannel(channel);
+    return () => {
+      subscription.unsubscribe();
+      supabase.removeChannel(channel);
+    };
+  }, []);
+
+  const fetchProfile = async (userId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('first_name, last_name, account_tag, avatar_url, bio')
+        .eq('id', userId)
+        .single();
+
+      if (error) throw error;
+      setProfile(data);
+    } catch (error) {
+      console.error("Error fetching profile:", error);
+    } finally {
+      setLoading(false);
+    }
   };
-}, []);
 
     // --- ADD THIS FUNCTION HERE ---
     const fetchPosts = async () => {
@@ -89,9 +108,10 @@ export default function DashboardPage() {
         profiles:author_id (
           first_name,
           last_name,
-          account_tag
+          account_tag,
+          avatar_url
         )
-      `)
+      `) // Added avatar_url here
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -187,54 +207,73 @@ export default function DashboardPage() {
       <div className="relative z-10">
         <Navbar/>
 
-        <div className="max-w-[1200px] mx-auto pt-24 pb-10 px-4 flex flex-row justify-center gap-8">
+        <div className="max-w-[1400px] mx-auto pt-24 pb-10 px-4 flex flex-row justify-center gap-8">
           
           {/* LEFT COLUMN: USER PROFILE */}
           <aside className="hidden lg:block w-[280px] shrink-0">
             <div className="sticky top-24 bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-6 text-center">
+              
+              {/* DYNAMIC PROFILE PICTURE */}
               <div className="relative inline-block mb-4">
                 <img 
-                  src={userPfp} 
+                  src={profile?.avatar_url || "https://wallpaperaccess.com/full/1128330.jpg"} 
                   className="w-20 h-20 rounded-full mx-auto object-cover border-2 border-[#B620C4] p-1 mb-4" 
-                alt="Profile" 
+                  alt="Profile" 
                 />
               </div>
-              <h3 className="font-bold text-lg">{userDisplayName}</h3>
-              <p className="text-gray-500 text-sm mb-4">@{userDisplayName.toLowerCase().replace(/\s/g, '')}</p>
-              
+
+              {/* DYNAMIC USERNAME & DISPLAY NAME */}
+              <h3 className="font-bold text-lg">
+                {profile?.first_name || profile?.last_name 
+                  ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() 
+                  : userDisplayName}
+              </h3>
+              <p className="text-gray-400 text-sm mb-4">
+                @{profile?.account_tag || user?.email?.split('@')[0] || 'user'}
+              </p>
+
+              {/* DYNAMIC STATS */}
               <div className="flex justify-around px-2 mb-6 border-t border-white/5 py-4">
                 <div className="text-center">
-                  <p className="font-bold text-white">124</p>
+                  <p className="font-bold text-white">482</p>
                   <p className="text-gray-500 text-[10px] uppercase font-bold tracking-widest">Friends</p>
                 </div>
                 <div className="text-center">
-                  <p className="font-bold text-white">12</p>
+                  <p className="font-bold text-white">{posts.length}</p>
                   <p className="text-gray-500 text-[10px] uppercase font-bold tracking-widest">Posts</p>
                 </div>
               </div>
 
+              {/* DYNAMIC BIO */}
               <p className="text-gray-400 text-sm mb-6 px-2 italic font-medium">
-                "My name is Pheobe i am a very fun person"
+                "{profile?.bio || "Building KindNet to make the internet a friendlier place. 🚀"}"
               </p>
 
-              <button className="w-full py-2.5 bg-[#B620C4] hover:bg-[#8e1a99] text-white rounded-xl font-bold transition-all active:scale-95 shadow-lg shadow-[#B620C4]/20">
+              <button 
+                onClick={() => router.push('/profile')} 
+                className="w-full py-2.5 bg-[#B620C4] hover:bg-[#8e1a99] text-white rounded-xl font-bold transition-all active:scale-95 shadow-lg shadow-[#B620C4]/20"
+              >
                 Profile
               </button>
             </div>
           </aside>
 
           {/* MIDDLE COLUMN: FEED */}
-          <main className="w-full max-w-[450px] space-y-6">
+          <main className="w-full max-w-[500px] space-y-6">
             
             <div 
               className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-4 cursor-pointer hover:bg-[#1a1a1a] transition-all group"
               onClick={() => setIsPostModalOpen(true)}
             >
               <div className="flex gap-4">
-                <img src={userPfp} className="w-10 h-10 rounded-full object-cover" alt="" />
+                <img 
+                  src={profile?.avatar_url || "https://wallpaperaccess.com/full/1128330.jpg"} 
+                  className="w-10 h-10 rounded-full object-cover border border-white/10" 
+                  alt="My Profile" 
+                />
                 <div className="flex-1 bg-black/40 border border-white/5 rounded-full px-4 py-2 flex items-center">
-                  <span className="text-sm text-gray-500">What's on your mind, {userDisplayName}?</span>
-                </div>
+                <span className="text-sm text-gray-500">What's on your mind, {profile?.first_name || userDisplayName}?</span>
+              </div>
               </div>
               <div className="flex justify-between mt-4 pt-3 border-t border-white/5">
                 <div className="flex gap-4">
@@ -250,13 +289,13 @@ export default function DashboardPage() {
 
             {/* DYNAMIC FEED */}
             {posts.map((post, index) => {
-              // 1. Combine First and Last name from the joined profiles table
               const firstName = post.profiles?.first_name || "";
               const lastName = post.profiles?.last_name || "";
               const fullName = (firstName || lastName) ? `${firstName} ${lastName}` : "Anonymous";
-              
-              // 2. Get the account tag (username)
               const username = post.profiles?.account_tag ? `@${post.profiles.account_tag}` : "";
+              
+              // NEW: Get the author's avatar
+              const authorAvatar = post.profiles?.avatar_url || "https://wallpaperaccess.com/full/1128330.jpg";
 
               return (
                 <PostCard 
@@ -264,12 +303,12 @@ export default function DashboardPage() {
                   post_id={post.post_id}
                   author={fullName} 
                   username={username}
+                  pfp={authorAvatar} // Ensure your PostCard component accepts a 'pfp' prop
                   timestamp={new Date(post.created_at).toLocaleDateString()}
                   caption={post.caption} 
                   image={post.image_url}
                   likes={post.likes_count || 0}
                   comments={post.comments_count || 0}
-                  // FIXED TYPO: Changed the dot (.) to a comma (,)
                   onOpenComments={() => handleOpenComments(fullName, post)}
                 />
               );
