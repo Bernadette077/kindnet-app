@@ -217,7 +217,7 @@ export default function DashboardPage() {
               <div className="relative inline-block mb-4">
                 <img 
                   src={profile?.avatar_url || "https://wallpaperaccess.com/full/1128330.jpg"} 
-                  className="w-20 h-20 rounded-full mx-auto object-cover border-2 border-[#B620C4] p-1 mb-4" 
+                  className="w-20 h-20 rounded-full mx-auto object-cover border-2 border-[#B620C4] p-1 mb-0" 
                   alt="Profile" 
                 />
               </div>
@@ -245,8 +245,8 @@ export default function DashboardPage() {
               </div>
 
               {/* DYNAMIC BIO */}
-              <p className="text-gray-400 text-sm mb-6 px-2 italic font-medium">
-                "{profile?.bio || "Building KindNet to make the internet a friendlier place. 🚀"}"
+              <p className="text-gray-400 text-sm mb-6 px-2 italic font-medium border-white/5">
+                "{profile?.bio || "New Bio"}"
               </p>
 
               <button 
