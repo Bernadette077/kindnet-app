@@ -39,6 +39,9 @@ export default function PostCard({
   const [newImageFile, setNewImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(image || null);
 
+  const [isAuthorized, setIsAuthorized] = useState<boolean | null>(null);
+  const [authorId, setAuthorId] = useState<string | null>(null);
+
  // 1. Format the time (e.g., "5m", "2h")
   const timeAgo = formatDistanceToNowStrict(new Date(timestamp), { addSuffix: false })
     .replace(' seconds', 's')
@@ -49,33 +52,58 @@ export default function PostCard({
     .replace(' months', 'mo')
     .replace(' years', 'y');
 
-  // 2. Add this inside your PostCard component
+    // 2. Add this inside your PostCard component
     useEffect(() => {
-    const fetchLikeData = async () => {
-        const { data: { user } } = await supabase.auth.getUser();
-        
-        // 1. Get the TOTAL count of likes for this post
-        const { count, error: countError } = await supabase
-        .from('likes')
-        .select('*', { count: 'exact', head: true })
-        .eq('post_id', post_id);
+      const checkPrivacyAndFetchData = async () => {
+        const { data: { user: viewer } } = await supabase.auth.getUser();
+        if (!viewer) return;
 
-        if (!countError) setLocalLikes(count || 0);
+        // A. PRIVACY CHECK: Fetch author_id and check friendship
+        const { data: postData } = await supabase
+          .from('posts')
+          .select('author_id')
+          .eq('post_id', post_id)
+          .single();
 
-        // 2. Check if THIS user liked it
-        if (user) {
-        const { data } = await supabase
-            .from('likes')
-            .select('id')
-            .eq('post_id', post_id)
-            .eq('user_id', user.id)
-            .maybeSingle();
-        
-        if (data) setIsLiked(true);
+        if (postData) {
+          const ownerId = postData.author_id;
+          setAuthorId(ownerId);
+
+          if (viewer.id === ownerId) {
+            setIsAuthorized(true); // Owner can always see their own post
+          } else {
+            const { data: friendship } = await supabase
+              .from('friendships')
+              .select('status')
+              .or(`and(sender_id.eq.${viewer.id},receiver_id.eq.${ownerId}),and(sender_id.eq.${ownerId},receiver_id.eq.${viewer.id})`)
+              .eq('status', 'accepted')
+              .maybeSingle();
+
+            setIsAuthorized(!!friendship); // true if accepted, false otherwise
+          }
         }
-    };
 
-    fetchLikeData();
+        // B. LIKE DATA: Only fetch if we are likely authorized or still checking
+        // TOTAL likes count
+        const { count } = await supabase
+          .from('likes')
+          .select('*', { count: 'exact', head: true })
+          .eq('post_id', post_id);
+        
+        setLocalLikes(count || 0);
+
+        // Check if current viewer liked it
+        const { data: likeRecord } = await supabase
+          .from('likes')
+          .select('id')
+          .eq('post_id', post_id)
+          .eq('user_id', viewer.id)
+          .maybeSingle();
+        
+        if (likeRecord) setIsLiked(true);
+      };
+
+      checkPrivacyAndFetchData();
     }, [post_id]);
 
     const handleLike = async () => {
@@ -106,7 +134,7 @@ export default function PostCard({
         setIsLiked(true);
         }
     }
-    };
+  };
 
   const handleSaveEdit = async () => {
     setIsSaving(true);
@@ -141,6 +169,16 @@ export default function PostCard({
       setIsSaving(false);
     }
   };
+
+  // If privacy check is still loading, show a skeleton
+if (isAuthorized === null) {
+  return <div className="mb-6 h-64 animate-pulse bg-zinc-900/50 rounded-2xl border border-gray-800" />;
+}
+
+// If they are not friends, return null so the post is hidden completely
+if (isAuthorized === false) {
+  return null;
+}
 
   return (
     <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 overflow-hidden shadow-xl hover:border-gray-700 transition-colors relative mb-6">

@@ -1,12 +1,13 @@
 'use client'
 import React, { useState, useEffect } from 'react';
 import Navbar from "@/components/ui/(SocialApp)/Navbar";
-import CommentDrawer from "@/components/ui/(SocialApp)/CommentDrawer";
-import CreatePostModal from "@/components/ui/(SocialApp)/CreatePostModel";
+import Comment from "@/components/ui/(SocialApp)/Comment";
+import CreatePostModal from "@/components/ui/(SocialApp)/CreatePost";
 import { useRouter } from 'next/navigation';
-import PostCard from "@/components/ui/(SocialApp)/PostCard";
+import PostCard from "@/components/ui/(SocialApp)/FeedPost";
 import { createPost } from './actions'; 
 import { createClient } from '../../../../utils/supabase/client'; 
+import { formatDistanceToNowStrict } from 'date-fns';
 
 import { 
   Heart, MoreHorizontal, MessageCircle, Bookmark, Image as ImageIcon, Smile
@@ -31,6 +32,8 @@ export default function DashboardPage() {
   const [isCommentsOpen, setIsCommentsOpen] = useState(false);
   const [selectedPost, setSelectedPost] = useState<any>(null); 
   const [selectedAuthor, setSelectedAuthor] = useState('');
+
+  const [incomingRequests, setIncomingRequests] = useState<any[]>([]);
 
   // 1. Define the missing states
   const [profile, setProfile] = useState<any>(null);
@@ -60,6 +63,7 @@ export default function DashboardPage() {
       if (session) {
         setUser(session.user);
         fetchProfile(session.user.id); // Fetch profile data here
+        fetchFriendRequests(session.user.id);
       } else {
         setUser(null);
         setProfile(null);
@@ -173,7 +177,95 @@ export default function DashboardPage() {
     setPostText(prev => prev + emoji);
   };
 
-  // Helper for dynamic user info
+  const fetchFriendRequests = async (userId: string) => {
+  try {
+    const { data, error } = await supabase
+      .from('friendships')
+      .select(`
+        id,
+        status,
+        sender_id,
+        profiles:sender_id (
+          first_name,
+          last_name,
+          account_tag,
+          avatar_url
+        )
+      `)
+      .eq('receiver_id', userId)
+      .eq('status', 'pending');
+
+    if (error) throw error;
+    setIncomingRequests(data || []);
+  } catch (error) {
+    console.error("Error fetching friend requests:", error);
+  }
+};
+
+const handleAcceptFriend = async (requestId: string) => {
+  try {
+    const { error } = await supabase
+      .from('friendships')
+      .update({ status: 'accepted' })
+      .eq('id', requestId);
+
+    if (error) throw error;
+    
+    // Remove from local UI state immediately
+    setIncomingRequests(prev => prev.filter(req => req.id !== requestId));
+  } catch (error) {
+    console.error("Error accepting friend:", error);
+  }
+};
+
+const handleDeclineFriend = async (requestId: string) => {
+  try {
+    const { error } = await supabase
+      .from('friendships')
+      .delete() // This removes the row entirely
+      .eq('id', requestId);
+
+    if (error) throw error;
+    
+    // Immediately remove it from the local UI state so the user sees it disappear
+    setIncomingRequests(prev => prev.filter(req => req.id !== requestId));
+  } catch (error) {
+    console.error("Error declining friend request:", error);
+  }
+};
+
+const formatTimestamp = (dateString: any) => {
+  // 1. If it's totally missing, don't even try to parse
+  if (!dateString) return 'Just now';
+
+  try {
+    // 2. Clean the string (sometimes Supabase strings have extra spaces)
+    const cleanDateString = String(dateString).trim();
+    const date = new Date(cleanDateString);
+
+    // 3. The specific fix for the RangeError
+    if (isNaN(date.getTime())) {
+      return 'Just now'; 
+    }
+
+    // 4. Format to '22h', '1m', etc.
+    const distance = formatDistanceToNowStrict(date);
+    
+    return distance
+      .replace(' seconds', 's').replace(' second', 's')
+      .replace(' minutes', 'm').replace(' minute', 'm')
+      .replace(' hours', 'h').replace(' hour', 'h')
+      .replace(' days', 'd').replace(' day', 'd')
+      .replace(' weeks', 'wk').replace(' week', 'wk')
+      .replace(' months', 'mo').replace(' month', 'mo')
+      .replace(' years', 'y').replace(' year', 'y');
+
+  } catch (err) {
+    return 'Just now';
+  }
+};
+
+// Helper for dynamic user info
   const userDisplayName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || "User";
   const userPfp = user?.user_metadata?.avatar_url || "https://wallpaperaccess.com/full/1128330.jpg";
 
@@ -269,7 +361,7 @@ export default function DashboardPage() {
                 <img 
                   src={profile?.avatar_url || "https://wallpaperaccess.com/full/1128330.jpg"} 
                   className="w-10 h-10 rounded-full object-cover border border-white/10" 
-                  alt="My Profile" 
+                  alt="Mya Profile" 
                 />
                 <div className="flex-1 bg-black/40 border border-white/5 rounded-full px-4 py-2 flex items-center">
                 <span className="text-sm text-gray-500">What's on your mind, {profile?.first_name || userDisplayName}?</span>
@@ -304,7 +396,7 @@ export default function DashboardPage() {
                   author={fullName} 
                   username={username}
                   pfp={authorAvatar} // Ensure your PostCard component accepts a 'pfp' prop
-                  timestamp={new Date(post.created_at).toLocaleDateString()}
+                  timestamp={post.created_at}
                   caption={post.caption} 
                   image={post.image_url}
                   likes={post.likes_count || 0}
@@ -318,15 +410,50 @@ export default function DashboardPage() {
           {/* RIGHT COLUMN: SIDEBAR */}
           <aside className="hidden xl:block w-[300px] shrink-0">
             <div className="sticky top-24 space-y-6">
+
+             {/* DYNAMIC FRIEND REQUESTS SECTION */}
               <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-5">
-                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-4 text-gray-400">Friend Request</h4>
-                <div className="flex items-center gap-3">
-                  <img src="https://i.pravatar.cc/150?u=egbon" className="w-10 h-10 rounded-full object-cover border border-gray-800" alt="" />
-                  <div className="flex-1 min-w-0">
-                    <h4 className="font-bold text-xs text-white truncate">Egbon Emmanuel</h4>
-                    <p className="text-gray-500 text-[10px] truncate">@egbontech</p>
+                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-4">
+                  Friend Requests ({incomingRequests.length})
+                </h4>
+                
+                {incomingRequests.length > 0 ? (
+                  <div className="space-y-4">
+                    {incomingRequests.map((request) => (
+                      <div key={request.id} className="flex flex-col gap-3 border-b border-white/5 pb-3 last:border-0">
+                        <div className="flex items-center gap-3">
+                          <img 
+                            src={request.profiles?.avatar_url || "https://i.pravatar.cc/150"} 
+                            className="w-10 h-10 rounded-full object-cover border border-gray-800" 
+                            alt="" 
+                          />
+                          <div className="flex-1 min-w-0">
+                            <h4 className="font-bold text-xs text-white truncate">
+                              {request.profiles?.first_name} {request.profiles?.last_name}
+                            </h4>
+                            <p className="text-gray-500 text-[10px] truncate">@{request.profiles?.account_tag}</p>
+                          </div>
+                        </div>
+                        <div className="flex gap-2">
+                          <button 
+                            onClick={() => handleAcceptFriend(request.id)}
+                            className="flex-1 py-1.5 bg-[#B620C4] text-[10px] font-bold rounded-lg hover:bg-[#8e1a99] transition-colors"
+                          >
+                            Confirm
+                          </button>
+                          <button 
+                            onClick={() => handleDeclineFriend(request.id)} // <--- ADD THIS CALL
+                            className="flex-1 py-1.5 bg-zinc-800 text-[10px] font-bold rounded-lg hover:bg-zinc-700 transition-colors"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                </div>
+                ) : (
+                  <p className="text-gray-600 text-[10px] italic">No pending requests</p>
+                )}
               </div>
               
               <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-5">
@@ -340,7 +467,7 @@ export default function DashboardPage() {
           </aside>
         </div>
 
-        <CommentDrawer 
+        <Comment
           isOpen={isCommentsOpen} 
           onClose={() => setIsCommentsOpen(false)} 
           post_id={selectedPost?.post_id}

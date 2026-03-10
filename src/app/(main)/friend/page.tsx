@@ -1,187 +1,281 @@
 'use client'
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Navbar from "@/components/ui/(SocialApp)/Navbar";
 import { useRouter } from 'next/navigation';
 import { createClient } from '../../../../utils/supabase/client'; 
-import { Search, Users, ChevronLeft } from 'lucide-react';
+import { Search, ChevronLeft, MoreVertical, UserPlus, UserMinus, Loader2 } from 'lucide-react';
 
 export default function FriendsPage() {
   const supabase = createClient();
   const router = useRouter();
 
-  const [user, setUser] = useState<any>(null);
   const [profile, setProfile] = useState<any>(null);
+  const [pendingRequests, setPendingRequests] = useState<any[]>([]);
+  const [myFriends, setMyFriends] = useState<any[]>([]);
+  const [suggestions, setSuggestions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [activeMenu, setActiveMenu] = useState<string | null>(null);
 
   useEffect(() => {
-    const checkSession = async () => {
+    const initPage = async () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
         router.push('/login');
-      } else {
-        setUser(session.user);
-        fetchProfile(session.user.id);
+        return;
       }
+      const userId = session.user.id;
+      
+      await Promise.all([
+        fetchProfile(userId),
+        fetchPendingRequests(userId),
+        fetchFriends(userId),
+        fetchSuggestions(userId)
+      ]);
+      
+      setLoading(false);
     };
-    checkSession();
+    initPage();
   }, []);
 
+  // --- DATABASE FUNCTIONS ---
+
   const fetchProfile = async (userId: string) => {
-    try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', userId)
-        .single();
-      if (error) throw error;
-      setProfile(data);
-    } catch (error) {
-      console.error("Error:", error);
-    } finally {
-      setLoading(false);
+    const { data } = await supabase.from('profiles').select('*').eq('id', userId).single();
+    if (data) setProfile(data);
+  };
+
+  const fetchFriends = async (userId: string) => {
+    const { data, error } = await supabase
+      .from('friendships')
+      .select(`
+        id,
+        sender:profiles!friendships_sender_id_fkey(id, first_name, last_name, account_tag, avatar_url),
+        receiver:profiles!friendships_receiver_id_fkey(id, first_name, last_name, account_tag, avatar_url)
+      `)
+      .eq('status', 'accepted')
+      .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`);
+
+    if (!error && data) {
+      const friendsList = data.map((f: any) => ({
+        friendshipId: f.id,
+        ...(f.sender.id === userId ? f.receiver : f.sender)
+      }));
+      setMyFriends(friendsList);
     }
   };
 
+  const fetchPendingRequests = async (userId: string) => {
+    const { data, error } = await supabase
+      .from('friendships')
+      .select(`id, sender:profiles!friendships_sender_id_fkey(first_name, last_name, account_tag, avatar_url)`)
+      .eq('receiver_id', userId)
+      .eq('status', 'pending');
+
+    if (!error) setPendingRequests(data || []);
+  };
+
+  const fetchSuggestions = async (userId: string) => {
+    // Basic discovery: fetch profiles that aren't you
+    const { data } = await supabase.from('profiles').select('*').neq('id', userId).limit(5);
+    setSuggestions(data || []);
+  };
+
+  const sendFriendRequest = async (receiverId: string) => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return;
+
+    const { error } = await supabase.from('friendships').insert([
+      { sender_id: session.user.id, receiver_id: receiverId, status: 'pending' }
+    ]);
+
+    if (!error) {
+      setSuggestions(prev => prev.filter(s => s.id !== receiverId));
+    }
+  };
+
+  const handleAction = async (requestId: string, newStatus: 'accepted' | 'declined') => {
+    const { error } = await supabase
+      .from('friendships')
+      .update({ status: newStatus })
+      .eq('id', requestId);
+
+    if (!error) {
+      setPendingRequests(prev => prev.filter(req => req.id !== requestId));
+      if (newStatus === 'accepted') fetchFriends(profile.id);
+    }
+  };
+
+  const unfriend = async (friendshipId: string) => {
+    const { error } = await supabase.from('friendships').delete().eq('id', friendshipId);
+    if (!error) {
+      setMyFriends(prev => prev.filter(f => f.friendshipId !== friendshipId));
+      setActiveMenu(null);
+    }
+  };
+
+  if (loading) return (
+    <div className="min-h-screen bg-[#050505] flex items-center justify-center">
+      <Loader2 className="animate-spin text-[#B620C4]" size={40} />
+    </div>
+  );
+
   return (
     <div className="min-h-screen bg-[#050505] text-white font-sans relative overflow-x-hidden">
-      
       {/* AMBIENT ORBS */}
-      {/* <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-[-40%] left-[-10%] w-[600px] h-[600px] bg-[#B620C4] opacity-[0.4] blur-[120px] rounded-full" />
-        <div className="absolute bottom-[-40%] right-[-10%] w-[500px] h-[500px] bg-purple-900 opacity-[0.3] blur-[100px] rounded-full" />
-      </div> */}
+      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
+        <div className="absolute top-[-40%] left-[-10%] w-[600px] h-[600px] bg-[#B620C4] opacity-[0.25] blur-[120px] rounded-full" />
+        <div className="absolute bottom-[-40%] right-[0%] w-[500px] h-[500px] bg-purple-900 opacity-[0.3] blur-[100px] rounded-full" />
+      </div>
 
       <div className="relative z-10">
         <Navbar />
-
         <div className="max-w-[1400px] mx-auto pt-24 pb-10 px-4 flex flex-row justify-center gap-8">
           
-          {/* LEFT COLUMN: CONSISTENT PROFILE CARD */}
+          {/* LEFT COLUMN: PROFILE */}
           <aside className="hidden lg:block w-[280px] shrink-0">
             <div className="sticky top-24 bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-6 text-center shadow-2xl">
-              <div className="relative inline-block mb-4">
-                <img 
-                  src={profile?.avatar_url || "https://wallpaperaccess.com/full/1128330.jpg"} 
-                  className="w-20 h-20 rounded-full mx-auto object-cover border-2 border-[#B620C4] p-1" 
-                  alt="Profile" 
-                />
-              </div>
+              <img 
+                src={profile?.avatar_url || "https://wallpaperaccess.com/full/1128330.jpg"} 
+                className="w-20 h-20 rounded-full mx-auto object-cover border-2 border-[#B620C4] p-1 mb-4" 
+                alt="Profile" 
+              />
               <h3 className="font-bold text-lg">{profile?.first_name} {profile?.last_name}</h3>
               <p className="text-gray-400 text-sm mb-6">@{profile?.account_tag || 'user'}</p>
-              
-              <button 
-                onClick={() => router.push('/feeds')} 
-                className="w-full flex items-center justify-center gap-2 py-2.5 bg-white/5 hover:bg-white/10 text-white rounded-xl font-bold transition-all border border-white/10"
-              >
-                <ChevronLeft size={16} /> Back to Feed
+              <button onClick={() => router.push('/feeds')} className="w-full flex items-center justify-center gap-2 py-2.5 bg-white/5 hover:bg-white/10 text-white rounded-xl font-bold transition-all border border-white/10 text-xs">
+                <ChevronLeft size={14} /> Back to Feed
               </button>
             </div>
           </aside>
 
-          {/* MIDDLE COLUMN: REFINED LIST */}
+          {/* MIDDLE COLUMN: SEARCH, REQUESTS & SUGGESTIONS */}
           <main className="w-full max-w-[650px] space-y-8">
-            
-            {/* SEARCH SECTION */}
-            <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-6">
-              <div className="flex items-center justify-between mb-6">
-                <div>
-                  <h2 className="text-2xl font-black flex items-center gap-2">
-                    Connections <span className="text-[#B620C4]">✨</span>
-                  </h2>
-                  <p className="text-gray-500 text-xs mt-1">Grow your community through kindness.</p>
-                </div>
-                <div className="bg-[#B620C4]/10 text-[#B620C4] px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest">
-                  {/* Fixed count for now */}
-                  2 Pending
-                </div>
+            <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-8 shadow-2xl relative overflow-hidden group">
+              <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-[#B620C4]/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+              <div className="mb-4 text-center">
+                <h2 className="text-2xl font-black flex items-center justify-center gap-2 tracking-tight">
+                  Search for a Friend <span className="text-[#B620C4] drop-shadow-[0_0_8px_rgba(182,32,196,0.5)]">✨</span>
+                </h2>
+                <p className="text-gray-500 text-[11px] mt-2 uppercase tracking-[0.1em] font-medium">
+                  Grow your community through kindness
+                </p>
               </div>
-              
-              <div className="relative">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" size={18} />
+              <div className="relative max-w-[700px] mx-auto">
+                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                  <Search className="text-gray-600 group-focus-within:text-[#B620C4] transition-colors" size={16} />
+                </div>
                 <input 
                   type="text" 
-                  placeholder="Find people..." 
-                  className="w-full bg-black/60 border border-white/5 rounded-xl py-3 pl-12 pr-4 outline-none focus:border-[#B620C4]/50 transition-all text-sm"
+                  placeholder="Search by name or @tag..." 
+                  className="w-full bg-black/40 border border-white/5 rounded-xl py-3 pl-11 pr-4 outline-none focus:border-[#B620C4]/30 focus:bg-black/60 transition-all text-sm placeholder:text-gray-700"
                 />
               </div>
             </div>
 
-            {/* PENDING REQUESTS SECTION */}
-            <section className="space-y-4">
-              <h4 className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em] px-2">Pending Requests</h4>
-              <div className="space-y-3">
-                <FriendListRow name="Egbon Emmanuel" tag="egbontech" isRequest />
-                <FriendListRow name="Siti Aminah" tag="siti_p" isRequest />
-              </div>
-            </section>
+            {/* PENDING REQUESTS (HIDDEN IF EMPTY) */}
+            {pendingRequests.length > 0 && (
+              <section className="space-y-4">
+                <h4 className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em] px-2">Pending Requests</h4>
+                <div className="space-y-3">
+                  {pendingRequests.map((req) => (
+                    <FriendListRow 
+                      key={req.id} 
+                      name={`${req.sender.first_name} ${req.sender.last_name}`} 
+                      tag={req.sender.account_tag} 
+                      avatar={req.sender.avatar_url}
+                      isRequest 
+                      onAccept={() => handleAction(req.id, 'accepted')}
+                      onDecline={() => handleAction(req.id, 'declined')}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
 
-            {/* SUGGESTIONS SECTION */}
+            {/* SUGGESTIONS */}
             <section className="space-y-4">
               <h4 className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em] px-2">People You May Know</h4>
               <div className="space-y-3">
-                <FriendListRow name="John Doe" tag="john" mutuals={12} />
-                <FriendListRow name="Bernard Yeap" tag="bernard_ypc" mutuals={5} />
-                <FriendListRow name="Liyana Rose" tag="rose_li" mutuals={8} />
-                <FriendListRow name="Aqif Azizan" tag="aqif_z" mutuals={2} />
+                {suggestions.map((person) => (
+                  <FriendListRow 
+                    key={person.id} 
+                    name={`${person.first_name} ${person.last_name}`} 
+                    tag={person.account_tag} 
+                    avatar={person.avatar_url}
+                    onAdd={() => sendFriendRequest(person.id)}
+                  />
+                ))}
               </div>
             </section>
           </main>
 
-          {/* RIGHT COLUMN: REFINED TIPS */}
+          {/* RIGHT COLUMN: CONTACTS */}
           <aside className="hidden xl:block w-[300px] shrink-0">
-            <div className="sticky top-24 space-y-6">
-              <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-6 border-l-4 border-l-[#B620C4]">
-                 <h4 className="text-[10px] font-black text-[#B620C4] uppercase tracking-widest mb-3">Community Tip</h4>
-                 <p className="text-xs text-gray-400 leading-relaxed">
-                   Sharing kindness points helps your profile stand out in suggestions! Connect with classmates to see their latest updates.
-                 </p>
+            <div className="sticky top-24 bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-6 shadow-2xl">
+              <h4 className="text-[14px] font-black text-[ffffff}  tracking-widest mb-6">Friend List</h4>
+              <div className="space-y-5">
+                {myFriends.length > 0 ? myFriends.map((friend) => (
+                  <div key={friend.id} className="flex items-center justify-between group relative">
+                    <div className="flex items-center gap-3">
+                      <img src={friend.avatar_url || `https://i.pravatar.cc/150?u=${friend.account_tag}`} className="w-9 h-9 rounded-full object-cover border border-white/10" alt="" />
+                      <div>
+                        <p className="text-[12px] font-bold text-white">{friend.first_name}</p>
+                        <p className="text-[10px] text-gray-600">@{friend.account_tag}</p>
+                      </div>
+                    </div>
+                    
+                    <div className="relative">
+                      <button 
+                        onClick={() => setActiveMenu(activeMenu === friend.id ? null : friend.id)}
+                        className="p-1.5 text-gray-600 hover:text-white rounded-lg transition-colors"
+                      >
+                        <MoreVertical size={16} />
+                      </button>
+
+                      {/* DROPDOWN MENU */}
+                      {activeMenu === friend.id && (
+                        <div className="absolute right-0 mt-2 w-32 bg-[#1a1a1a] border border-white/10 rounded-xl shadow-xl z-50 py-1 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+                          <button 
+                            onClick={() => unfriend(friend.friendshipId)}
+                            className="w-full px-4 py-2 text-[10px] font-bold text-red-400 hover:bg-red-500/10 flex items-center gap-2 transition-colors"
+                          >
+                            <UserMinus size={12} /> Unfriend
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )) : (
+                  <p className="text-[10px] text-gray-600 italic">No friends yet.</p>
+                )}
               </div>
             </div>
           </aside>
-
         </div>
       </div>
     </div>
   );
 }
 
-// THE REFINED ROW COMPONENT
-function FriendListRow({ name, tag, isRequest, mutuals }: any) {
+// Reuse the Row component
+function FriendListRow({ name, tag, avatar, isRequest, mutuals, onAccept, onDecline }: any) {
   return (
     <div className="bg-[#121212]/60 backdrop-blur-sm border border-white/5 rounded-2xl p-4 flex items-center justify-between hover:bg-[#1a1a1a] transition-all group shadow-sm">
       <div className="flex items-center gap-4">
-        <div className="relative">
-          <img 
-            src={`https://i.pravatar.cc/150?u=${name}`} 
-            className="w-12 h-12 rounded-full object-cover border border-white/10 group-hover:border-[#B620C4]/50 transition-colors" 
-            alt={name} 
-          />
-        </div>
+        <img src={avatar || `https://i.pravatar.cc/150?u=${tag}`} className="w-12 h-12 rounded-full object-cover border border-white/10 group-hover:border-[#B620C4]/50 transition-colors" alt={name} />
         <div>
           <h4 className="font-bold text-sm text-white group-hover:text-[#B620C4] transition-colors">{name}</h4>
           <p className="text-gray-500 text-[11px]">@{tag}</p>
-          {mutuals && (
-            <p className="text-[9px] text-purple-400 font-bold mt-1 uppercase tracking-tighter">
-              {mutuals} Mutual Friends
-            </p>
-          )}
+          {mutuals && <p className="text-[9px] text-purple-400 font-bold mt-1 uppercase tracking-tighter">{mutuals} Mutual Friends</p>}
         </div>
       </div>
-
       <div className="flex gap-2">
         {isRequest ? (
           <>
-            <button className="px-5 py-2 bg-[#B620C4] text-white text-[10px] font-black uppercase tracking-widest rounded-lg hover:scale-105 transition-all shadow-lg shadow-[#B620C4]/20">
-              Accept
-            </button>
-            <button className="px-5 py-2 bg-white/5 text-gray-500 text-[10px] font-black uppercase tracking-widest rounded-lg hover:bg-white/10 hover:text-white transition-all border border-white/5">
-              Decline
-            </button>
+            <button onClick={onAccept} className="px-5 py-2 bg-[#B620C4] text-white text-[10px] font-black uppercase tracking-widest rounded-lg hover:scale-105 transition-all shadow-lg">Accept</button>
+            <button onClick={onDecline} className="px-5 py-2 bg-white/5 text-gray-500 text-[10px] font-black uppercase tracking-widest rounded-lg hover:bg-white/10 hover:text-white transition-all border border-white/5">Decline</button>
           </>
         ) : (
-          <button className="px-5 py-2 bg-white/5 text-white text-[10px] font-black uppercase tracking-widest rounded-lg border border-white/5 hover:bg-[#B620C4] hover:border-[#B620C4] transition-all">
-            Add Friend
-          </button>
+          <button className="px-5 py-2 bg-white/5 text-white text-[10px] font-black uppercase tracking-widest rounded-lg border border-white/5 hover:bg-[#B620C4] transition-all">Add Friend</button>
         )}
       </div>
     </div>
