@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link'; 
 import { usePathname, useRouter } from 'next/navigation'; 
-import { Home, Heart, Bell, User, BarChart2, Settings, Search, X, Loader2, Trash2 } from 'lucide-react';
+import { Home, Heart, Bell, User, BarChart2, Settings, Search, X, Loader2, Trash2, Check, UserMinus, ChevronRight } from 'lucide-react';
 import { createClient } from '../../../../utils/supabase/client'
 
 export function Navbar() {
@@ -20,6 +20,9 @@ export function Navbar() {
   const [userId, setUserId] = useState<string | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const [isNotifLoading, setIsNotifLoading] = useState(false);
+
   // Load history from localStorage on mount
   useEffect(() => {
   const getSession = async () => {
@@ -27,6 +30,7 @@ export function Navbar() {
     if (session) {
       const id = session.user.id;
       setUserId(id);
+      fetchNotifications(id);
       
       // Load history ONLY for this specific user
       const savedHistory = localStorage.getItem(`kindnet_search_history_${id}`);
@@ -38,25 +42,62 @@ export function Navbar() {
   getSession();
 }, []);
 
-  // Save to history and redirect
-  const addToHistory = (user: any) => {
-  if (!userId) return;
+// --- NOTIFICATION LOGIC ---
+  const fetchNotifications = async (currUserId: string) => {
+    setIsNotifLoading(true);
+    const { data, error } = await supabase
+      .from('friendships')
+      .select(`
+        sender_id,
+        status,
+        profiles:sender_id (id, account_tag, first_name, last_name, avatar_url)
+      `)
+      .eq('receiver_id', currUserId)
+      .eq('status', 'pending');
 
-  const filteredHistory = history.filter(item => item.id !== user.id);
-  const newHistory = [user, ...filteredHistory].slice(0, 5);
-  
-  setHistory(newHistory);
-  // Key the localStorage to the current user
-  localStorage.setItem(`kindnet_search_history_${userId}`, JSON.stringify(newHistory));
-  
-  router.push(`/profile/${user.id}`);
-  setActiveDrawer(null);
-  setSearchQuery('');
-};
+    if (!error) setNotifications(data || []);
+    setIsNotifLoading(false);
+  };
+
+  const handleAccept = async (senderId: string) => {
+    const { error } = await supabase
+      .from('friendships')
+      .update({ status: 'accepted' })
+      .eq('sender_id', senderId)
+      .eq('receiver_id', userId);
+
+    if (!error) {
+      setNotifications(prev => prev.filter(n => n.sender_id !== senderId));
+    }
+  };
+
+  const handleDecline = async (senderId: string) => {
+    const { error } = await supabase
+      .from('friendships')
+      .delete()
+      .eq('sender_id', senderId)
+      .eq('receiver_id', userId);
+
+    if (!error) {
+      setNotifications(prev => prev.filter(n => n.sender_id !== senderId));
+    }
+  };
+
+  // --- SEARCH & HISTORY LOGIC ---
+  const addToHistory = (user: any) => {
+    if (!userId) return;
+    const filteredHistory = history.filter(item => item.id !== user.id);
+    const newHistory = [user, ...filteredHistory].slice(0, 5);
+    setHistory(newHistory);
+    localStorage.setItem(`kindnet_search_history_${userId}`, JSON.stringify(newHistory));
+    router.push(`/profile/${user.id}`);
+    setActiveDrawer(null);
+    setSearchQuery('');
+  };
 
   const clearHistory = () => {
     setHistory([]);
-    localStorage.removeItem('kindnet_search_history');
+    if (userId) localStorage.removeItem(`kindnet_search_history_${userId}`);
   };
 
   // Real-time search logic
@@ -83,11 +124,11 @@ export function Navbar() {
     setIsSearching(false);
   };
 
-  const handleLogout = async () => {
-  await supabase.auth.signOut();
-  localStorage.removeItem(`kindnet_search_history_${userId}`); // Clean up local data
-  router.push('/login');
-};
+ const handleLogout = async () => {
+    await supabase.auth.signOut();
+    localStorage.removeItem(`kindnet_search_history_${userId}`);
+    router.push('/login');
+  };
 
   const activeColor = "text-[#B620C4]";
   const inactiveColor = "text-gray-400 hover:text-white";
@@ -131,7 +172,15 @@ export function Navbar() {
             onClick={() => setActiveDrawer(activeDrawer === 'notifications' ? null : 'notifications')}
             className={`${activeDrawer === 'notifications' ? activeColor : inactiveColor} transition-all hover:scale-110`}
           >
+            <div className="relative cursor-pointer" onClick={() => setActiveDrawer('notifications')}>
             <Bell size={24} />
+              {/* Notification Badge */}
+              {notifications.length > 0 && (
+                <div className="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] font-bold min-w-[18px] h-[18px] flex items-center justify-center rounded-full px-1 border-2 border-[#0a0a0a]">
+                  {notifications.length > 9 ? '9+' : notifications.length}
+                </div>
+              )}
+            </div>
           </button>
 
           <button 
@@ -234,35 +283,93 @@ export function Navbar() {
           </div>
         </div>
 
-      {/* Notifications Drawer */}
-            <div className={`fixed top-0 left-0 h-full w-[400px] bg-[#0a0a0a] border-r border-gray-800 z-[60] transition-transform duration-300 ease-in-out transform ${activeDrawer === 'notifications' ? 'translate-x-0' : '-translate-x-full'}`}>
-              <div className="p-6 pt-20">
-                <div className="flex justify-between items-center mb-8">
-                  <h2 className="text-2xl font-bold">Notifications</h2>
-                  <button onClick={() => setActiveDrawer(null)}><X size={20} className="text-gray-500 hover:text-white" /></button>
-                </div>
-                <div className="space-y-6">
-                   <div className="flex items-start gap-3">
-                      <div className="w-10 h-10 rounded-full bg-[#B620C4]/20 shrink-0 flex items-center justify-center"><Heart size={16} className="text-[#B620C4]" /></div>
-                      <div className="text-sm">
-                        <span className="font-bold">night_6927</span> liked your story. <span className="text-gray-500">6d</span>
-                      </div>
-                   </div>
-                   <div className="flex items-start gap-3">
-                      <div className="w-10 h-10 rounded-full bg-blue-500/20 shrink-0 flex items-center justify-center"><User size={16} className="text-blue-500" /></div>
-                      <div className="text-sm">
-                        <span className="font-bold">Egbon Emmanuel</span> sent you a friend request. <span className="text-gray-500">1w</span>
-                      </div>
-                   </div>
-                </div>
+      {/* --- NOTIFICATIONS DRAWER --- */}
+<div className={`fixed top-0 left-0 h-full w-[400px] bg-[#0a0a0a] border-r border-gray-800 z-[60] transition-transform duration-300 ease-in-out transform ${activeDrawer === 'notifications' ? 'translate-x-0' : '-translate-x-full'}`}>
+  <div className="p-6 pt-20">
+    <div className="flex justify-between items-center mb-8">
+      <h2 className="text-2xl font-bold">Notifications</h2>
+      <button onClick={() => setActiveDrawer(null)}>
+        <X size={20} className="text-gray-500 hover:text-white" />
+      </button>
+    </div>
+
+    {/* Follow Requests Section Header */}
+    {notifications.length > 0 && (
+      <div className="flex items-center justify-between p-3 hover:bg-white/5 rounded-xl cursor-pointer group mb-4 transition-colors">
+        <div className="flex items-center gap-3">
+          <div className="relative flex -space-x-3">
+            {notifications.slice(0, 2).map((notif, i) => (
+              <img 
+                key={i}
+                src={notif.profiles?.avatar_url || `https://i.pravatar.cc/150?u=${notif.profiles?.account_tag}`}
+                className="w-8 h-8 rounded-full border-2 border-black object-cover"
+              />
+            ))}
+          </div>
+          <div>
+            <p className="text-sm font-bold">Follow requests</p>
+            <p className="text-[10px] text-gray-500">
+              {notifications[0].profiles?.account_tag} {notifications.length > 1 ? `+ ${notifications.length - 1} others` : ''}
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse" />
+          <ChevronRight size={16} className="text-gray-500 group-hover:text-white transition-colors" />
+        </div>
+      </div>
+    )}
+
+    {/* Notifications List (Line Form) */}
+    <div className="space-y-1">
+      {isNotifLoading ? (
+        <div className="flex justify-center py-10">
+          <Loader2 className="animate-spin text-[#B620C4]" />
+        </div>
+      ) : notifications.length === 0 ? (
+        <p className="text-center text-gray-500 text-sm py-10">No new notifications</p>
+      ) : (
+        notifications.map((notif) => (
+          <div key={notif.sender_id} className="flex items-center justify-between p-3 hover:bg-white/5 rounded-xl transition-colors group">
+            <div className="flex items-center gap-3">
+              <img 
+                src={notif.profiles?.avatar_url || `https://i.pravatar.cc/150?u=${notif.profiles?.account_tag}`} 
+                className="w-11 h-11 rounded-full object-cover border border-gray-800" 
+              />
+              <div className="text-sm">
+                <p className="font-bold leading-tight">@{notif.profiles?.account_tag}</p>
+                <p className="text-gray-500 text-xs font-medium">
+                  {notif.profiles?.first_name} {notif.profiles?.last_name}
+                </p>
               </div>
             </div>
-
+            
+            <div className="flex gap-2">
+              <button 
+                onClick={() => handleAccept(notif.sender_id)}
+                className="bg-[#3851FF] hover:bg-[#3046dd] text-white px-4 py-1.5 rounded-lg text-xs font-bold transition-colors"
+              >
+                Confirm
+              </button>
+              <button 
+                onClick={() => handleDecline(notif.sender_id)}
+                className="bg-[#262626] hover:bg-[#333333] text-white px-4 py-1.5 rounded-lg text-xs font-bold transition-colors"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        ))
+      )}
+    </div>
+  </div>
+</div>
+                 
        {/* Invisible Overlay to close drawers */}
-      {activeDrawer && (
-          <div className="fixed inset-0 z-[55] cursor-default bg-black/20 backdrop-blur-sm" onClick={() => setActiveDrawer(null)} />
-        )}
-      </header>
+        {activeDrawer && (
+            <div className="fixed inset-0 z-[55] bg-black/20 " onClick={() => setActiveDrawer(null)} />
+          )}
+        </header>
       </div>
     </>
   );
@@ -275,15 +382,15 @@ function UserRow({ user, onClick }: { user: any, onClick: () => void }) {
       onClick={onClick}
       className="flex items-center gap-3 p-3 hover:bg-white/5 rounded-2xl cursor-pointer group transition-all border border-transparent hover:border-white/5"
     >
-       <img 
-         src={user.avatar_url || `https://i.pravatar.cc/150?u=${user.account_tag}`} 
-         className="w-10 h-10 rounded-full object-cover border border-gray-800 group-hover:border-[#B620C4]/50 transition-all" 
-         alt="" 
-       />
-       <div>
-         <p className="text-sm font-bold group-hover:text-[#B620C4] transition-colors">@{user.account_tag}</p>
-         <p className="text-[10px] text-gray-500 font-medium">{user.first_name} {user.last_name}</p>
-       </div>
+        <img 
+          src={user.avatar_url || `https://i.pravatar.cc/150?u=${user.account_tag}`} 
+          className="w-10 h-10 rounded-full object-cover border border-gray-800 group-hover:border-[#B620C4]/50 transition-all" 
+          alt="" 
+        />
+        <div>
+          <p className="text-sm font-bold group-hover:text-[#B620C4] transition-colors">@{user.account_tag}</p>
+          <p className="text-[10px] text-gray-500 font-medium">{user.first_name} {user.last_name}</p>
+        </div>
     </div>
   );
 }
