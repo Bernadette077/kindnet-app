@@ -18,6 +18,7 @@ export function Navbar() {
   // NEW: State for search history
   const [history, setHistory] = useState<any[]>([]);
   const [userId, setUserId] = useState<string | null>(null);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   // Load history from localStorage on mount
   useEffect(() => {
@@ -82,6 +83,12 @@ export function Navbar() {
     setIsSearching(false);
   };
 
+  const handleLogout = async () => {
+  await supabase.auth.signOut();
+  localStorage.removeItem(`kindnet_search_history_${userId}`); // Clean up local data
+  router.push('/login');
+};
+
   const activeColor = "text-[#B620C4]";
   const inactiveColor = "text-gray-400 hover:text-white";
 
@@ -142,14 +149,41 @@ export function Navbar() {
           </Link>
         </nav>
 
-        <div className="flex items-center gap-4">
-            <button 
-              className="p-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-full transition-all"
-              title="Settings"
-            >
-              <Settings size={22} />
-            </button>
-        </div>
+        
+      <div className="flex items-center gap-4 relative"> {/* Added relative */}
+          <button 
+            onClick={() => setIsSettingsOpen(!isSettingsOpen)}
+            className={`p-2 rounded-full transition-all ${isSettingsOpen ? 'bg-gray-800 text-white' : 'text-gray-400 hover:text-white hover:bg-gray-800'}`}
+            title="Settings"
+          >
+            <Settings size={22} />
+          </button>
+
+          {/* --- SETTINGS DROPDOWN --- */}
+          {isSettingsOpen && (
+            <>
+              {/* Invisible backdrop to close dropdown when clicking outside */}
+              <div 
+                className="fixed inset-0 z-10" 
+                onClick={() => setIsSettingsOpen(false)} 
+              />
+              
+              <div className="absolute right-0 top-12 w-48 bg-[#0a0a0a] border border-gray-800 rounded-xl shadow-2xl z-20 py-2 animate-in fade-in zoom-in duration-200">
+                {/* <div className="px-4 py-2 border-b border-gray-800 mb-2">
+                  <p className="text-[10px] font-black text-gray-500 uppercase tracking-widest">Account</p>
+                </div> */}
+                
+                <button 
+                  onClick={handleLogout}
+                  className="w-full flex items-center gap-3 px-4 py-3 text-xs text-red-500 hover:bg-red-500/10 transition-colors group"
+                >
+                  <Trash2 size={16} className="group-hover:scale-110 transition-transform" />
+                  <span className="font-bold">Log Out</span>
+                </button>
+              </div>
+            </>
+          )}
+      </div>
 
       {/* --- SEARCH DRAWER --- */}
         <div className={`fixed top-0 left-0 h-full w-[400px] bg-[#0a0a0a] border-r border-gray-800 z-[60] transition-transform duration-300 ease-in-out transform ${activeDrawer === 'search' ? 'translate-x-0' : '-translate-x-full'}`}>
