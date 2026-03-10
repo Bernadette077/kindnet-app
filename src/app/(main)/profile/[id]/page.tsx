@@ -20,7 +20,7 @@ export default function CleanProfile() {
   
   const [profile, setProfile] = useState<any>(null);
   const [posts, setPosts] = useState<any[]>([]);
-
+  const [friendsCount, setFriendsCount] = useState(0);
   const [requestStatus, setRequestStatus] = useState<'none' | 'pending' | 'friends'>('none');
   const [isActionLoading, setIsActionLoading] = useState(false);
 
@@ -118,6 +118,17 @@ export default function CleanProfile() {
       .select('*')
       .eq('author_id', id)
       .order('created_at', { ascending: false });
+
+    // NEW: Fetch the friend count for the profile being viewed
+    const { count: currentFriendCount, error: countError } = await supabase
+      .from('friendships')
+      .select('*', { count: 'exact', head: true })
+      .or(`sender_id.eq.${id},receiver_id.eq.${id}`)
+      .eq('status', 'accepted');
+
+    if (!countError) {
+      setFriendsCount(currentFriendCount || 0); // Update state
+    }
 
     setProfile(profileData);
     setPosts(postsData || []);
@@ -402,12 +413,13 @@ const handleCloseModal = () => {
 
           <div className="flex gap-12 text-center mb-6">
             <div>
-              <p className="text-xl font-bold">482</p>
-              <p className="text-gray-500 text-[10px] uppercase tracking-widest font-bold">Friends</p>
+              {/* REPLACED "482" with dynamic state */}
+                <p className="text-xl font-bold">{friendsCount}</p>
+                <p className="text-gray-500 text-[10px] uppercase tracking-widest font-bold">Friends</p>
             </div>
             <div>
-              <p className="text-xl font-bold">{posts.length}</p>
-              <p className="text-gray-500 text-[10px] uppercase tracking-widest font-bold">Posts</p>
+                <p className="text-xl font-bold">{posts.length}</p>
+                <p className="text-gray-500 text-[10px] uppercase tracking-widest font-bold">Posts</p>
             </div>
           </div>
 

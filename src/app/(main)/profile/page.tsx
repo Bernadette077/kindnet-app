@@ -16,6 +16,7 @@ export default function CleanProfile() {
   
   const [profile, setProfile] = useState<any>(null);
   const [posts, setPosts] = useState<any[]>([]);
+  const [friendsCount, setFriendsCount] = useState(0);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -45,6 +46,18 @@ export default function CleanProfile() {
           .select('*')
           .eq('author_id', user.id)
           .order('created_at', { ascending: false });
+
+        const { count, error: friendsError } = await supabase
+        .from('friendships')
+        .select('*', { count: 'exact', head: true })
+        // This checks if you are the sender OR the receiver
+        .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
+        // Only count them if the friendship is actually accepted
+        .eq('status', 'accepted'); 
+
+      if (!friendsError) {
+        setFriendsCount(count || 0);
+      }
 
         setProfile(profileData);
         setPosts(postsData || []);
@@ -247,7 +260,8 @@ const handleCloseModal = () => {
 
           <div className="flex gap-12 text-center mb-6">
             <div>
-              <p className="text-xl font-bold">482</p>
+              {/* FIXED: Replaced 482 with the dynamic state */}
+              <p className="text-xl font-bold">{friendsCount}</p>
               <p className="text-gray-500 text-[10px] uppercase tracking-widest font-bold">Friends</p>
             </div>
             <div>

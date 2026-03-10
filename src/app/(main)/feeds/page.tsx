@@ -34,6 +34,7 @@ export default function DashboardPage() {
   const [selectedAuthor, setSelectedAuthor] = useState('');
 
   const [incomingRequests, setIncomingRequests] = useState<any[]>([]);
+  const [friendsCount, setFriendsCount] = useState(0);
 
   // 1. Define the missing states
   const [profile, setProfile] = useState<any>(null);
@@ -64,6 +65,7 @@ export default function DashboardPage() {
         setUser(session.user);
         fetchProfile(session.user.id); // Fetch profile data here
         fetchFriendRequests(session.user.id);
+        fetchFriendsCount(session.user.id);
       } else {
         setUser(null);
         setProfile(null);
@@ -85,6 +87,17 @@ export default function DashboardPage() {
       supabase.removeChannel(channel);
     };
   }, []);
+
+  // NEW: Fetch real friend count logic
+  const fetchFriendsCount = async (userId: string) => {
+    const { count, error } = await supabase
+      .from('friendships')
+      .select('*', { count: 'exact', head: true })
+      .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`)
+      .eq('status', 'accepted');
+
+    if (!error) setFriendsCount(count || 0);
+  };
 
   const fetchProfile = async (userId: string) => {
     try {
@@ -327,12 +340,14 @@ const formatTimestamp = (dateString: any) => {
               {/* DYNAMIC STATS */}
               <div className="flex justify-around px-2 mb-6 border-t border-white/5 py-4">
                 <div className="text-center">
-                  <p className="font-bold text-white">482</p>
-                  <p className="text-gray-500 text-[10px] uppercase font-bold tracking-widest">Friends</p>
-                </div>
-                <div className="text-center">
-                  <p className="font-bold text-white">{posts.length}</p>
-                  <p className="text-gray-500 text-[10px] uppercase font-bold tracking-widest">Posts</p>
+                  {/* UPDATED: Using the friendsCount state variable */}
+                    <p className="font-bold text-white">{friendsCount}</p>
+                    <p className="text-gray-500 text-[10px] uppercase font-bold tracking-widest">Friends</p>
+                  </div>
+                  <div className="text-center">
+                    {/* UPDATED: Using the actual length of your posts array */}
+                    <p className="font-bold text-white">{posts.length}</p>
+                    <p className="text-gray-500 text-[10px] uppercase font-bold tracking-widest">Posts</p>
                 </div>
               </div>
 
