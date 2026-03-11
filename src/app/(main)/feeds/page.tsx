@@ -575,7 +575,7 @@ function SuggestionItem({ name, handle, pfp, onClick, onAdd }: any) {
         </div>
         <div className="min-w-0">
           <p className="text-xs font-bold text-white truncate">{name}</p>
-          <p className="text-[10px] text-gray-500 truncate uppercase tracking-tighter">{handle}</p>
+          <p className="text-[10px] text-gray-500 truncate front-bold tracking-widest">{handle}</p>
         </div>
       </div>
       <button 

@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Navbar from "@/components/ui/(SocialApp)/Navbar";
 import { useRouter } from 'next/navigation';
 import { createClient } from '../../../../utils/supabase/client'; 
-import { Search, ChevronLeft, MoreVertical, UserPlus, UserMinus, Loader2, Users } from 'lucide-react';
+import { Search, ChevronLeft, MoreVertical, UserPlus, UserMinus, Loader2, Users, Sparkles } from 'lucide-react';
 
 export default function FriendsPage() {
   const supabase = createClient();
@@ -143,7 +143,7 @@ export default function FriendsPage() {
         <Navbar />
         <div className="max-w-[1400px] mx-auto pt-24 pb-10 px-4 flex flex-row justify-center gap-8">
           
-          {/* LEFT COLUMN: PROFILE */}
+          {/* LEFT COLUMN: MINI PROFILE */}
           <aside className="hidden lg:block w-[280px] shrink-0">
             <div className="sticky top-24 bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-6 text-center shadow-2xl">
               <img 
@@ -153,7 +153,19 @@ export default function FriendsPage() {
               />
               <h3 className="font-bold text-lg">{profile?.first_name} {profile?.last_name}</h3>
               <p className="text-gray-400 text-sm mb-6">@{profile?.account_tag || 'user'}</p>
-              <button onClick={() => router.push('/feeds')} className="w-full flex items-center justify-center gap-2 py-2.5 bg-white/5 hover:bg-white/10 text-white rounded-xl font-bold transition-all border border-white/10 text-xs">
+
+              <div className="flex justify-around mb-6 py-4 border-y border-white/5">
+                <div>
+                  <p className="text-white font-bold text-sm">{myFriends.length}</p>
+                  <p className="text-[10px] text-gray-500 uppercase font-bold tracking-widest">Friends</p>
+                </div>
+                <div>
+                  <p className="text-white font-bold text-sm">{pendingRequests.length}</p>
+                  <p className="text-[10px] text-gray-500 uppercase font-bold tracking-widest">Requests</p>
+                </div>
+              </div>
+
+              <button onClick={() => router.push('/feeds')} className="w-full flex items-center justify-center gap-2 py-3 bg-white/5 hover:bg-white/10 text-white rounded-xl font-bold transition-all border border-white/10 text-[11px] uppercase tracking-widest">
                 <ChevronLeft size={14} /> Back to Feed
               </button>
             </div>
@@ -161,17 +173,24 @@ export default function FriendsPage() {
 
           {/* MIDDLE COLUMN: SEARCH, REQUESTS & SUGGESTIONS */}
           <main className="w-full max-w-[650px] space-y-8">
+            
             <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-8 shadow-2xl relative overflow-hidden group">
               <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-[#B620C4]/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-              <div className="mb-4 text-center">
-                <h2 className="text-2xl font-black flex items-center justify-center gap-2 tracking-tight">
-                  Search for a Friend <span className="text-[#B620C4] drop-shadow-[0_0_8px_rgba(182,32,196,0.5)]">✨</span>
-                </h2>
-                <p className="text-gray-500 text-[11px] mt-2 uppercase tracking-[0.1em] font-medium">
-                  Grow your community through kindness
-                </p>
-              </div>
-              <div className="relative max-w-[700px] mx-auto">
+                <div className="relative py-1 px-">
+                  <h1 className="text-3xl font-black tracking-tight flex items-center justify-center gap-3">
+                    Connect with a Friend<Sparkles className="text-[#B620C4]" size={24} />
+                  </h1>
+                  <p className="text-gray-500 text-center text-sm mt-1">Discover new people and manage your friend requests.</p>
+                </div>
+                {/* <div className="mb-4 text-center">
+                  <h2 className="text-2xl font-black flex items-center justify-center gap-2 tracking-tight">
+                    Search for a Friend <span className="text-[#B620C4] drop-shadow-[0_0_8px_rgba(182,32,196,0.5)]">✨</span>
+                  </h2>
+                  <p className="text-gray-500 text-[11px] mt-2 uppercase tracking-[0.1em] font-medium">
+                    Grow your community through kindness
+                  </p>
+                </div> */}
+              {/* <div className="relative max-w-[700px] mx-auto">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                   <Search className="text-gray-600 group-focus-within:text-[#B620C4] transition-colors" size={16} />
                 </div>
@@ -180,13 +199,15 @@ export default function FriendsPage() {
                   placeholder="Search by name or @tag..." 
                   className="w-full bg-black/40 border border-white/5 rounded-xl py-3 pl-11 pr-4 outline-none focus:border-[#B620C4]/30 focus:bg-black/60 transition-all text-sm placeholder:text-gray-700"
                 />
-              </div>
+              </div> */}
             </div>
 
-            {/* PENDING REQUESTS (HIDDEN IF EMPTY) */}
+            {/* PENDING REQUESTS SECTION */}
             {pendingRequests.length > 0 && (
-              <section className="space-y-4">
-                <h4 className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em] px-2">Pending Requests</h4>
+              <section className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+                <div className="flex items-center justify-between mb-4 px-2">
+                  <h4 className="text-[10px] font-black text-[#B620C4] uppercase tracking-[0.2em]">Pending Requests ({pendingRequests.length})</h4>
+                </div>
                 <div className="space-y-3">
                   {pendingRequests.map((req) => (
                     <FriendListRow 
@@ -197,6 +218,7 @@ export default function FriendsPage() {
                       isRequest 
                       onAccept={() => handleAction(req.id, 'accepted')}
                       onDecline={() => handleAction(req.id, 'declined')}
+                      onClick={() => router.push(`/profile/${req.sender.id}`)}
                     />
                   ))}
                 </div>
@@ -205,17 +227,27 @@ export default function FriendsPage() {
 
             {/* SUGGESTIONS */}
             <section className="space-y-4">
-              <h4 className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em] px-2">People You May Know</h4>
-              <div className="space-y-3">
-                {suggestions.map((person) => (
-                  <FriendListRow 
-                    key={person.id} 
-                    name={`${person.first_name} ${person.last_name}`} 
-                    tag={person.account_tag} 
-                    avatar={person.avatar_url}
-                    onAdd={() => sendFriendRequest(person.id)}
-                  />
-                ))}
+              <div className="flex items-center justify-between mb-4 px-2">
+                <h4 className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em]">People You May Know</h4>
+              </div>
+              <div className="grid grid-cols-1 gap-3">
+                {suggestions.length > 0 ? (
+                    suggestions.map((person) => (
+                    <FriendListRow 
+                        key={person.id} 
+                        name={`${person.first_name} ${person.last_name}`} 
+                        tag={person.account_tag} 
+                        avatar={person.avatar_url}
+                        onAdd={() => sendFriendRequest(person.id)}
+                        onClick={() => router.push(`/profile/${person.id}`)}
+                    />
+                    ))
+                ) : (
+                    <div className="text-center py-10 bg-[#121212]/40 rounded-2xl border border-dashed border-gray-800">
+                        <Users className="mx-auto text-gray-700 mb-2" size={32} />
+                        <p className="text-gray-600 text-xs">No new suggestions at the moment.</p>
+                    </div>
+                )}
               </div>
             </section>
           </main>
@@ -223,14 +255,17 @@ export default function FriendsPage() {
           {/* RIGHT COLUMN: CONTACTS */}
           <aside className="hidden xl:block w-[300px] shrink-0">
             <div className="sticky top-24 bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-6 shadow-2xl">
-              <h4 className="text-[14px] font-black text-[ffffff}  tracking-widest mb-6">Friend List</h4>
+              <h4 className="text-xs font-black text-white uppercase tracking-widest mb-6">Friend List</h4>
               <div className="space-y-5">
                 {myFriends.length > 0 ? myFriends.map((friend) => (
                   <div key={friend.id} className="flex items-center justify-between group relative">
-                    <div className="flex items-center gap-3">
-                      <img src={friend.avatar_url || `https://i.pravatar.cc/150?u=${friend.account_tag}`} className="w-9 h-9 rounded-full object-cover border border-white/10" alt="" />
-                      <div>
-                        <p className="text-[12px] font-bold text-white">{friend.first_name}</p>
+                    <div 
+                      className="flex items-center gap-3 cursor-pointer" 
+                      onClick={() => router.push(`/profile/${friend.id}`)}
+                    >
+                      <img src={friend.avatar_url || `https://i.pravatar.cc/150?u=${friend.account_tag}`} className="w-9 h-9 rounded-full object-cover border border-white/10 group-hover:border-[#B620C4]/50 transition-colors" alt="" />
+                      <div className="min-w-0">
+                        <p className="text-[12px] font-bold text-white truncate">{friend.first_name}</p>
                         <p className="text-[10px] text-gray-600">@{friend.account_tag}</p>
                       </div>
                     </div>
@@ -269,25 +304,32 @@ export default function FriendsPage() {
 }
 
 // Reuse the Row component
-function FriendListRow({ name, tag, avatar, isRequest, mutuals, onAccept, onDecline }: any) {
+// Row component updated for better aesthetics
+function FriendListRow({ name, tag, avatar, isRequest, onAccept, onDecline, onAdd, onClick }: any) {
   return (
     <div className="bg-[#121212]/60 backdrop-blur-sm border border-white/5 rounded-2xl p-4 flex items-center justify-between hover:bg-[#1a1a1a] transition-all group shadow-sm">
-      <div className="flex items-center gap-4">
-        <img src={avatar || `https://i.pravatar.cc/150?u=${tag}`} className="w-12 h-12 rounded-full object-cover border border-white/10 group-hover:border-[#B620C4]/50 transition-colors" alt={name} />
+      <div className="flex items-center gap-4 cursor-pointer" onClick={onClick}>
+        <div className="relative">
+            <img src={avatar || `https://i.pravatar.cc/150?u=${tag}`} className="w-12 h-12 rounded-full object-cover border border-white/10 group-hover:border-[#B620C4]/50 transition-all" alt={name} />
+        </div>
         <div>
           <h4 className="font-bold text-sm text-white group-hover:text-[#B620C4] transition-colors">{name}</h4>
-          <p className="text-gray-500 text-[11px]">@{tag}</p>
-          {mutuals && <p className="text-[9px] text-purple-400 font-bold mt-1 uppercase tracking-tighter">{mutuals} Mutual Friends</p>}
+          <p className="text-gray-500 text-[11px] lowercase">@{tag}</p>
         </div>
       </div>
       <div className="flex gap-2">
         {isRequest ? (
           <>
-            <button onClick={onAccept} className="px-5 py-2 bg-[#B620C4] text-white text-[10px] font-black uppercase tracking-widest rounded-lg hover:scale-105 transition-all shadow-lg">Accept</button>
-            <button onClick={onDecline} className="px-5 py-2 bg-white/5 text-gray-500 text-[10px] font-black uppercase tracking-widest rounded-lg hover:bg-white/10 hover:text-white transition-all border border-white/5">Decline</button>
+            <button onClick={onAccept} className="px-5 py-2 bg-[#B620C4] text-white text-[10px] font-black uppercase tracking-widest rounded-lg hover:scale-105 transition-all shadow-lg shadow-[#B620C4]/20">Accept</button>
+            <button onClick={onDecline} className="px-5 py-2 bg-white/5 text-gray-500 text-[10px] font-black uppercase tracking-widest rounded-lg hover:bg-red-500/10 hover:text-red-500 transition-all border border-white/5">Decline</button>
           </>
         ) : (
-          <button className="px-5 py-2 bg-white/5 text-white text-[10px] font-black uppercase tracking-widest rounded-lg border border-white/5 hover:bg-[#B620C4] transition-all">Add Friend</button>
+          <button 
+            onClick={onAdd}
+            className="flex items-center gap-2 px-5 py-2 bg-white/5 text-white text-[10px] font-black uppercase tracking-widest rounded-lg border border-white/5 hover:bg-[#B620C4] hover:border-[#B620C4] transition-all"
+          >
+            <UserPlus size={12} /> Add Friend
+          </button>
         )}
       </div>
     </div>
