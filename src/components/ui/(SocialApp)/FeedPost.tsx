@@ -110,29 +110,50 @@ export default function PostCard({
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return alert("Please log in!");
 
-    if (isLiked) {
-        // UNLIKE
-        const { error } = await supabase
+   if (isLiked) {
+      // 1. UNLIKE the post
+      const { error } = await supabase
         .from('likes')
         .delete()
         .eq('post_id', post_id)
         .eq('user_id', user.id);
 
-        if (!error) {
-        // Use Math.max to ensure we never go below 0
+      if (!error) {
         setLocalLikes(prev => Math.max(0, prev - 1));
         setIsLiked(false);
-        }
+
+        // 2. REMOVE the notification
+        // We target the notification where YOU were the sender and the TYPE was 'like'
+        await supabase
+          .from('notifications')
+          .delete()
+          .eq('user_id', authorId)
+          .eq('sender_id', user.id)
+          .eq('target_id', post_id)
+          .eq('type', 'like');
+      }
     } else {
-        // LIKE
-        const { error } = await supabase
+      // --- LIKE LOGIC ---
+      const { error } = await supabase
         .from('likes')
         .insert({ post_id, user_id: user.id });
 
-        if (!error) {
+      if (!error) {
         setLocalLikes(prev => prev + 1);
         setIsLiked(true);
+
+        // --- NEW: NOTIFICATION LOGIC ---
+        // Only notify if the person liking is NOT the owner of the post
+        if (authorId && authorId !== user.id) {
+          await supabase.from('notifications').insert({
+            user_id: authorId,      // The person receiving the notification
+            sender_id: user.id,     // You (the person who liked)
+            type: 'like',
+            message: 'liked your post.',
+            target_id: post_id      // Link to the specific post
+          });
         }
+      }
     }
   };
 

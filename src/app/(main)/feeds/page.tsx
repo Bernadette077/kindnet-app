@@ -416,7 +416,7 @@ const formatTimestamp = (dateString: any) => {
 
               {/* DYNAMIC BIO */}
               <p className="text-gray-400 text-sm mb-6 px-2 italic font-medium border-white/5">
-                "{profile?.bio || "Welcome to KindNet!"}"
+                "{profile?.bio || "Welcome to KindNet"}"
               </p>
 
               <button 

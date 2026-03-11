@@ -23,29 +23,53 @@ export function Navbar() {
   const [notifications, setNotifications] = useState<any[]>([]);
   const [isNotifLoading, setIsNotifLoading] = useState(false);
 
+  const [unreadCount, setUnreadCount] = useState(0);
+
   // Load history from localStorage on mount
   useEffect(() => {
-  const getSession = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (session) {
-      const id = session.user.id;
-      setUserId(id);
-      fetchNotifications(id);
-      
-      // Load history ONLY for this specific user
-      const savedHistory = localStorage.getItem(`kindnet_search_history_${id}`);
-      if (savedHistory) {
-        setHistory(JSON.parse(savedHistory));
-      }
-    }
-  };
-  getSession();
-}, []);
+    const getSession = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session) {
+        const id = session.user.id;
+        setUserId(id);
+        fetchNotifications(id);
 
-// --- NOTIFICATION LOGIC ---
+        // --- REAL-TIME LISTENER ---
+        const channel = supabase
+          .channel('realtime-notifications')
+          .on('postgres_changes', { 
+            event: 'INSERT', 
+            schema: 'public', 
+            table: 'notifications',
+            filter: `user_id=eq.${id}` 
+          }, (payload) => {
+            console.log("New Like/Notification received!", payload);
+            setUnreadCount(prev => prev + 1);
+            // Optionally re-fetch to show the new notification in the list
+            fetchNotifications(id); 
+          })
+          .on('postgres_changes', {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'friendships',
+            filter: `receiver_id=eq.${id}`
+          }, () => {
+            fetchNotifications(id);
+          })
+          .subscribe();
+
+        return () => { supabase.removeChannel(channel); };
+      }
+    };
+    getSession();
+  }, []);
+
+  // --- NOTIFICATION LOGIC ---
   const fetchNotifications = async (currUserId: string) => {
     setIsNotifLoading(true);
-    const { data, error } = await supabase
+
+    // 1. Fetch Pending Friend Requests
+    const { data: friendReqs } = await supabase
       .from('friendships')
       .select(`
         sender_id,
@@ -55,7 +79,28 @@ export function Navbar() {
       .eq('receiver_id', currUserId)
       .eq('status', 'pending');
 
-    if (!error) setNotifications(data || []);
+    // 2. Fetch General Notifications
+    const { data: generalNotifs } = await supabase
+      .from('notifications')
+      .select(`
+        id,
+        type,
+        message,
+        sender_id,
+        profiles:sender_id (account_tag, avatar_url)
+      `)
+      .eq('user_id', currUserId)
+      .order('created_at', { ascending: false });
+
+    // FIX: Combine both into the notifications state
+    // We map them to a consistent format if necessary
+    const combinedNotifications = [
+      ...(friendReqs || []).map(f => ({ ...f, isFriendRequest: true })),
+      ...(generalNotifs || []).map(n => ({ ...n, isFriendRequest: false }))
+    ];
+
+    setNotifications(combinedNotifications);
+    setUnreadCount((friendReqs?.length || 0) + (generalNotifs?.length || 0));
     setIsNotifLoading(false);
   };
 
@@ -174,10 +219,9 @@ export function Navbar() {
           >
             <div className="relative cursor-pointer" onClick={() => setActiveDrawer('notifications')}>
             <Bell size={24} />
-              {/* Notification Badge */}
-              {notifications.length > 0 && (
+              {unreadCount > 0 && (
                 <div className="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] font-bold min-w-[18px] h-[18px] flex items-center justify-center rounded-full px-1 border-2 border-[#0a0a0a]">
-                  {notifications.length > 9 ? '9+' : notifications.length}
+                  {unreadCount > 9 ? '9+' : unreadCount}
                 </div>
               )}
             </div>
@@ -284,86 +328,90 @@ export function Navbar() {
         </div>
 
       {/* --- NOTIFICATIONS DRAWER --- */}
-<div className={`fixed top-0 left-0 h-full w-[400px] bg-[#0a0a0a] border-r border-gray-800 z-[60] transition-transform duration-300 ease-in-out transform ${activeDrawer === 'notifications' ? 'translate-x-0' : '-translate-x-full'}`}>
-  <div className="p-6 pt-20">
-    <div className="flex justify-between items-center mb-8">
-      <h2 className="text-2xl font-bold">Notifications</h2>
-      <button onClick={() => setActiveDrawer(null)}>
-        <X size={20} className="text-gray-500 hover:text-white" />
-      </button>
-    </div>
-
-    {/* Follow Requests Section Header */}
-    {notifications.length > 0 && (
-      <div className="flex items-center justify-between p-3 hover:bg-white/5 rounded-xl cursor-pointer group mb-4 transition-colors">
-        <div className="flex items-center gap-3">
-          <div className="relative flex -space-x-3">
-            {notifications.slice(0, 2).map((notif, i) => (
-              <img 
-                key={i}
-                src={notif.profiles?.avatar_url || `https://i.pravatar.cc/150?u=${notif.profiles?.account_tag}`}
-                className="w-8 h-8 rounded-full border-2 border-black object-cover"
-              />
-            ))}
+      <div className={`fixed top-0 left-0 h-full w-[400px] bg-[#0a0a0a] border-r border-gray-800 z-[60] transition-transform duration-300 ease-in-out transform ${activeDrawer === 'notifications' ? 'translate-x-0' : '-translate-x-full'}`}>
+        <div className="p-6 pt-20">
+          <div className="flex justify-between items-center mb-8">
+            <h2 className="text-2xl font-bold">Notifications</h2>
+            <button onClick={() => setActiveDrawer(null)}>
+              <X size={20} className="text-gray-500 hover:text-white" />
+            </button>
           </div>
-          <div>
-            <p className="text-sm font-bold">Follow requests</p>
-            <p className="text-[10px] text-gray-500">
-              {notifications[0].profiles?.account_tag} {notifications.length > 1 ? `+ ${notifications.length - 1} others` : ''}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse" />
-          <ChevronRight size={16} className="text-gray-500 group-hover:text-white transition-colors" />
-        </div>
-      </div>
-    )}
 
-    {/* Notifications List (Line Form) */}
-    <div className="space-y-1">
-      {isNotifLoading ? (
-        <div className="flex justify-center py-10">
-          <Loader2 className="animate-spin text-[#B620C4]" />
-        </div>
-      ) : notifications.length === 0 ? (
-        <p className="text-center text-gray-500 text-sm py-10">No new notifications</p>
-      ) : (
-        notifications.map((notif) => (
-          <div key={notif.sender_id} className="flex items-center justify-between p-3 hover:bg-white/5 rounded-xl transition-colors group">
-            <div className="flex items-center gap-3">
-              <img 
-                src={notif.profiles?.avatar_url || `https://i.pravatar.cc/150?u=${notif.profiles?.account_tag}`} 
-                className="w-11 h-11 rounded-full object-cover border border-gray-800" 
-              />
-              <div className="text-sm">
-                <p className="font-bold leading-tight">@{notif.profiles?.account_tag}</p>
-                <p className="text-gray-500 text-xs font-medium">
-                  {notif.profiles?.first_name} {notif.profiles?.last_name}
-                </p>
+          {/* Follow Requests Section Header (Only shows if there are notifications) */}
+          {notifications.length > 0 && (
+            <div className="flex items-center justify-between p-3 hover:bg-white/5 rounded-xl cursor-pointer group mb-4 transition-colors">
+              <div className="flex items-center gap-3">
+                <div className="relative flex -space-x-3">
+                  {notifications.slice(0, 2).map((notif, i) => (
+                    <img 
+                      key={i}
+                      src={notif.profiles?.avatar_url || `https://i.pravatar.cc/150?u=${notif.profiles?.account_tag}`}
+                      className="w-8 h-8 rounded-full border-2 border-black object-cover"
+                    />
+                  ))}
+                </div>
+                <div>
+                  <p className="text-sm font-bold">Follow requests</p>
+                  <p className="text-[10px] text-gray-500">
+                    {notifications[0].profiles?.account_tag} {notifications.length > 1 ? `+ ${notifications.length - 1} others` : ''}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse" />
+                <ChevronRight size={16} className="text-gray-500 group-hover:text-white transition-colors" />
               </div>
             </div>
-            
-            <div className="flex gap-2">
-              <button 
-                onClick={() => handleAccept(notif.sender_id)}
-                className="bg-[#3851FF] hover:bg-[#3046dd] text-white px-4 py-1.5 rounded-lg text-xs font-bold transition-colors"
-              >
-                Confirm
-              </button>
-              <button 
-                onClick={() => handleDecline(notif.sender_id)}
-                className="bg-[#262626] hover:bg-[#333333] text-white px-4 py-1.5 rounded-lg text-xs font-bold transition-colors"
-              >
-                Delete
-              </button>
-            </div>
+          )}
+
+          {/* Notifications List */}
+          <div className="space-y-1">
+            {isNotifLoading ? (
+              <div className="flex justify-center py-10">
+                <Loader2 className="animate-spin text-[#B620C4]" />
+              </div>
+            ) : notifications.length === 0 ? (
+              <p className="text-center text-gray-500 text-sm py-10">No new notifications</p>
+            ) : (
+              notifications.map((notif) => (
+                <div key={notif.id || notif.sender_id} className="flex items-center justify-between p-3 hover:bg-white/5 rounded-xl transition-colors group">
+                  <div className="flex items-center gap-3">
+                    <img 
+                      src={notif.profiles?.avatar_url || `https://i.pravatar.cc/150?u=${notif.profiles?.account_tag}`} 
+                      className="w-11 h-11 rounded-full object-cover border border-gray-800" 
+                    />
+                    <div className="text-sm">
+                      <p className="font-bold leading-tight">@{notif.profiles?.account_tag}</p>
+                      <p className="text-gray-500 text-xs font-medium">
+                        {notif.isFriendRequest 
+                          ? `${notif.profiles?.first_name} sent a request` 
+                          : notif.message}
+                      </p>
+                    </div>
+                  </div>
+                  
+                  {notif.isFriendRequest && (
+                    <div className="flex gap-2">
+                      <button 
+                        onClick={() => handleAccept(notif.sender_id)}
+                        className="bg-[#3851FF] hover:bg-[#3046dd] text-white px-4 py-1.5 rounded-lg text-xs font-bold transition-colors"
+                      >
+                        Confirm
+                      </button>
+                      <button 
+                        onClick={() => handleDecline(notif.sender_id)}
+                        className="bg-[#262626] hover:bg-[#333333] text-white px-4 py-1.5 rounded-lg text-xs font-bold transition-colors"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
           </div>
-        ))
-      )}
-    </div>
-  </div>
-</div>
+        </div>
+      </div>
                  
        {/* Invisible Overlay to close drawers */}
         {activeDrawer && (
