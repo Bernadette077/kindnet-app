@@ -35,6 +35,7 @@ export default function DashboardPage() {
 
   const [incomingRequests, setIncomingRequests] = useState<any[]>([]);
   const [friendsCount, setFriendsCount] = useState(0);
+  const [suggestions, setSuggestions] = useState<any[]>([]);
 
   // 1. Define the missing states
   const [profile, setProfile] = useState<any>(null);
@@ -55,6 +56,8 @@ export default function DashboardPage() {
       } else {
         // Fetch profile if session exists on initial load
         fetchProfile(session.user.id);
+        fetchFriendRequests(session.user.id);
+        fetchSuggestions(session.user.id);
       }
     };
     
@@ -66,6 +69,7 @@ export default function DashboardPage() {
         fetchProfile(session.user.id); // Fetch profile data here
         fetchFriendRequests(session.user.id);
         fetchFriendsCount(session.user.id);
+        fetchSuggestions(session.user.id);
       } else {
         setUser(null);
         setProfile(null);
@@ -74,19 +78,66 @@ export default function DashboardPage() {
       fetchPosts();
     });
     
-  // 2. Real-time listener for new posts (keep your existing logic here)
-  const channel = supabase
-      .channel('schema-db-changes')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'posts' }, () => {
-        fetchPosts();
-      })
-      .subscribe();
+    // 2. Real-time listener for new posts (keep your existing logic here)
+    const channel = supabase
+        .channel('schema-db-changes') 
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'posts' }, () => {
+          fetchPosts();
+        })
+        .subscribe();
 
-    return () => {
-      subscription.unsubscribe();
-      supabase.removeChannel(channel);
-    };
+      return () => {
+        subscription.unsubscribe();
+        supabase.removeChannel(channel);
+      };
   }, []);
+
+// ---FUNCTION FOR SUGGESTED CONTACTS (NOT FRIEND)--- 
+ const fetchSuggestions = async (userId: string) => {
+    try {
+      // 1. Get everyone you are already connected to (friends or pending)
+      const { data: friendships } = await supabase
+        .from('friendships')
+        .select('sender_id, receiver_id')
+        .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`);
+
+      const connectedIds = friendships?.map(f => 
+        f.sender_id === userId ? f.receiver_id : f.sender_id
+      ) || [];
+
+      connectedIds.push(userId); // Don't suggest yourself
+
+      // 2. Fetch people NOT in that list
+      const { data: recommended, error } = await supabase
+        .from('profiles')
+        .select('id, first_name, last_name, account_tag, avatar_url')
+        .not('id', 'in', `(${connectedIds.join(',')})`)
+        .limit(5);
+
+      if (!error) setSuggestions(recommended || []);
+    } catch (err) {
+      console.error("Suggestions Error:", err);
+    }
+  };
+
+  const handleSendRequest = async (targetId: string) => {
+  try {
+    const { error } = await supabase
+      .from('friendships')
+      .insert({
+        sender_id: user.id,
+        receiver_id: targetId,
+        status: 'pending'
+      });
+
+    if (error) throw error;
+    
+    // Remove from local list so they disappear after clicking "Add"
+    setSuggestions(prev => prev.filter(s => s.id !== targetId));
+  } catch (err) {
+    console.error("Error sending request:", err);
+  }
+};
 
   // NEW: Fetch real friend count logic
   const fetchFriendsCount = async (userId: string) => {
@@ -471,11 +522,33 @@ const formatTimestamp = (dateString: any) => {
                 )}
               </div>
               
+              {/* --- FRIEND SUGGESTION --- */}
               <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-5">
-                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-4 text-gray-400">Suggestions</h4>
+                <div className="flex justify-between items-center mb-4">
+                  <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest">Suggestions</h4>
+                  <button 
+                    onClick={() => router.push('/friend')} // Link to your friends page
+                    className="text-[10px] font-bold text-[#B620C4] hover:underline uppercase"
+                  >
+                    See All
+                  </button>
+                </div>
+
                 <div className="space-y-4">
-                    <SuggestionItem name="John Doe" handle="@john" />
-                    <SuggestionItem name="Bernard Yeap" handle="@BERNARD_YPC" />
+                  {suggestions.length > 0 ? (
+                    suggestions.map((sug) => (
+                      <SuggestionItem 
+                        key={sug.id}
+                        name={`${sug.first_name} ${sug.last_name}`} 
+                        handle={`@${sug.account_tag}`}
+                        pfp={sug.avatar_url}
+                        onAdd={() => handleSendRequest(sug.id)}
+                        onClick={() => router.push(`/profile/${sug.id}`)}
+                      />
+                    ))
+                  ) : (
+                    <p className="text-gray-600 text-[10px] italic">No new suggestions</p>
+                  )}
                 </div>
               </div>
             </div>
@@ -493,19 +566,24 @@ const formatTimestamp = (dateString: any) => {
   );
 }
 
-function SuggestionItem({ name, handle }: any) {
+function SuggestionItem({ name, handle, pfp, onClick, onAdd }: any) {
   return (
-    <div className="flex items-center justify-between group cursor-pointer">
-      <div className="flex items-center gap-3">
+    <div className="flex items-center justify-between group">
+      <div className="flex items-center gap-3 cursor-pointer" onClick={onClick}>
         <div className="w-9 h-9 rounded-full bg-gray-800 border border-gray-800 overflow-hidden group-hover:border-[#B620C4]/50 transition-colors">
-           <img src={`https://i.pravatar.cc/150?u=${name}`} alt="" />
+           <img src={pfp || `https://i.pravatar.cc/150?u=${name}`} alt="" className="w-full h-full object-cover" />
         </div>
         <div className="min-w-0">
           <p className="text-xs font-bold text-white truncate">{name}</p>
           <p className="text-[10px] text-gray-500 truncate uppercase tracking-tighter">{handle}</p>
         </div>
       </div>
-      <button className="text-[10px] font-bold text-[#B620C4] hover:text-white transition-colors uppercase">Add</button>
+      <button 
+        onClick={onAdd}
+        className="text-[10px] font-bold text-[#B620C4] hover:text-white transition-colors uppercase"
+      >
+        Add
+      </button>
     </div>
   );
 }

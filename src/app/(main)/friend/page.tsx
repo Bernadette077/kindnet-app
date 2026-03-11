@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Navbar from "@/components/ui/(SocialApp)/Navbar";
 import { useRouter } from 'next/navigation';
 import { createClient } from '../../../../utils/supabase/client'; 
-import { Search, ChevronLeft, MoreVertical, UserPlus, UserMinus, Loader2 } from 'lucide-react';
+import { Search, ChevronLeft, MoreVertical, UserPlus, UserMinus, Loader2, Users } from 'lucide-react';
 
 export default function FriendsPage() {
   const supabase = createClient();
@@ -75,34 +75,45 @@ export default function FriendsPage() {
   };
 
   const fetchSuggestions = async (userId: string) => {
-    // Basic discovery: fetch profiles that aren't you
-    const { data } = await supabase.from('profiles').select('*').neq('id', userId).limit(5);
+    // 1. Get IDs of people you already have a relationship with (any status)
+    const { data: existing } = await supabase
+      .from('friendships')
+      .select('sender_id, receiver_id')
+      .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`);
+
+    const relatedIds = existing?.map(f => f.sender_id === userId ? f.receiver_id : f.sender_id) || [];
+    relatedIds.push(userId); // Exclude yourself
+
+    // 2. Suggest users you aren't connected to yet
+    const { data } = await supabase
+      .from('profiles')
+      .select('*')
+      .not('id', 'in', `(${relatedIds.join(',')})`)
+      .limit(10);
+
     setSuggestions(data || []);
   };
 
   const sendFriendRequest = async (receiverId: string) => {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) return;
-
     const { error } = await supabase.from('friendships').insert([
-      { sender_id: session.user.id, receiver_id: receiverId, status: 'pending' }
+      { sender_id: profile.id, receiver_id: receiverId, status: 'pending' }
     ]);
 
     if (!error) {
+      // Remove from suggestions immediately
       setSuggestions(prev => prev.filter(s => s.id !== receiverId));
     }
   };
 
   const handleAction = async (requestId: string, newStatus: 'accepted' | 'declined') => {
-    const { error } = await supabase
-      .from('friendships')
-      .update({ status: newStatus })
-      .eq('id', requestId);
-
-    if (!error) {
-      setPendingRequests(prev => prev.filter(req => req.id !== requestId));
-      if (newStatus === 'accepted') fetchFriends(profile.id);
+    if (newStatus === 'declined') {
+      await supabase.from('friendships').delete().eq('id', requestId);
+    } else {
+      await supabase.from('friendships').update({ status: 'accepted' }).eq('id', requestId);
     }
+    
+    setPendingRequests(prev => prev.filter(req => req.id !== requestId));
+    if (newStatus === 'accepted') fetchFriends(profile.id);
   };
 
   const unfriend = async (friendshipId: string) => {
@@ -110,6 +121,7 @@ export default function FriendsPage() {
     if (!error) {
       setMyFriends(prev => prev.filter(f => f.friendshipId !== friendshipId));
       setActiveMenu(null);
+      fetchSuggestions(profile.id); // Refresh suggestions since they might appear now
     }
   };
 
