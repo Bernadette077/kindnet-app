@@ -36,6 +36,7 @@ export default function DashboardPage() {
   const [incomingRequests, setIncomingRequests] = useState<any[]>([]);
   const [friendsCount, setFriendsCount] = useState(0);
   const [suggestions, setSuggestions] = useState<any[]>([]);
+  const [myPostCount, setMyPostCount] = useState(0);
 
   // 1. Define the missing states
   const [profile, setProfile] = useState<any>(null);
@@ -70,6 +71,7 @@ export default function DashboardPage() {
         fetchFriendRequests(session.user.id);
         fetchFriendsCount(session.user.id);
         fetchSuggestions(session.user.id);
+        fetchMyPostCount(session.user.id);
       } else {
         setUser(null);
         setProfile(null);
@@ -91,53 +93,63 @@ export default function DashboardPage() {
         supabase.removeChannel(channel);
       };
   }, []);
+  
+  // --- COUNT USER NUMBER OF POST ---
+  const fetchMyPostCount = async (userId: string) => {
+    const { count, error } = await supabase
+      .from('posts')
+      .select('*', { count: 'exact', head: true })
+      .eq('author_id', userId); // Filters only for YOUR posts
 
-// ---FUNCTION FOR SUGGESTED CONTACTS (NOT FRIEND)--- 
- const fetchSuggestions = async (userId: string) => {
-    try {
-      // 1. Get everyone you are already connected to (friends or pending)
-      const { data: friendships } = await supabase
-        .from('friendships')
-        .select('sender_id, receiver_id')
-        .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`);
-
-      const connectedIds = friendships?.map(f => 
-        f.sender_id === userId ? f.receiver_id : f.sender_id
-      ) || [];
-
-      connectedIds.push(userId); // Don't suggest yourself
-
-      // 2. Fetch people NOT in that list
-      const { data: recommended, error } = await supabase
-        .from('profiles')
-        .select('id, first_name, last_name, account_tag, avatar_url')
-        .not('id', 'in', `(${connectedIds.join(',')})`)
-        .limit(5);
-
-      if (!error) setSuggestions(recommended || []);
-    } catch (err) {
-      console.error("Suggestions Error:", err);
-    }
+    if (!error) setMyPostCount(count || 0);
   };
 
-  const handleSendRequest = async (targetId: string) => {
-  try {
-    const { error } = await supabase
-      .from('friendships')
-      .insert({
-        sender_id: user.id,
-        receiver_id: targetId,
-        status: 'pending'
-      });
+  // ---FUNCTION FOR SUGGESTED CONTACTS (NOT FRIEND)--- 
+  const fetchSuggestions = async (userId: string) => {
+      try {
+        // 1. Get everyone you are already connected to (friends or pending)
+        const { data: friendships } = await supabase
+          .from('friendships')
+          .select('sender_id, receiver_id')
+          .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`);
 
-    if (error) throw error;
-    
-    // Remove from local list so they disappear after clicking "Add"
-    setSuggestions(prev => prev.filter(s => s.id !== targetId));
-  } catch (err) {
-    console.error("Error sending request:", err);
-  }
-};
+        const connectedIds = friendships?.map(f => 
+          f.sender_id === userId ? f.receiver_id : f.sender_id
+        ) || [];
+
+        connectedIds.push(userId); // Don't suggest yourself
+
+        // 2. Fetch people NOT in that list
+        const { data: recommended, error } = await supabase
+          .from('profiles')
+          .select('id, first_name, last_name, account_tag, avatar_url')
+          .not('id', 'in', `(${connectedIds.join(',')})`)
+          .limit(5);
+
+        if (!error) setSuggestions(recommended || []);
+      } catch (err) {
+        console.error("Suggestions Error:", err);
+      }
+    };
+
+    const handleSendRequest = async (targetId: string) => {
+    try {
+      const { error } = await supabase
+        .from('friendships')
+        .insert({
+          sender_id: user.id,
+          receiver_id: targetId,
+          status: 'pending'
+        });
+
+      if (error) throw error;
+      
+      // Remove from local list so they disappear after clicking "Add"
+      setSuggestions(prev => prev.filter(s => s.id !== targetId));
+    } catch (err) {
+      console.error("Error sending request:", err);
+    }
+  };
 
   // NEW: Fetch real friend count logic
   const fetchFriendsCount = async (userId: string) => {
@@ -397,14 +409,14 @@ const formatTimestamp = (dateString: any) => {
                   </div>
                   <div className="text-center">
                     {/* UPDATED: Using the actual length of your posts array */}
-                    <p className="font-bold text-white">{posts.length}</p>
+                    <p className="font-bold text-white">{myPostCount}</p>
                     <p className="text-gray-500 text-[10px] uppercase font-bold tracking-widest">Posts</p>
                 </div>
               </div>
 
               {/* DYNAMIC BIO */}
               <p className="text-gray-400 text-sm mb-6 px-2 italic font-medium border-white/5">
-                "{profile?.bio || "New Bio"}"
+                "{profile?.bio || "Welcome to KindNet!"}"
               </p>
 
               <button 
