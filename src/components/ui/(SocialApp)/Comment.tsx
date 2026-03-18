@@ -44,6 +44,8 @@ export default function CommentDrawer({
   const [comments, setComments] = useState<Comment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isPostLoading, setIsPostLoading] = useState(true);
+  const [showToxicity, setShowToxicity] = useState(false);
+  const [toxicityData, setToxicityData] = useState({ score: 0, category: 'None', content: '' });
   const [replyingTo, setReplyingTo] = useState<{id: string, user: string} | null>(null);
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
@@ -160,23 +162,47 @@ export default function CommentDrawer({
   };
 
   const handlePostComment = async () => {
-    if (!commentText.trim() || isLoading) return;
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return alert("Please log in.");
-    const currentComment = commentText;
-    const currentReplyId = replyingTo?.id || null;
+  if (!commentText.trim() || isLoading) return;
+  
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return alert("Please log in.");
+
+  const currentComment = commentText;
+  const currentReplyId = replyingTo?.id || null;
+
+  // --- START TOXICITY LOGIC ---
+  // 1. You would usually fetch the score from your API here
+  // For now, let's simulate a calculation or a fetch:
+  const mockScore = Math.random(); // Replace with your actual model call
+  const mockCategory = mockScore > 0.7 ? "TOXIC" : "NEUTRAL";
+
+  setToxicityData({
+    score: mockScore,
+    category: mockCategory,
+    content: currentComment
+  });
+  
+  setShowToxicity(true); // This opens the ToxicityScore.tsx modal
+  // --- END TOXICITY LOGIC ---
+
+  // Proceed with saving to Supabase
+  const { error } = await supabase.from('comments').insert({
+    post_id, 
+    author_id: user.id, 
+    content: currentComment, 
+    parent_id: currentReplyId, 
+    status: 'active', 
+    reactions: {} 
+  });
+
+  if (error) {
+    alert(error.message);
+  } else {
     setCommentText('');
-    setReplyingTo(null); 
-    const { error } = await supabase.from('comments').insert({
-      post_id, author_id: user.id, content: currentComment, parent_id: currentReplyId, status: 'active', reactions: {} 
-    });
-    if (error) {
-      alert(error.message);
-      setCommentText(currentComment); 
-    } else {
-      fetchComments();
-    }
-  };
+    setReplyingTo(null);
+    fetchComments();
+  }
+};
 
   const handleDeleteComment = async (commentId: string) => {
     if (!confirm("Are you sure?")) return;
@@ -391,6 +417,14 @@ export default function CommentDrawer({
           </div>
         </div>
       </div>
+      {/* ADD THIS HERE */}
+      <ToxicityScore 
+        isOpen={showToxicity}
+        onClose={() => setShowToxicity(false)}
+        score={toxicityData.score}
+        category={toxicityData.category}
+        userComment={toxicityData.content}
+      />
     </div>
   );
 }

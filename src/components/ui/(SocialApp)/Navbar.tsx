@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link'; 
 import { usePathname, useRouter } from 'next/navigation'; 
-import { Home, Heart, Bell, User, BarChart2, Settings, Search, X, Loader2, Trash2, Check, UserMinus, ChevronRight } from 'lucide-react';
+import { Home, Heart, Bell, User, BarChart2, Settings, Search, X, Loader2, Trash2, Check, UserMinus, ChevronRight, UserPlus } from 'lucide-react';
 import { createClient } from '../../../../utils/supabase/client'
 
 export function Navbar() {
@@ -189,12 +189,20 @@ export function Navbar() {
         </div>
 
         {/* CENTER NAV ICONS */}
-        <nav className="absolute left-1/2 -translate-x-1/2 flex items-center gap-8">
+        <nav className="absolute left-1/2 -translate-x-1/2 flex items-center gap-5 sm:gap-5 md:gap-8 transition-all duration-300">
           
           <Link href="/feeds">
             <Home 
               /* UPDATED LOGIC: Only purple if on /feeds AND no drawer is open */
               className={`${(pathname === '/feeds' || pathname === '/') && !activeDrawer ? activeColor : inactiveColor} cursor-pointer transition-colors`} 
+              size={24} 
+            />
+          </Link>
+          
+          <Link href="/friend">
+            <UserPlus 
+              /* UPDATED LOGIC: Only purple if on /feeds AND no drawer is open */
+              className={`${(pathname === '/friend' || pathname === '/') && !activeDrawer ? activeColor : inactiveColor} cursor-pointer transition-colors`} 
               size={24} 
             />
           </Link>
@@ -213,6 +221,17 @@ export function Navbar() {
             />
           </Link>
 
+          <Link href="/profile">
+            <User 
+              className={`${pathname === '/profile' ? activeColor : inactiveColor} cursor-pointer transition-colors`} 
+              size={24} 
+            />
+          </Link>
+        </nav>
+
+        
+      <div className="flex items-center gap-4 relative"> {/* Added relative */}
+
           <button 
             onClick={() => setActiveDrawer(activeDrawer === 'notifications' ? null : 'notifications')}
             className={`${activeDrawer === 'notifications' ? activeColor : inactiveColor} transition-all hover:scale-110`}
@@ -228,22 +247,28 @@ export function Navbar() {
           </button>
 
           <button 
+          onClick={() => setActiveDrawer(activeDrawer === 'search' ? null : 'search')}
+          className={`fixed bottom-8 right-8 w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300 z-50 
+            ${activeDrawer === 'search' 
+              ? 'bg-purple-600 scale-90 shadow-[0_0_20px_rgba(160,32,240,0.6)] border-2 border-white/5' 
+              : 'bg-[#1a1a1a] hover:[#B620C4]  hover:scale-110 shadow-lg border border-white/30'
+            }`}
+        >
+          <Search 
+            size={24} 
+            className={activeDrawer === 'search' ? 'text-white' : 'text-gray-400'} 
+          />
+        </button>
+
+          
+
+          {/* <button 
             onClick={() => setActiveDrawer(activeDrawer === 'search' ? null : 'search')}
             className={`${activeDrawer === 'search' ? activeColor : inactiveColor} transition-all hover:scale-110`}
           >
             <Search size={24} />
-          </button>
+          </button> */}
 
-          <Link href="/profile">
-            <User 
-              className={`${pathname === '/profile' ? activeColor : inactiveColor} cursor-pointer transition-colors`} 
-              size={24} 
-            />
-          </Link>
-        </nav>
-
-        
-      <div className="flex items-center gap-4 relative"> {/* Added relative */}
           <button 
             onClick={() => setIsSettingsOpen(!isSettingsOpen)}
             className={`p-2 rounded-full transition-all ${isSettingsOpen ? 'bg-gray-800 text-white' : 'text-gray-400 hover:text-white hover:bg-gray-800'}`}

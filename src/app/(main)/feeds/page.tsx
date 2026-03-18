@@ -401,7 +401,7 @@ const formatTimestamp = (dateString: any) => {
               </p>
 
               {/* DYNAMIC STATS */}
-              <div className="flex justify-around px-2 mb-6 border-t border-white/5 py-4">
+              <div className="flex justify-around mb-6 py-4 border-y border-white/5">
                 <div className="text-center">
                   {/* UPDATED: Using the friendsCount state variable */}
                     <p className="font-bold text-white">{friendsCount}</p>
@@ -429,8 +429,15 @@ const formatTimestamp = (dateString: any) => {
           </aside>
 
           {/* MIDDLE COLUMN: FEED */}
-          <main className="w-full max-w-[500px] space-y-6">
-            
+          <main className="w-full max-w-[650px] space-y-6">
+
+            {/* --- PAGE TITLE --- */}
+           <div className="flex justify-between items-end mb-2">
+                <div>
+                    <h1 className="text-2xl font-black">My Feed</h1>
+                    <p className="text-gray-500 text-sm">Sharing kindness through stories</p>
+                </div>
+            </div>
             <div 
               className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-4 cursor-pointer hover:bg-[#1a1a1a] transition-all group"
               onClick={() => setIsPostModalOpen(true)}

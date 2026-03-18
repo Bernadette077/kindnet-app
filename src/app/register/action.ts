@@ -65,5 +65,5 @@ export async function login(prevState: any, formData: FormData) {
   }
 
   // On success, send them to the main app feed
-  redirect('/feeds') 
+  redirect('/login') 
 }
