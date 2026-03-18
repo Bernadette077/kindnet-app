@@ -41,16 +41,20 @@ export async function middleware(request: NextRequest) {
   // This line checks if the user is currently logged in
   const { data: { session } } = await supabase.auth.getSession()
 
-  const isAuthPage = request.nextUrl.pathname.startsWith('/login') || 
-                     request.nextUrl.pathname.startsWith('/register');
+  // 1. Get the current path
+  const pathname = request.nextUrl.pathname;
+
+  // 2. Define your page types
+  const isAuthPage = pathname.startsWith('/login') || pathname.startsWith('/register');
+  const isLandingPage = pathname === '/'; // The root landing page
   
   // LOGIC 1: If NO session and trying to access a protected page, kick them to login
-  if (!session && !isAuthPage) {
+  if (!session && !isAuthPage && !isLandingPage) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
 
   // LOGIC 2: If session EXISTS and they try to go to login, send them to feeds
-  if (session && isAuthPage) {
+  if (session && (isAuthPage || isLandingPage)) {
     return NextResponse.redirect(new URL('/feeds', request.url))
   }
 
