@@ -207,18 +207,18 @@ export function Navbar() {
             />
           </Link>
 
-          <Link href="/analytics">
-            <BarChart2 
-              /* UPDATED LOGIC: Only purple if on /feeds AND no drawer is open */
-              className={`${(pathname === '/analytics' || pathname === '/') && !activeDrawer ? activeColor : inactiveColor} cursor-pointer transition-colors`} 
-              size={24} 
-            />
-          </Link>
-
           <Link href="/kindness">
             <Heart 
               /* UPDATED LOGIC: Only purple if on /feeds AND no drawer is open */
               className={`${(pathname === '/kindness' || pathname === '/') && !activeDrawer ? activeColor : inactiveColor} cursor-pointer transition-colors`} 
+              size={24} 
+            />
+          </Link>
+
+          <Link href="/analytics">
+            <BarChart2 
+              /* UPDATED LOGIC: Only purple if on /feeds AND no drawer is open */
+              className={`${(pathname === '/analytics' || pathname === '/') && !activeDrawer ? activeColor : inactiveColor} cursor-pointer transition-colors`} 
               size={24} 
             />
           </Link>

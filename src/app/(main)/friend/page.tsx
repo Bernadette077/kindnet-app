@@ -262,7 +262,8 @@ export default function FriendsPage() {
                     })
                   ) : (
                     <div className="text-center py-10 bg-[#121212]/40 rounded-2xl border border-dashed border-gray-800">
-                      <p className="text-gray-600 text-xs">No users found matching "{searchQuery}"</p>
+                      <p className="text-gray-600 text-xs">No users found matching "{searchQuery}"
+                      </p>
                     </div>
                   )}
                 </div>
@@ -349,7 +350,9 @@ export default function FriendsPage() {
             </div>
 
             <div className="sticky top-24 bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-6 shadow-2xl">
-              <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-4">Friend List</h4>
+              <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-4">
+                Friend List ({myFriends.length})
+              </h4>
               <div className="space-y-5">
                 {myFriends.length > 0 ? myFriends.map((friend) => (
                   <div key={friend.id} className="flex items-center justify-between group relative">
