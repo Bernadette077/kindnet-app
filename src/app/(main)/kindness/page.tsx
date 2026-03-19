@@ -13,10 +13,11 @@ import {
 export default function ReimaginedKindnessPage() {
   const supabase = createClient();
   const router = useRouter();
-  const [days] = useState([true, true, true, false, false, false, false]);
-
-  const [profile, setProfile] = useState<any>(null); // To store User Name/Avatar
-  const [kindnessData, setKindnessData] = useState<any>(null); // To store KP Points/Streak
+  
+  // --- STATES ---
+  const [days, setDays] = useState([false, false, false, false, false, false, false]);
+  const [profile, setProfile] = useState<any>(null);
+  const [kindnessData, setKindnessData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'missions' | 'leaderboard'>('missions');
   
@@ -29,47 +30,124 @@ export default function ReimaginedKindnessPage() {
     { id: 5, name: "Sarah Tan", tag: "starry", kp: 90, isMe: false },
   ];
 
+  // Helper to update the 7-box UI state
+  const updateVisualBoxes = (streak: number) => {
+    const boxesToLight = streak % 7 === 0 && streak > 0 ? 7 : streak % 7;
+    setDays(Array(7).fill(false).map((_, i) => i < boxesToLight));
+  };
+
   // --- 2. FETCH THE DATA ---
   useEffect(() => {
     const getInitialData = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
+      // 1. Force a check of the User from the Cookie/Middleware state
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
       
-      if (session) {
-        const userId = session.user.id;
+      if (user) {
+        const userId = user.id;
+        console.log("Authenticated User found:", userId);
 
-        // Fetch user profile (name, avatar_url) from 'profiles' table
-        const { data: profileData } = await supabase
-          .from('profiles')
-          .select('*')
-          .eq('id', userId)
-          .single();
-        
-        if (profileData) setProfile(profileData);
+        // 2. Parallel fetch for speed
+        const [profResponse, kindResponse] = await Promise.all([
+          supabase.from('profiles').select('*').eq('id', userId).single(),
+          supabase.from('kindness').select('*').eq('id', userId).single()
+        ]);
 
-        // Fetch kindness points from 'kindness' table
-        const { data: kData, error: kError } = await supabase
-          .from('kindness')
-          .select('*')
-          .eq('id', userId)
-          .single();
+        if (profResponse.data) setProfile(profResponse.data);
 
-        if (kData) {
-          setKindnessData(kData);
-        } else if (kError) {
-          // If the user doesn't have a kindness row yet, create one!
-          const { data: newKData } = await supabase
+        if (kindResponse.data) {
+          setKindnessData(kindResponse.data);
+          updateVisualBoxes(kindResponse.data.current_streak || 0);
+        } else {
+          // 3. AUTO-CREATE: If middleware exists, the user is authed, 
+          // but they might not have a row in 'kindness' yet.
+          console.log("Creating new kindness record for user...");
+          const { data: newKData, error: insError } = await supabase
             .from('kindness')
             .insert([{ id: userId, total_kp: 0, current_streak: 0 }])
-            .select()
-            .single();
-          setKindnessData(newKData);
+            .select().single();
+          
+          if (newKData) {
+            setKindnessData(newKData);
+            updateVisualBoxes(0);
+          } else if (insError) {
+            console.error("Insert failed. Check RLS Insert Policy:", insError);
+          }
         }
+      } else {
+        console.warn("Middleware might be protecting the route, but Client-side Auth failed.");
+        // Optional: router.push('/login') if user is truly null
       }
       setLoading(false);
     };
 
     getInitialData();
   }, []);
+
+  // --- 3. CHECK-IN LOGIC (Hard Reset + Bonus) ---
+  const handleCheckIn = async () => {
+    console.log("Check-in triggered");
+
+    // 1. Get Session directly to ensure we have the ID
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session || !kindnessData) {
+      console.error("Missing Session or Kindness Data", { session, kindnessData });
+      return;
+    }
+
+    const userId = session.user.id;
+    const now = new Date();
+    const todayStr = now.toDateString(); 
+    
+    const lastCheckInDate = kindnessData.last_check_in ? new Date(kindnessData.last_check_in) : null;
+    const lastCheckInStr = lastCheckInDate ? lastCheckInDate.toDateString() : null;
+
+    // Hard Calendar Reset Check
+    if (todayStr === lastCheckInStr) {
+      alert("Already collected today! Come back after midnight.");
+      return;
+    }
+
+    let newStreak = 1;
+    if (lastCheckInDate) {
+      const yesterday = new Date();
+      yesterday.setDate(now.getDate() - 1);
+      const yesterdayStr = yesterday.toDateString();
+
+      // If they collected yesterday, streak + 1. Otherwise, reset to 1.
+      newStreak = (lastCheckInStr === yesterdayStr) ? (kindnessData.current_streak + 1) : 1;
+    }
+
+    const isBonusDay = newStreak % 7 === 0;
+    const reward = isBonusDay ? 10 : 1;
+
+    console.log("Updating database for user:", userId, "New Streak:", newStreak);
+
+    const { data, error } = await supabase
+      .from('kindness')
+      .update({ 
+        current_streak: newStreak, 
+        total_kp: (kindnessData.total_kp || 0) + reward,
+        last_check_in: now.toISOString() 
+      })
+      .eq('id', userId) // Using userId from session directly
+      .select()
+      .single();
+
+    if (error) {
+      console.error("Database Update Error:", error);
+      alert("Error updating streak. Check console.");
+    } else {
+      console.log("Update Successful:", data);
+      setKindnessData(data);
+      updateVisualBoxes(newStreak);
+      if(isBonusDay) alert("🔥 Amazing! 7-Day Streak Bonus: +10 KP!");
+    }
+  };
+
+  // Check for button state
+  const isTodayDone = kindnessData?.last_check_in && 
+  new Date(kindnessData.last_check_in).toDateString() === new Date().toDateString();
+  
 
   return (
     <div className="min-h-screen bg-[#050505] text-white font-sans relative overflow-x-hidden">
@@ -218,7 +296,7 @@ export default function ReimaginedKindnessPage() {
                 <div className="flex flex-col">
                   <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1">Total Balance</span>
                   <div className="flex items-baseline gap-2">
-                    <h2 className="text-4xl font-black text-white">142</h2>
+                    <h2 className="text-4xl font-black text-white">{kindnessData?.total_kp || 0}</h2>
                     <span className="text-lg font-bold text-white">KP</span>
                   </div>
                 </div>
@@ -226,19 +304,43 @@ export default function ReimaginedKindnessPage() {
                 <div className="flex-1 max-w-sm">
                   <div className="flex justify-between items-center mb-2">
                     <h3 className="text-[10px] font-black uppercase tracking-widest text-gray-500">Weekly Streak</h3>
-                    <span className="text-[10px] text-[#B620C4] font-bold">10 Days</span>
+                    <span className="text-[10px] text-[#B620C4] font-bold">{kindnessData?.current_streak || 0} Days</span>
                   </div>
                   <div className="flex justify-between gap-1.5">
-                    {days.map((checked, i) => (
-                      <div key={i} className={`h-8 flex-1 rounded-lg flex items-center justify-center border transition-all ${checked ? 'bg-[#B620C4] border-[#B620C4] text-white shadow-[0_0_10px_rgba(182,32,196,0.3)]' : 'bg-white/5 border-white/10 text-gray-600'}`}>
-                        {checked ? <CheckCircle2 size={12} /> : <span className="text-[9px] font-bold">{i + 1}</span>}
-                      </div>
-                    ))}
+                    {days.map((checked, i) => {
+                      const streak = kindnessData?.current_streak || 0;
+                      const currentWeekStart = streak > 0 && streak % 7 === 0 
+                        ? (Math.floor((streak - 1) / 7) * 7) 
+                        : (Math.floor(streak / 7) * 7);
+                      const dayDisplayNumber = currentWeekStart + i + 1;
+
+                      return (
+                        <div key={i} className={`h-8 flex-1 rounded-lg flex items-center justify-center border transition-all ${checked ? 'bg-[#B620C4] border-[#B620C4] text-white' : 'bg-white/5 border-white/10 text-gray-600'}`}>
+                          {checked ? <CheckCircle2 size={12} /> : <span className="text-[9px] font-bold">{dayDisplayNumber}</span>}
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               </div>
-              <button className="w-full mt-6 py-3 bg-[#B620C4] hover:bg-[#961ba3] rounded-xl text-[10px] font-black uppercase tracking-widest transition-all shadow-lg">
-                Daily Check-In (+1 KP)
+
+              {/* DYNAMIC DAILY CHECK-IN BUTTON */}
+              <button 
+                onClick={handleCheckIn}
+                // disabled={isTodayDone}
+                disabled={false}
+                className={`w-full mt-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all shadow-lg ${
+                  isTodayDone 
+                  ? 'bg-gray-800 text-gray-500 cursor-not-allowed' 
+                  : 'bg-[#B620C4] hover:bg-[#961ba3] text-white'
+                }`}
+              >
+                {isTodayDone 
+                  ? "Points Collected Today" 
+                  : (kindnessData?.current_streak + 1) % 7 === 0 
+                    ? "Claim 7-Day Bonus! (+10 KP)" 
+                    : "Daily Check-In (+1 KP)"
+                }
               </button>
             </section>
 
