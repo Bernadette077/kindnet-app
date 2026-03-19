@@ -20,6 +20,11 @@ export default function ReimaginedKindnessPage() {
   const [kindnessData, setKindnessData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'missions' | 'leaderboard'>('missions');
+  const [dailyMissions, setDailyMissions] = useState<any[]>([]);
+
+  // Helper to find specific mission progress from the array
+  const getProgress = (key: string) => dailyMissions.find(m => m.mission_key === key)?.current_progress || 0;
+  const isRewarded = (key: string) => dailyMissions.find(m => m.mission_key === key)?.is_rewarded || false;
   
   // Dummy data for Leaderboard - will be linked to Supabase later
   const friendsLeaderboard = [
@@ -39,29 +44,32 @@ export default function ReimaginedKindnessPage() {
   // --- 2. FETCH THE DATA ---
   useEffect(() => {
     const getInitialData = async () => {
-      // 1. Force a check of the User from the Cookie/Middleware state
       const { data: { user }, error: authError } = await supabase.auth.getUser();
       
       if (user) {
         const userId = user.id;
-        console.log("Authenticated User found:", userId);
+        const today = new Date().toISOString().split('T')[0];
 
-        // 2. Parallel fetch for speed
-        const [profResponse, kindResponse] = await Promise.all([
+        // Parallel fetch: Adding daily_mission_progress to the list
+        const [profResponse, kindResponse, missionResponse] = await Promise.all([
           supabase.from('profiles').select('*').eq('id', userId).single(),
-          supabase.from('kindness').select('*').eq('id', userId).single()
+          supabase.from('kindness').select('*').eq('id', userId).single(),
+          supabase.from('daily_mission_progress').select('*').eq('user_id', userId).eq('day_date', today)
         ]);
 
         if (profResponse.data) setProfile(profResponse.data);
+        
+        // Handle Mission Progress
+        if (missionResponse.data) {
+          setDailyMissions(missionResponse.data);
+        }
 
         if (kindResponse.data) {
           setKindnessData(kindResponse.data);
           updateVisualBoxes(kindResponse.data.current_streak || 0);
         } else {
-          // 3. AUTO-CREATE: If middleware exists, the user is authed, 
-          // but they might not have a row in 'kindness' yet.
-          console.log("Creating new kindness record for user...");
-          const { data: newKData, error: insError } = await supabase
+          // AUTO-CREATE logic for new users
+          const { data: newKData } = await supabase
             .from('kindness')
             .insert([{ id: userId, total_kp: 0, current_streak: 0 }])
             .select().single();
@@ -69,13 +77,8 @@ export default function ReimaginedKindnessPage() {
           if (newKData) {
             setKindnessData(newKData);
             updateVisualBoxes(0);
-          } else if (insError) {
-            console.error("Insert failed. Check RLS Insert Policy:", insError);
           }
         }
-      } else {
-        console.warn("Middleware might be protecting the route, but Client-side Auth failed.");
-        // Optional: router.push('/login') if user is truly null
       }
       setLoading(false);
     };
@@ -353,44 +356,74 @@ export default function ReimaginedKindnessPage() {
             <div className="transition-all duration-500 ease-in-out">
               {activeTab === 'missions' ? (
                /* --- MISSIONS VIEW --- */
-              <section className="space-y-4 animate-in fade-in slide-in-from-bottom-4">
-                <div className="flex items-center justify-between px-2 mb-2">
-                  <h3 className="text-[10px] font-black tracking-[0.2em] text-gray-500 uppercase">Daily Challenges</h3>
-                  <span className="text-[10px] font-bold text-gray-600">Refreshes in 14h</span>
-                </div>
-                   <div className="space-y-3">
-                    <MissionCard 
-                      icon={<Users size={18} className="text-purple-400"/>} 
-                      title="Welcome a new member" 
-                      desc="Say 'Welcome' to someone who just posted their first message."
-                      progress={0} total={1} reward="1" link="/friend"
-                    />
-                    <MissionCard 
-                      icon={<PenTool size={18} className="text-pink-400"/>} 
-                      title="Daily Gratitude Story" 
-                      desc="Reflect on your day and share one post about a kind event that happened to you recently."
-                      progress={0} total={1} reward="3" link="/feeds"
-                    />
-                    <MissionCard 
-                      icon={<MessageCircle size={18} className="text-blue-400"/>} 
-                      title="Reply with a supportive comment" 
-                      desc="Find a post that is receiving criticism and say something encouraging."
-                      progress={2} total={3} reward="2" link="/feeds"
-                    />
-                    <MissionCard 
-                      icon={<Zap size={18} className="text-green-400"/>} 
-                      title="Encourage a positive post" 
-                      desc="Give a Kindness Spark to a post that makes you smile."
-                      progress={0} total={2} reward="2" link="/feeds"
-                    />
-                    <MissionCard 
-                      icon={<ShieldAlert size={18} className="text-orange-400"/>} 
-                      title="Report harmful content" 
-                      desc="Help the moderators by flagging a comment that violates safety."
-                      progress={0} total={1} reward="2" link="/feeds"
-                    />
-                  </div>
-                </section>
+<section className="space-y-4 animate-in fade-in slide-in-from-bottom-4">
+  <div className="flex items-center justify-between px-2 mb-2">
+    <h3 className="text-[10px] font-black tracking-[0.2em] text-gray-500 uppercase">Daily Challenges</h3>
+    <span className="text-[10px] font-bold text-gray-600">Refreshes in 14h</span>
+  </div>
+  
+  <div className="space-y-3">
+    {/* 1. The Like Streak */}
+    <MissionCard 
+      icon={<Heart size={18} className="text-pink-500"/>} 
+      title="The Like Streak" 
+      desc="Spread some love! Like 5 posts in your feed today to acknowledge others."
+      progress={getProgress('daily_likes')} 
+      total={5} 
+      reward="1" 
+      link="/feeds"
+      isComplete={isRewarded('daily_likes')}
+    />
+
+    {/* 2. The Support Squad */}
+    <MissionCard 
+      icon={<MessageCircle size={18} className="text-blue-400"/>} 
+      title="The Support Squad" 
+      desc="Deepen your connections. Leave 3 supportive comments on your friends' posts."
+      progress={getProgress('daily_comments')} 
+      total={3} 
+      reward="1" 
+      link="/feeds"
+      isComplete={isRewarded('daily_comments')}
+    />
+
+    {/* 3. The Kindness Storyteller */}
+    <MissionCard 
+      icon={<PenTool size={18} className="text-purple-400"/>} 
+      title="The Kindness Storyteller" 
+      desc="Share a post about a kind event that happened in your life today."
+      progress={getProgress('daily_story')} 
+      total={1} 
+      reward="3" 
+      link="/create-post"
+      isComplete={isRewarded('daily_story')}
+    />
+
+    {/* 4. The Daily Gratitude */}
+    <MissionCard 
+      icon={<Sparkles size={18} className="text-yellow-400"/>} 
+      title="Daily Gratitude" 
+      desc="Update your 'Gratitude Status' to share a quick positive thought with everyone."
+      progress={getProgress('daily_status')} 
+      total={1} 
+      reward="1" 
+      link="/profile"
+      isComplete={isRewarded('daily_status')}
+    />
+
+    {/* 5. The Kindness Spark (Super Like) */}
+    <MissionCard 
+      icon={<Zap size={18} className="text-teal-400"/>} 
+      title="Kindness Spark" 
+      desc="Use your daily 'Super Like' on a post that truly moved you."
+      progress={getProgress('super_spark')} 
+      total={1} 
+      reward="2" 
+      link="/feeds"
+      isComplete={isRewarded('super_spark')}
+    />
+  </div>
+</section>
               ) : (
                 <section className="space-y-4 animate-in fade-in duration-500">
                   {/* Header Section */}

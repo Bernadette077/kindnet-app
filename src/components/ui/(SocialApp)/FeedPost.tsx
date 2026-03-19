@@ -107,55 +107,67 @@ export default function PostCard({
     }, [post_id]);
 
     const handleLike = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return alert("Please log in!");
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return alert("Please log in!");
 
-   if (isLiked) {
-      // 1. UNLIKE the post
-      const { error } = await supabase
-        .from('likes')
-        .delete()
-        .eq('post_id', post_id)
-        .eq('user_id', user.id);
-
-      if (!error) {
-        setLocalLikes(prev => Math.max(0, prev - 1));
-        setIsLiked(false);
-
-        // 2. REMOVE the notification
-        // We target the notification where YOU were the sender and the TYPE was 'like'
-        await supabase
-          .from('notifications')
+      if (isLiked) {
+        // --- 1. UNLIKE LOGIC ---
+        const { error } = await supabase
+          .from('likes')
           .delete()
-          .eq('user_id', authorId)
-          .eq('sender_id', user.id)
-          .eq('target_id', post_id)
-          .eq('type', 'like');
-      }
-    } else {
-      // --- LIKE LOGIC ---
-      const { error } = await supabase
-        .from('likes')
-        .insert({ post_id, user_id: user.id });
+          .eq('post_id', post_id)
+          .eq('user_id', user.id);
 
-      if (!error) {
-        setLocalLikes(prev => prev + 1);
-        setIsLiked(true);
+        if (!error) {
+          setLocalLikes(prev => Math.max(0, prev - 1));
+          setIsLiked(false);
 
-        // --- NEW: NOTIFICATION LOGIC ---
-        // Only notify if the person liking is NOT the owner of the post
-        if (authorId && authorId !== user.id) {
-          await supabase.from('notifications').insert({
-            user_id: authorId,      // The person receiving the notification
-            sender_id: user.id,     // You (the person who liked)
-            type: 'like',
-            message: 'liked your post.',
-            target_id: post_id      // Link to the specific post
-          });
+          // Remove the notification since you unliked it
+          await supabase
+            .from('notifications')
+            .delete()
+            .eq('user_id', authorId)
+            .eq('sender_id', user.id)
+            .eq('target_id', post_id)
+            .eq('type', 'like');
+          
+          // Note: We do NOT decrease mission progress on unlike. 
+          // Once a kind act is done, it stays on the scoreboard!
+        }
+      } else {
+        // --- 2. LIKE LOGIC ---
+        const { error } = await supabase
+          .from('likes')
+          .insert({ post_id, user_id: user.id });
+
+        if (!error) {
+          setLocalLikes(prev => prev + 1);
+          setIsLiked(true);
+
+          // --- 3. MISSION PROGRESS (Only for Friend's Posts) ---
+          if (authorId !== user.id) {
+            // This RPC handles the unique check via mission_activity_log
+            await supabase.rpc('increment_mission_progress', { 
+              u_id: user.id, 
+              m_key: 'daily_likes', 
+              t_goal: 5,
+              target_post_id: post_id 
+            });
+          }
+
+          // --- 4. NOTIFICATION LOGIC ---
+          if (authorId && authorId !== user.id) {
+            await supabase.from('notifications').insert({
+              user_id: authorId,
+              sender_id: user.id,
+              type: 'like',
+              message: 'liked your post.',
+              target_id: post_id
+            });
+          }
         }
       }
-    }
-  };
+    };
 
   const handleSaveEdit = async () => {
     setIsSaving(true);
