@@ -206,10 +206,15 @@ export default function ReimaginedKindnessPage() {
                     <span className="text-gray-500 font-bold uppercase tracking-widest">Completed</span>
                     <span className="text-white font-black">{kindnessData?.missions_completed || 0} Missions</span>
                   </div>
+                  {/* Total KP Row */}
                   <div className="flex justify-between items-center text-[11px]">
-                    <span className="text-gray-500 font-bold uppercase tracking-widest">Global Rank</span>
-                    <span className="text-[#B620C4] font-black">#4 (Silver)</span>
+                    <span className="text-gray-500 font-bold uppercase tracking-widest">Total Points</span>
+                    <span className="text-white font-black">{kindnessData?.total_kp || 0} KP</span>
                   </div>
+                  {/* <div className="flex justify-between items-center text-[11px]">
+                    <span className="text-gray-500 font-bold uppercase tracking-widest">Global Rank</span>
+                    <span className="text-white font-black">#4 (Silver)</span>
+                  </div> */}
                 </div>
 
                 <button 
@@ -331,7 +336,7 @@ export default function ReimaginedKindnessPage() {
                 disabled={false}
                 className={`w-full mt-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all shadow-lg ${
                   isTodayDone 
-                  ? 'bg-gray-800 text-gray-500 cursor-not-allowed' 
+                  ? 'bg-purple-900/10 text-gray-500 cursor-not-allowed' 
                   : 'bg-[#B620C4] hover:bg-[#961ba3] text-white'
                 }`}
               >
