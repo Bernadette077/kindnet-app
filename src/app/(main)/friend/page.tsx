@@ -1,5 +1,5 @@
 'use client'
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import Navbar from "@/components/ui/(SocialApp)/Navbar";
 import { useRouter } from 'next/navigation';
 import { createClient } from '../../../../utils/supabase/client'; 
@@ -14,8 +14,10 @@ export default function FriendsPage() {
   const [sentRequests, setSentRequests] = useState<any[]>([]);
   const [myFriends, setMyFriends] = useState<any[]>([]);
   const [suggestions, setSuggestions] = useState<any[]>([]);
+  const [allUsers, setAllUsers] = useState<any[]>([]); // New state for search
   const [loading, setLoading] = useState(true);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     const initPage = async () => {
@@ -29,9 +31,10 @@ export default function FriendsPage() {
       await Promise.all([
         fetchProfile(userId),
         fetchPendingRequests(userId),
-        fetchSentRequests(userId),    // ADD THIS: Outgoing
+        fetchSentRequests(userId),
         fetchFriends(userId),
-        fetchSuggestions(userId)
+        fetchSuggestions(userId),
+        fetchAllUsers() // Fetch all users for global search
       ]);
       
       setLoading(false);
@@ -40,6 +43,11 @@ export default function FriendsPage() {
   }, []);
 
   // --- DATABASE FUNCTIONS ---
+
+  const fetchAllUsers = async () => {
+    const { data } = await supabase.from('profiles').select('id, first_name, last_name, account_tag, avatar_url');
+    if (data) setAllUsers(data);
+  };
 
   const fetchProfile = async (userId: string) => {
     const { data } = await supabase.from('profiles').select('*').eq('id', userId).single();
@@ -69,7 +77,7 @@ export default function FriendsPage() {
   const fetchPendingRequests = async (userId: string) => {
     const { data, error } = await supabase
       .from('friendships')
-      .select(`id, sender:profiles!friendships_sender_id_fkey(first_name, last_name, account_tag, avatar_url)`)
+      .select(`id, sender:profiles!friendships_sender_id_fkey(id, first_name, last_name, account_tag, avatar_url)`)
       .eq('receiver_id', userId)
       .eq('status', 'pending');
 
@@ -77,16 +85,14 @@ export default function FriendsPage() {
   };
 
   const fetchSuggestions = async (userId: string) => {
-    // 1. Get IDs of people you already have a relationship with (any status)
     const { data: existing } = await supabase
       .from('friendships')
       .select('sender_id, receiver_id')
       .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`);
 
     const relatedIds = existing?.map(f => f.sender_id === userId ? f.receiver_id : f.sender_id) || [];
-    relatedIds.push(userId); // Exclude yourself
+    relatedIds.push(userId);
 
-    // 2. Suggest users you aren't connected to yet
     const { data } = await supabase
       .from('profiles')
       .select('*')
@@ -99,12 +105,13 @@ export default function FriendsPage() {
   const handleAction = async (requestId: string, newStatus: 'accepted' | 'declined') => {
     if (newStatus === 'declined') {
       await supabase.from('friendships').delete().eq('id', requestId);
+      setPendingRequests(prev => prev.filter(req => req.id !== requestId));
+      fetchSuggestions(profile.id); 
     } else {
       await supabase.from('friendships').update({ status: 'accepted' }).eq('id', requestId);
+      setPendingRequests(prev => prev.filter(req => req.id !== requestId));
+      fetchFriends(profile.id);
     }
-    
-    setPendingRequests(prev => prev.filter(req => req.id !== requestId));
-    if (newStatus === 'accepted') fetchFriends(profile.id);
   };
 
   const unfriend = async (friendshipId: string) => {
@@ -112,11 +119,10 @@ export default function FriendsPage() {
     if (!error) {
       setMyFriends(prev => prev.filter(f => f.friendshipId !== friendshipId));
       setActiveMenu(null);
-      fetchSuggestions(profile.id); // Refresh suggestions since they might appear now
+      fetchSuggestions(profile.id);
     }
   };
 
-  // 3. Paste these new functions in your Database section
   const fetchSentRequests = async (userId: string) => {
     const { data, error } = await supabase
       .from('friendships')
@@ -127,15 +133,11 @@ export default function FriendsPage() {
     if (!error) setSentRequests(data || []);
   };
 
-  // UPDATED: Cancel a request you sent
   const handleCancelRequest = async (requestId: string) => {
     const { error } = await supabase.from('friendships').delete().eq('id', requestId);
     if (!error) {
-      // Remove from local state immediately
       setSentRequests(prev => prev.filter(req => req.id !== requestId));
-      // Refresh suggestions so the person reappears there
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session) fetchSuggestions(session.user.id);
+      fetchSuggestions(profile.id);
     }
   };
 
@@ -156,9 +158,18 @@ export default function FriendsPage() {
     </div>
   );
 
+  // SEARCH LOGIC: Filter from allUsers, exclude yourself
+  const filteredResults = searchQuery.length > 0 
+    ? allUsers.filter(user => {
+        const fullName = `${user.first_name} ${user.last_name}`.toLowerCase();
+        const tag = user.account_tag?.toLowerCase() || '';
+        const query = searchQuery.toLowerCase();
+        return (fullName.includes(query) || tag.includes(query)) && user.id !== profile?.id;
+      })
+    : [];
+
   return (
     <div className="min-h-screen bg-[#050505] text-white font-sans relative overflow-x-hidden">
-      {/* AMBIENT ORBS */}
       <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
         <div className="absolute top-[-40%] left-[-10%] w-[600px] h-[600px] bg-[#B620C4] opacity-[0.25] blur-[120px] rounded-full" />
         <div className="absolute bottom-[-40%] right-[0%] w-[500px] h-[500px] bg-purple-900 opacity-[0.3] blur-[100px] rounded-full" />
@@ -168,7 +179,6 @@ export default function FriendsPage() {
         <Navbar />
         <div className="max-w-[1400px] mx-auto pt-24 pb-10 px-4 flex flex-row justify-center gap-8">
           
-          {/* LEFT COLUMN: MINI PROFILE */}
           <aside className="hidden lg:block w-[280px] shrink-0">
             <div className="sticky top-24 bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-6 text-center shadow-2xl">
               <img 
@@ -196,137 +206,120 @@ export default function FriendsPage() {
             </div>
           </aside>
 
-          
-
-          {/* MIDDLE COLUMN: SEARCH, REQUESTS & SUGGESTIONS */}
           <main className="w-full max-w-[650px] space-y-8">
-            
             <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-5 shadow-2xl relative overflow-hidden group">
               <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-[#B620C4]/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                <div className="relative py-1 px-">
-                  <h1 className="text-3xl font-black tracking-tight flex items-center justify-center gap-3 ">
-                    Connect with a Friend<Sparkles className="text-[#B620C4]" size={24} />
-                  </h1>
-                  <p className="text-gray-500 text-center text-sm mt-1">Discover new people and manage your friend requests.</p>
-                </div>
-                {/* <div className="mb-4 text-center">
-                  <h2 className="text-2xl font-black flex items-center justify-center gap-2 tracking-tight">
-                    Search for a Friend <span className="text-[#B620C4] drop-shadow-[0_0_8px_rgba(182,32,196,0.5)]">✨</span>
-                  </h2>
-                  <p className="text-gray-500 text-[11px] mt-2 uppercase tracking-[0.1em] font-medium">
-                    Grow your community through kindness
-                  </p>
-                </div> */}
+              <div className="relative py-1 px- center">
+                <h1 className="text-3xl font-black tracking-tight flex items-center justify-center gap-3 ">
+                  Connect with a Friend<Sparkles className="text-[#B620C4]" size={24} />
+                </h1>
+                <p className="text-gray-500 text-center text-sm mt-1">Discover new people and manage your friend requests.</p>
+              </div>
               <div className="relative max-w-[700px] mx-auto mt-4">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                   <Search className="text-gray-600 group-focus-within:text-[#B620C4] transition-colors" size={16} />
                 </div>
                 <input 
                   type="text" 
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search by name or @tag..." 
                   className="w-full bg-black/40 border border-white/5 rounded-xl py-3 pl-11 pr-4 outline-none focus:border-[#B620C4]/30 focus:bg-black/60 transition-all text-sm placeholder:text-gray-700"
                 />
               </div>
             </div>
 
-            {/* --- SENT REQUESTS SECTION --- */}
-            {sentRequests.length > 0 && (
-              <section className="animate-in fade-in slide-in-from-top-4 duration-500 mb-8">
+            {searchQuery.length > 0 ? (
+              /* SEARCH RESULTS SECTION */
+              <section className="animate-in fade-in zoom-in-95 duration-300">
                 <div className="flex items-center justify-between mb-4 px-2">
-                  <h4 className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em]">Sent Requests ({sentRequests.length})</h4>
+                  <h4 className="text-[10px] font-black text-[#B620C4] uppercase tracking-[0.2em]">Search Results ({filteredResults.length})</h4>
                 </div>
-                <div className="space-y-3">
-                  {sentRequests.map((req) => (
-                    /* 1. REMOVE 'group' from this div below */
-                    <div key={req.id} className="bg-[#121212]/60 border border-white/5 rounded-2xl p-4 flex items-center justify-between transition-all">
-                      
-                      <div className="flex items-center gap-4 cursor-pointer" onClick={() => router.push(`/profile/${req.receiver.id}`)}>
-                        <img 
-                          src={req.receiver?.avatar_url || "https://i.pravatar.cc/150"} 
-                          className="w-12 h-12 rounded-full object-cover border border-white/10" 
-                          alt="" 
+                <div className="grid grid-cols-1 gap-3">
+                  {filteredResults.length > 0 ? (
+                    filteredResults.map((person) => {
+                      const isFriend = myFriends.some(f => f.id === person.id);
+                      const isSent = sentRequests.some(r => r.receiver.id === person.id);
+                      const isIncoming = pendingRequests.some(r => r.sender.id === person.id);
+
+                      return (
+                        <FriendListRow 
+                          key={person.id} 
+                          name={`${person.first_name} ${person.last_name}`} 
+                          tag={person.account_tag} 
+                          avatar={person.avatar_url}
+                          isFriend={isFriend}
+                          isSent={isSent}
+                          isIncoming={isIncoming}
+                          onAdd={() => sendFriendRequest(person.id)}
+                          onCancel={() => {
+                            const req = sentRequests.find(r => r.receiver.id === person.id);
+                            if (req) handleCancelRequest(req.id);
+                          }}
+                          onClick={() => router.push(`/profile/${person.id}`)}
                         />
-                        <div>
-                          <h4 className="font-bold text-sm text-white">{req.receiver?.first_name} {req.receiver?.last_name}</h4>
-                          <p className="text-gray-500 text-[10.5px]">Waiting for response...</p>
-                        </div>
-                      </div>
-                      
-                      {/* 2. KEEP 'group' only on this button */}
-                      <button 
-                        onClick={() => handleCancelRequest(req.id)}
-                        className="group relative px-5 py-2 min-w-[130px] bg-white/5 text-white text-[10px] font-black uppercase tracking-widest rounded-lg border border-white/5 hover:bg-red-500/10 hover:text-red-500 hover:border-red-500/20 transition-all overflow-hidden"
-                      >
-                        {/* These spans only listen to the button now */}
-                        <span className="block group-hover:hidden">
-                          Requested
-                        </span>
-
-                        <span className="hidden group-hover:block transition-all duration-200">
-                          Cancel Request?
-                        </span>
-                      </button>
+                      );
+                    })
+                  ) : (
+                    <div className="text-center py-10 bg-[#121212]/40 rounded-2xl border border-dashed border-gray-800">
+                      <p className="text-gray-600 text-xs">No users found matching "{searchQuery}"</p>
                     </div>
-                  ))}
+                  )}
                 </div>
               </section>
-            )}
+            ) : (
+              /* DISCOVERY MODE */
+              <>
+                {sentRequests.length > 0 && (
+                  <section className="animate-in fade-in slide-in-from-top-4 duration-500 mb-8">
+                    <div className="flex items-center justify-between mb-4 px-2">
+                      <h4 className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em]">Sent Requests ({sentRequests.length})</h4>
+                    </div>
+                    <div className="space-y-3">
+                      {sentRequests.map((req) => (
+                        <div key={req.id} className="bg-[#121212]/60 border border-white/5 rounded-2xl p-4 flex items-center justify-between transition-all">
+                          <div className="flex items-center gap-4 cursor-pointer" onClick={() => router.push(`/profile/${req.receiver.id}`)}>
+                            <img src={req.receiver?.avatar_url || "https://i.pravatar.cc/150"} className="w-12 h-12 rounded-full object-cover border border-white/10" alt="" />
+                            <div>
+                              <h4 className="font-bold text-sm text-white">{req.receiver?.first_name} {req.receiver?.last_name}</h4>
+                              <p className="text-gray-500 text-[10.5px]">Waiting for response...</p>
+                            </div>
+                          </div>
+                          <button 
+                            onClick={() => handleCancelRequest(req.id)}
+                            className="group relative px-5 py-2 min-w-[130px] bg-white/5 text-white text-[10px] font-black uppercase tracking-widest rounded-lg border border-white/5 hover:bg-red-500/10 hover:text-red-500 transition-all overflow-hidden"
+                          >
+                            <span className="block group-hover:hidden">Requested</span>
+                            <span className="hidden group-hover:block transition-all duration-200">Cancel Request?</span>
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
 
-            {/* PENDING REQUESTS SECTION */}
-            {/* {pendingRequests.length > 0 && (
-              <section className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-                <div className="flex items-center justify-between mb-4 px-2">
-                  <h4 className="text-[10px] font-black text-[#B620C4] uppercase tracking-[0.2em]">Pending Requests ({pendingRequests.length})</h4>
-                </div>
-                <div className="space-y-3">
-                  {pendingRequests.map((req) => (
-                    <FriendListRow 
-                      key={req.id} 
-                      name={`${req.sender.first_name} ${req.sender.last_name}`} 
-                      tag={req.sender.account_tag} 
-                      avatar={req.sender.avatar_url}
-                      isRequest 
-                      onAccept={() => handleAction(req.id, 'accepted')}
-                      onDecline={() => handleAction(req.id, 'declined')}
-                      onClick={() => router.push(`/profile/${req.sender.id}`)}
-                    />
-                  ))}
-                </div>
-              </section>
-            )} */}
-
-
-            {/* SUGGESTIONS */}
-            <section className="space-y-4">
-              <div className="flex items-center justify-between mb-4 px-2">
-                <h4 className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em]">People You May Know</h4>
-              </div>
-              <div className="grid grid-cols-1 gap-3">
-                {suggestions.length > 0 ? (
-                    suggestions.map((person) => (
-                    <FriendListRow 
+                <section className="space-y-4">
+                  <div className="flex items-center justify-between mb-4 px-2">
+                    <h4 className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em]">People You May Know</h4>
+                  </div>
+                  <div className="grid grid-cols-1 gap-3">
+                    {suggestions.map((person) => (
+                      <FriendListRow 
                         key={person.id} 
                         name={`${person.first_name} ${person.last_name}`} 
                         tag={person.account_tag} 
                         avatar={person.avatar_url}
                         onAdd={() => sendFriendRequest(person.id)}
                         onClick={() => router.push(`/profile/${person.id}`)}
-                    />
-                    ))
-                ) : (
-                    <div className="text-center py-10 bg-[#121212]/40 rounded-2xl border border-dashed border-gray-800">
-                        <Users className="mx-auto text-gray-700 mb-2" size={32} />
-                        <p className="text-gray-600 text-xs">No new suggestions at the moment.</p>
-                    </div>
-                )}
-              </div>
-            </section>
+                      />
+                    ))}
+                  </div>
+                </section>
+              </>
+            )}
           </main>
 
-          {/* RIGHT COLUMN: CONTACTS */}
           <aside className="hidden xl:block w-[320px] shrink-0">
-
-            {/* DYNAMIC FRIEND REQUESTS (RECEIVED) */}
             <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-5 shadow-2xl mb-5">
               <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-4">
                 Friend Requests ({pendingRequests.length})
@@ -335,36 +328,18 @@ export default function FriendsPage() {
               {pendingRequests.length > 0 ? (
                 <div className="space-y-4">
                   {pendingRequests.map((request) => (
-                    <div key={request.id} className="flex flex-col gap-3 border-b border-white/5 pb-3 last:border-0">
+                    <div key={request.id} className="flex flex-row items-center justify-between gap-2 border-b border-white/5 pb-3 last:border-0">
                       <div className="flex items-center gap-2 min-w-0">
-                        <img 
-                          src={request.sender?.avatar_url || "https://i.pravatar.cc/150"} 
-                          className="w-10 h-10 rounded-full object-cover border border-gray-800" 
-                          alt="" 
-                        />
+                        <img src={request.sender?.avatar_url || "https://i.pravatar.cc/150"} className="w-10 h-10 rounded-full object-cover border border-gray-800" alt="" />
                         <div className="flex-1 min-w-0">
-                          <h4 className="font-bold text-xs text-white truncate">
-                            {request.sender?.first_name} {request.sender?.last_name}
-                          </h4>
+                          <h4 className="font-bold text-xs text-white truncate">{request.sender?.first_name}</h4>
                           <p className="text-gray-500 text-[10px] truncate">@{request.sender?.account_tag}</p>
                         </div>
-                        <div className="flex gap-2">
-                        <button 
-                          onClick={() => handleAction(request.id, 'accepted')}
-                          className="flex-1 py-1.5 px-3 bg-[#B620C4] text-[9.5px] font-bold rounded-lg hover:bg-[#8e1a99] transition-colors"
-                        >
-                          Confirm
-                        </button>
-                        <button 
-                          onClick={() => handleAction(request.id, 'declined')}
-                          className="flex-1 py-1.5 px-3 bg-zinc-800 text-[9.5px] font-bold rounded-lg hover:bg-zinc-700 transition-colors"
-                        >
-                          Decline
-                        </button>
                       </div>
+                      <div className="flex gap-2">
+                        <button onClick={() => handleAction(request.id, 'accepted')} className="flex-1 py-1.5 px-3 bg-[#B620C4] text-[9.5px] font-bold rounded-lg hover:bg-[#8e1a99] transition-colors">Accept</button>
+                        <button onClick={() => handleAction(request.id, 'declined')} className="flex-1 py-1.5 px-3 bg-zinc-800 text-[9.5px] font-bold rounded-lg hover:bg-zinc-700 transition-colors">Decline</button>
                       </div>
-                      
-                      
                     </div>
                   ))}
                 </div>
@@ -373,39 +348,25 @@ export default function FriendsPage() {
               )}
             </div>
 
-            {/* Friend List */}
             <div className="sticky top-24 bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-6 shadow-2xl">
-            
               <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-4">Friend List</h4>
               <div className="space-y-5">
                 {myFriends.length > 0 ? myFriends.map((friend) => (
                   <div key={friend.id} className="flex items-center justify-between group relative">
-                    <div 
-                      className="flex items-center gap-3 cursor-pointer" 
-                      onClick={() => router.push(`/profile/${friend.id}`)}
-                    >
+                    <div className="flex items-center gap-3 cursor-pointer" onClick={() => router.push(`/profile/${friend.id}`)}>
                       <img src={friend.avatar_url || `https://i.pravatar.cc/150?u=${friend.account_tag}`} className="w-9 h-9 rounded-full object-cover border border-white/10 group-hover:border-[#B620C4]/50 transition-colors" alt="" />
                       <div className="min-w-0">
                         <p className="text-[12px] font-bold text-white truncate">{friend.first_name}</p>
                         <p className="text-[10px] text-gray-600">@{friend.account_tag}</p>
                       </div>
                     </div>
-                    
                     <div className="relative">
-                      <button 
-                        onClick={() => setActiveMenu(activeMenu === friend.id ? null : friend.id)}
-                        className="p-1.5 text-gray-600 hover:text-white rounded-lg transition-colors"
-                      >
+                      <button onClick={() => setActiveMenu(activeMenu === friend.id ? null : friend.id)} className="p-1.5 text-gray-600 hover:text-white rounded-lg transition-colors">
                         <MoreVertical size={16} />
                       </button>
-
-                      {/* DROPDOWN MENU */}
                       {activeMenu === friend.id && (
                         <div className="absolute right-0 mt-2 w-32 bg-[#1a1a1a] border border-white/10 rounded-xl shadow-xl z-50 py-1 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-                          <button 
-                            onClick={() => unfriend(friend.friendshipId)}
-                            className="w-full px-4 py-2 text-[10px] font-bold text-red-400 hover:bg-red-500/10 flex items-center gap-2 transition-colors"
-                          >
+                          <button onClick={() => unfriend(friend.friendshipId)} className="w-full px-4 py-2 text-[10px] font-bold text-red-400 hover:bg-red-500/10 flex items-center gap-2 transition-colors">
                             <UserMinus size={12} /> Unfriend
                           </button>
                         </div>
@@ -424,14 +385,12 @@ export default function FriendsPage() {
   );
 }
 
-// Reuse the Row component
-// Row component updated for better aesthetics
-function FriendListRow({ name, tag, avatar, isRequest, onAccept, onDecline, onAdd, onClick }: any) {
+function FriendListRow({ name, tag, avatar, isFriend, isSent, isIncoming, onAdd, onCancel, onClick }: any) {
   return (
     <div className="bg-[#121212]/60 backdrop-blur-sm border border-white/5 rounded-2xl p-4 flex items-center justify-between hover:bg-[#1a1a1a] transition-all group shadow-sm">
       <div className="flex items-center gap-4 cursor-pointer" onClick={onClick}>
         <div className="relative">
-            <img src={avatar || `https://i.pravatar.cc/150?u=${tag}`} className="w-12 h-12 rounded-full object-cover border border-white/10 group-hover:border-[#B620C4]/50 transition-all" alt={name} />
+          <img src={avatar || `https://i.pravatar.cc/150?u=${tag}`} className="w-12 h-12 rounded-full object-cover border border-white/10 group-hover:border-[#B620C4]/50 transition-all" alt={name} />
         </div>
         <div>
           <h4 className="font-bold text-sm text-white group-hover:text-[#B620C4] transition-colors">{name}</h4>
@@ -439,18 +398,27 @@ function FriendListRow({ name, tag, avatar, isRequest, onAccept, onDecline, onAd
         </div>
       </div>
       <div className="flex gap-2">
-        {isRequest ? (
-          <>
-            <button onClick={onAccept} className="px-5 py-2 bg-[#B620C4] text-white text-[10px] font-black uppercase tracking-widest rounded-lg hover:scale-105 transition-all shadow-lg shadow-[#B620C4]/20">Accept</button>
-            <button onClick={onDecline} className="px-5 py-2 bg-white/5 text-gray-500 text-[10px] font-black uppercase tracking-widest rounded-lg hover:bg-red-500/10 hover:text-red-500 transition-all border border-white/5">Decline</button>
-          </>
+        {isFriend ? (
+          <span className="px-5 py-2 text-[10px] font-bold text-gray-400 uppercase tracking-widest border border-white/5 rounded-lg bg-white/5">Friends</span>
+        ) : isSent ? (
+          <button 
+            onClick={onCancel}
+            className="group/btn relative px-5 py-2 min-w-[120px] bg-white/5 text-white text-[10px] font-black uppercase tracking-widest rounded-lg border border-white/5 hover:bg-red-500/10 hover:text-red-500 transition-all overflow-hidden"
+          >
+            <span className="block group-hover/btn:hidden transition-all duration-200">Requested</span>
+            <span className="hidden group-hover/btn:block transition-all duration-200">Cancel?</span>
+          </button>
+        ) : isIncoming ? (
+          <span className="px-5 py-2 text-[10px] font-bold text-white uppercase tracking-widest border border-white/10 rounded-lg bg-zinc-800">Pending</span>
         ) : (
           <button 
             onClick={onAdd}
-            //  className="group relative px-5 py-2 min-w-[130px] bg-white/5 text-white text-[10px] font-black uppercase tracking-widest rounded-lg border border-white/5 hover:bg-red-500/10 hover:text-red-500 hover:border-red-500/20 transition-all overflow-hidden"
-            className="flex items-center gap-2 px-5 py-2 bg-white/5 text-white text-[10px] font-black uppercase tracking-widest rounded-lg border border-white/5 hover:bg-[#B620C4] hover:border-[#B620C4]/20 transition-all"
+            className="group/btn relative px-5 py-2 min-w-[120px] bg-white/5 text-white text-[10px] font-black uppercase tracking-widest rounded-lg border border-white/5 hover:bg-[#B620C4] transition-all overflow-hidden"
           >
-            <UserPlus size={12} /> Add Friend
+            <span className="flex items-center gap-2 group-hover/btn:hidden transition-all duration-200">
+              <UserPlus size={12} /> Add Friend
+            </span>
+            <span className="hidden group-hover/btn:block transition-all duration-200">Send Request?</span>
           </button>
         )}
       </div>
