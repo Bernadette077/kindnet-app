@@ -1,7 +1,7 @@
 'use client'
 import React, { useState, useEffect, useRef } from 'react';
 import ToxicityScore from './ToxicityScore';
-import { X, Smile, Loader2, MoreHorizontal, ChevronDown, ChevronUp } from 'lucide-react';
+import { X, Smile, Loader2, MoreHorizontal, ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
 import { createClient } from '../../../../utils/supabase/client';
 import { formatDistanceToNowStrict } from 'date-fns';
 
@@ -51,6 +51,7 @@ export default function CommentDrawer({
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editText, setEditText] = useState('');
   const [expandedThreads, setExpandedThreads] = useState<Record<string, boolean>>({});
+  const [showToast, setShowToast] = useState(false);
   
   const [postData, setPostData] = useState({ 
     image: initialImage || '', 
@@ -162,47 +163,65 @@ export default function CommentDrawer({
   };
 
   const handlePostComment = async () => {
-  if (!commentText.trim() || isLoading) return;
-  
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return alert("Please log in.");
+    if (!commentText.trim() || isLoading) return;
+    
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return alert("Please log in.");
 
-  const currentComment = commentText;
-  const currentReplyId = replyingTo?.id || null;
+    const currentComment = commentText;
+    const currentReplyId = replyingTo?.id || null;
 
-  // --- START TOXICITY LOGIC ---
-  // 1. You would usually fetch the score from your API here
-  // For now, let's simulate a calculation or a fetch:
-  const mockScore = Math.random(); // Replace with your actual model call
-  const mockCategory = mockScore > 0.7 ? "TOXIC" : "NEUTRAL";
+    // --- START TOXICITY LOGIC ---
+    const mockScore = Math.random(); 
+    const mockCategory = mockScore > 0.7 ? "TOXIC" : "NEUTRAL";
 
-  setToxicityData({
-    score: mockScore,
-    category: mockCategory,
-    content: currentComment
-  });
-  
-  setShowToxicity(true); // This opens the ToxicityScore.tsx modal
-  // --- END TOXICITY LOGIC ---
+    setToxicityData({
+      score: mockScore,
+      category: mockCategory,
+      content: currentComment
+    });
+    
+    setShowToxicity(true); 
+    // --- END TOXICITY LOGIC ---
 
-  // Proceed with saving to Supabase
-  const { error } = await supabase.from('comments').insert({
-    post_id, 
-    author_id: user.id, 
-    content: currentComment, 
-    parent_id: currentReplyId, 
-    status: 'active', 
-    reactions: {} 
-  });
+    // 1. Save to Supabase
+    const { error } = await supabase.from('comments').insert({
+      post_id, 
+      author_id: user.id, 
+      content: currentComment, 
+      parent_id: currentReplyId, 
+      status: 'active', 
+      reactions: {} 
+    });
 
-  if (error) {
-    alert(error.message);
-  } else {
-    setCommentText('');
-    setReplyingTo(null);
-    fetchComments();
-  }
-};
+    if (error) {
+      alert(error.message);
+    } else {
+      // --- 2. MISSION PROGRESS TRIGGER ---
+      if (mockCategory === "NEUTRAL") {
+        // We store the result in 'missionError' to check if it actually updated
+        const { error: missionError } = await supabase.rpc('increment_mission_progress', { 
+          u_id: user.id, 
+          m_key: 'daily_comments', 
+          t_goal: 3,           
+          target_post_id: post_id 
+        });
+
+        // --- 3. SHOW THE SUCCESS TOAST ---
+        // If there's no error, it means progress was added!
+        if (!missionError) {
+          setShowToast(true);
+          setTimeout(() => setShowToast(false), 3000); // Hide toast after 3 seconds
+          console.log("Mission: Support Squad progress updated!");
+        }
+      }
+
+      // 4. Cleanup UI
+      setCommentText('');
+      setReplyingTo(null);
+      fetchComments();
+    }
+  };
 
   const handleDeleteComment = async (commentId: string) => {
     if (!confirm("Are you sure?")) return;
@@ -425,6 +444,15 @@ export default function CommentDrawer({
         category={toxicityData.category}
         userComment={toxicityData.content}
       />
+
+      {showToast && (
+        <div className="fixed bottom-10 left-1/2 -translate-x-1/2 z-50 animate-bounce">
+          <div className="bg-green-600 text-white px-6 py-3 rounded-full shadow-lg flex items-center gap-2 border border-green-400">
+            <Sparkles size={18} />
+            <span className="font-medium text-sm">Kindness Recorded! +1 KP</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
