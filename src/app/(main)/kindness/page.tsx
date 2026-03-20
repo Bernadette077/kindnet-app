@@ -370,66 +370,66 @@ export default function ReimaginedKindnessPage() {
                 </div>
                 
                 <div className="space-y-3">
-  {/* 1. The Like Streak */}
-  <MissionCard 
-    icon={<Heart size={18} className="text-pink-500"/>} 
-    title="The Like Streak" 
-    desc="Spread some love! Like posts in your feed today to acknowledge others."
-    progress={getProgress('daily_likes')} 
-    total={getTarget('daily_likes')} 
-    reward={getReward('daily_likes')} 
-    link="/feeds"
-    isComplete={checkStatus('daily_likes', getTarget('daily_likes'))} 
-  />
+                  {/* 1. The Like Streak */}
+                  <MissionCard 
+                    icon={<Heart size={18} className="text-pink-500"/>} 
+                    title="Give 3 Likes to your Friend" 
+                    desc="Spread some love! Like posts in your feed today to acknowledge others."
+                    progress={getProgress('daily_likes')} 
+                    total={getTarget('daily_likes')} 
+                    reward={getReward('daily_likes')} 
+                    link="/feeds"
+                    isComplete={checkStatus('daily_likes', getTarget('daily_likes'))} 
+                  />
 
-  {/* 2. The Support Squad */}
-  <MissionCard 
-    icon={<MessageCircle size={18} className="text-blue-400"/>} 
-    title="The Support Squad" 
-    desc="Deepen your connections. Leave supportive comments on your friends' posts."
-    progress={getProgress('daily_comments')} 
-    total={getTarget('daily_comments')} 
-    reward={getReward('daily_comments')} 
-    link="/feeds"
-    isComplete={checkStatus('daily_comments', getTarget('daily_comments'))} 
-  />
+                  {/* 2. The Support Squad */}
+                  <MissionCard 
+                    icon={<MessageCircle size={18} className="text-blue-400"/>} 
+                    title="Leave 3 Positive Comments" 
+                    desc="Deepen your connections. Leave supportive comments on your friends' posts."
+                    progress={getProgress('daily_comments')} 
+                    total={getTarget('daily_comments')} 
+                    reward={getReward('daily_comments')} 
+                    link="/feeds"
+                    isComplete={checkStatus('daily_comments', getTarget('daily_comments'))} 
+                  />
 
-  {/* 3. The Kindness Storyteller */}
-  <MissionCard 
-    icon={<PenTool size={18} className="text-purple-400"/>} 
-    title="The Kindness Storyteller" 
-    desc="Share a post about a kind event that happened in your life today."
-    progress={getProgress('daily_story')} 
-    total={getTarget('daily_story')} 
-    reward={getReward('daily_story')} 
-    link="/create-post"
-    isComplete={checkStatus('daily_story', getTarget('daily_story'))} 
-  />
+                  {/* 3. The Kindness Storyteller */}
+                  <MissionCard 
+                    icon={<PenTool size={18} className="text-purple-400"/>} 
+                    title="Post 1 Kind Event" 
+                    desc="Share a post about a kind event that happened in your life today."
+                    progress={getProgress('daily_story')} 
+                    total={getTarget('daily_story')} 
+                    reward={getReward('daily_story')} 
+                    link="/create-post"
+                    isComplete={checkStatus('daily_story', getTarget('daily_story'))} 
+                  />
 
-  {/* 4. The Daily Gratitude */}
-  <MissionCard 
-    icon={<Sparkles size={18} className="text-yellow-400"/>} 
-    title="Daily Gratitude" 
-    desc="Update your 'Gratitude Status' to share a quick positive thought with everyone."
-    progress={getProgress('daily_status')} 
-    total={getTarget('daily_status')} 
-    reward={getReward('daily_status')} 
-    link="/profile"
-    isComplete={checkStatus('daily_status', getTarget('daily_status'))} 
-  />
+                  {/* 4. The Daily Gratitude */}
+                  <MissionCard 
+                    icon={<Sparkles size={18} className="text-yellow-400"/>} 
+                    title="Share 1 Kind Profile Status" 
+                    desc="Update your 'Gratitude Status' to share a quick positive thought with everyone."
+                    progress={getProgress('daily_status')} 
+                    total={getTarget('daily_status')} 
+                    reward={getReward('daily_status')} 
+                    link="/profile"
+                    isComplete={checkStatus('daily_status', getTarget('daily_status'))} 
+                  />
 
-  {/* 5. The Kindness Spark (Super Like) */}
-  <MissionCard 
-    icon={<Zap size={18} className="text-teal-400"/>} 
-    title="Kindness Spark" 
-    desc="Use your daily 'Super Like' on a post that truly moved you."
-    progress={getProgress('super_spark')} 
-    total={getTarget('super_spark')} 
-    reward={getReward('super_spark')} 
-    link="/feeds"
-    isComplete={checkStatus('super_spark', getTarget('super_spark'))} 
-  />
-</div>
+                  {/* 5. The Kindness Spark (Super Like) */}
+                  <MissionCard 
+                    icon={<Zap size={18} className="text-teal-400"/>} 
+                    title="Spark 3 Individual's Post" 
+                    desc="Use your daily 'Super Like' on a post that truly moved you."
+                    progress={getProgress('super_spark')} 
+                    total={getTarget('super_spark')} 
+                    reward={getReward('super_spark')} 
+                    link="/feeds"
+                    isComplete={checkStatus('super_spark', getTarget('super_spark'))} 
+                  />
+                </div>
               </section>
               ) : (
                 <section className="space-y-4 animate-in fade-in duration-500">
