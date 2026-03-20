@@ -22,10 +22,17 @@ export default function ReimaginedKindnessPage() {
   const [activeTab, setActiveTab] = useState<'missions' | 'leaderboard'>('missions');
   const [dailyMissions, setDailyMissions] = useState<any[]>([]);
 
-  // Helper to find specific mission progress from the array
+  // --- HELPERS (Translators between Database and UI) ---
   const getProgress = (key: string) => dailyMissions.find(m => m.mission_key === key)?.current_progress || 0;
-  const isRewarded = (key: string) => dailyMissions.find(m => m.mission_key === key)?.is_rewarded || false;
-  
+  const getTarget = (key: string) => dailyMissions.find(m => m.mission_key === key)?.target_goal || 3;
+  const getReward = (key: string) => dailyMissions.find(m => m.mission_key === key)?.reward_amount || 1; 
+
+  const checkStatus = (key: string, target: number) => {
+    const mission = dailyMissions.find((m: any) => m.mission_key === key);
+    if (!mission) return false;
+    return mission.is_rewarded || (mission.current_progress >= target);
+  };
+
   // Dummy data for Leaderboard - will be linked to Supabase later
   const friendsLeaderboard = [
     { id: 1, name: "Bernadette Lee", tag: "burney77", kp: 250, isMe: true },
@@ -50,11 +57,11 @@ export default function ReimaginedKindnessPage() {
         const userId = user.id;
         const today = new Date().toISOString().split('T')[0];
 
-        // Parallel fetch: Adding daily_mission_progress to the list
+        // Parallel fetch: Adding mission_progress to the list
         const [profResponse, kindResponse, missionResponse] = await Promise.all([
           supabase.from('profiles').select('*').eq('id', userId).single(),
           supabase.from('kindness').select('*').eq('id', userId).single(),
-          supabase.from('daily_mission_progress').select('*').eq('user_id', userId).eq('day_date', today)
+          supabase.from('mission_progress').select('*').eq('user_id', userId).eq('day_date', today)
         ]);
 
         if (profResponse.data) setProfile(profResponse.data);
@@ -356,74 +363,74 @@ export default function ReimaginedKindnessPage() {
             <div className="transition-all duration-500 ease-in-out">
               {activeTab === 'missions' ? (
                /* --- MISSIONS VIEW --- */
-<section className="space-y-4 animate-in fade-in slide-in-from-bottom-4">
-  <div className="flex items-center justify-between px-2 mb-2">
-    <h3 className="text-[10px] font-black tracking-[0.2em] text-gray-500 uppercase">Daily Challenges</h3>
-    <span className="text-[10px] font-bold text-gray-600">Refreshes in 14h</span>
-  </div>
-  
-  <div className="space-y-3">
-    {/* 1. The Like Streak */}
-    <MissionCard 
-      icon={<Heart size={18} className="text-pink-500"/>} 
-      title="The Like Streak" 
-      desc="Spread some love! Like 5 posts in your feed today to acknowledge others."
-      progress={getProgress('daily_likes')} 
-      total={5} 
-      reward="1" 
-      link="/feeds"
-      isComplete={isRewarded('daily_likes')}
-    />
+              <section className="space-y-4 animate-in fade-in slide-in-from-bottom-4">
+                <div className="flex items-center justify-between px-2 mb-2">
+                  <h3 className="text-[10px] font-black tracking-[0.2em] text-gray-500 uppercase">Daily Challenges</h3>
+                  <span className="text-[10px] font-bold text-gray-600">Refreshes in 14h</span>
+                </div>
+                
+                <div className="space-y-3">
+  {/* 1. The Like Streak */}
+  <MissionCard 
+    icon={<Heart size={18} className="text-pink-500"/>} 
+    title="The Like Streak" 
+    desc="Spread some love! Like posts in your feed today to acknowledge others."
+    progress={getProgress('daily_likes')} 
+    total={getTarget('daily_likes')} 
+    reward={getReward('daily_likes')} 
+    link="/feeds"
+    isComplete={checkStatus('daily_likes', getTarget('daily_likes'))} 
+  />
 
-    {/* 2. The Support Squad */}
-    <MissionCard 
-      icon={<MessageCircle size={18} className="text-blue-400"/>} 
-      title="The Support Squad" 
-      desc="Deepen your connections. Leave 3 supportive comments on your friends' posts."
-      progress={getProgress('daily_comments')} 
-      total={3} 
-      reward="1" 
-      link="/feeds"
-      isComplete={isRewarded('daily_comments')}
-    />
+  {/* 2. The Support Squad */}
+  <MissionCard 
+    icon={<MessageCircle size={18} className="text-blue-400"/>} 
+    title="The Support Squad" 
+    desc="Deepen your connections. Leave supportive comments on your friends' posts."
+    progress={getProgress('daily_comments')} 
+    total={getTarget('daily_comments')} 
+    reward={getReward('daily_comments')} 
+    link="/feeds"
+    isComplete={checkStatus('daily_comments', getTarget('daily_comments'))} 
+  />
 
-    {/* 3. The Kindness Storyteller */}
-    <MissionCard 
-      icon={<PenTool size={18} className="text-purple-400"/>} 
-      title="The Kindness Storyteller" 
-      desc="Share a post about a kind event that happened in your life today."
-      progress={getProgress('daily_story')} 
-      total={1} 
-      reward="3" 
-      link="/create-post"
-      isComplete={isRewarded('daily_story')}
-    />
+  {/* 3. The Kindness Storyteller */}
+  <MissionCard 
+    icon={<PenTool size={18} className="text-purple-400"/>} 
+    title="The Kindness Storyteller" 
+    desc="Share a post about a kind event that happened in your life today."
+    progress={getProgress('daily_story')} 
+    total={getTarget('daily_story')} 
+    reward={getReward('daily_story')} 
+    link="/create-post"
+    isComplete={checkStatus('daily_story', getTarget('daily_story'))} 
+  />
 
-    {/* 4. The Daily Gratitude */}
-    <MissionCard 
-      icon={<Sparkles size={18} className="text-yellow-400"/>} 
-      title="Daily Gratitude" 
-      desc="Update your 'Gratitude Status' to share a quick positive thought with everyone."
-      progress={getProgress('daily_status')} 
-      total={1} 
-      reward="1" 
-      link="/profile"
-      isComplete={isRewarded('daily_status')}
-    />
+  {/* 4. The Daily Gratitude */}
+  <MissionCard 
+    icon={<Sparkles size={18} className="text-yellow-400"/>} 
+    title="Daily Gratitude" 
+    desc="Update your 'Gratitude Status' to share a quick positive thought with everyone."
+    progress={getProgress('daily_status')} 
+    total={getTarget('daily_status')} 
+    reward={getReward('daily_status')} 
+    link="/profile"
+    isComplete={checkStatus('daily_status', getTarget('daily_status'))} 
+  />
 
-    {/* 5. The Kindness Spark (Super Like) */}
-    <MissionCard 
-      icon={<Zap size={18} className="text-teal-400"/>} 
-      title="Kindness Spark" 
-      desc="Use your daily 'Super Like' on a post that truly moved you."
-      progress={getProgress('super_spark')} 
-      total={1} 
-      reward="2" 
-      link="/feeds"
-      isComplete={isRewarded('super_spark')}
-    />
-  </div>
-</section>
+  {/* 5. The Kindness Spark (Super Like) */}
+  <MissionCard 
+    icon={<Zap size={18} className="text-teal-400"/>} 
+    title="Kindness Spark" 
+    desc="Use your daily 'Super Like' on a post that truly moved you."
+    progress={getProgress('super_spark')} 
+    total={getTarget('super_spark')} 
+    reward={getReward('super_spark')} 
+    link="/feeds"
+    isComplete={checkStatus('super_spark', getTarget('super_spark'))} 
+  />
+</div>
+              </section>
               ) : (
                 <section className="space-y-4 animate-in fade-in duration-500">
                   {/* Header Section */}
@@ -616,12 +623,15 @@ export default function ReimaginedKindnessPage() {
 
 function MissionCard({ icon, title, desc, progress, total, reward, isComplete, link }: any) {
   const [isOpen, setIsOpen] = useState(false);
-  const percentage = (progress / total) * 100;
+  // Ensure percentage doesn't exceed 100%
+  const percentage = Math.min((progress / total) * 100, 100);
   
   return (
     <div 
-      className={`rounded-2xl border transition-all duration-200 select-none overflow-hidden ${
-        isComplete ? 'bg-green-500/5 border-green-500/20' : 'bg-[#121212]/80 border-gray-800'
+      className={`rounded-2xl border transition-all duration-300 overflow-hidden ${
+        isComplete 
+          ? 'bg-green-500/10 border-green-500/30' 
+          : 'bg-[#121212]/80 border-gray-800'
       }`}
     >
       <div 
@@ -629,12 +639,27 @@ function MissionCard({ icon, title, desc, progress, total, reward, isComplete, l
         className="p-5 flex items-center justify-between cursor-pointer hover:bg-white/5 transition-colors"
       >
         <div className="flex items-center gap-4">
-          <div className={`p-2.5 rounded-xl h-fit ${isComplete ? 'bg-green-500/20' : 'bg-white/5'}`}>{icon}</div>
-          <h4 className={`text-base font-bold tracking-tight ${isComplete ? 'text-green-400' : 'text-white'}`}>{title}</h4>
+          <div className={`p-2.5 rounded-xl h-fit ${isComplete ? 'bg-green-500/20' : 'bg-white/5'}`}>
+            {icon}
+          </div>
+          <h4 className={`text-base font-bold tracking-tight ${isComplete ? 'text-green-400' : 'text-white'}`}>
+            {title}
+          </h4>
         </div>
         
         <div className="flex items-center gap-4 shrink-0">
-          <span className="text-sm font-black text-[#B620C4]">+{reward} KP</span>
+          {/* --- UPDATED REWARD SECTION --- */}
+          <span className={`text-sm font-black transition-colors ${isComplete ? 'text-green-500' : 'text-[#B620C4]'}`}>
+            {isComplete ? (
+              <span className="flex items-center gap-1.5">
+                <CheckCircle2 size={14} strokeWidth={3} /> COMPLETED
+              </span>
+            ) : (
+              `+${reward} KP`
+            )}
+          </span>
+          {/* ------------------------------ */}
+
           <ChevronDown 
             size={18} 
             className={`text-gray-500 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} 
@@ -645,7 +670,6 @@ function MissionCard({ icon, title, desc, progress, total, reward, isComplete, l
       <div className={`overflow-hidden transition-all duration-300 ease-in-out ${isOpen ? 'max-h-[400px] opacity-100' : 'max-h-0 opacity-0'}`}>
         <div className="px-5 pb-6 space-y-5 border-t border-white/5 pt-5">
           
-          {/* Objective Section: Bigger, No Italics */}
           <div className="space-y-1">
             <p className="text-[10px] font-black uppercase tracking-[0.15em] text-[#B620C4]">The Objective</p>
             <p className="text-sm text-gray-300 leading-relaxed font-medium">
@@ -653,11 +677,12 @@ function MissionCard({ icon, title, desc, progress, total, reward, isComplete, l
             </p>
           </div>
 
-          {/* Progress Bar */}
           <div className="space-y-2">
             <div className="flex justify-between items-end">
               <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">Progress</span>
-              <span className={`text-xs font-mono ${isComplete ? 'text-green-500' : 'text-white'}`}>{progress} / {total}</span>
+              <span className={`text-xs font-mono ${isComplete ? 'text-green-500' : 'text-white'}`}>
+                {progress} / {total}
+              </span>
             </div>
             <div className="h-2 w-full bg-white/5 rounded-full overflow-hidden">
               <div 
@@ -678,8 +703,8 @@ function MissionCard({ icon, title, desc, progress, total, reward, isComplete, l
           )}
 
           {isComplete && (
-             <div className="flex items-center justify-center gap-2 py-2 bg-green-500/10 rounded-xl text-green-500 text-[10px] font-black uppercase tracking-widest border border-green-500/20">
-               <CheckCircle2 size={14} /> Mission Completed
+             <div className="flex items-center justify-center gap-2 py-3 bg-green-500/10 rounded-xl text-green-500 text-[10px] font-black uppercase tracking-widest border border-green-500/20">
+               <CheckCircle2 size={16} /> Mission Accomplished
              </div>
           )}
         </div>

@@ -146,13 +146,20 @@ export default function PostCard({
 
           // --- 3. MISSION PROGRESS (Only for Friend's Posts) ---
           if (authorId !== user.id) {
-            // This RPC handles the unique check via mission_activity_log
-            await supabase.rpc('increment_mission_progress', { 
+            console.log("Attempting to update mission for post:", post_id);
+            
+            const { error: rpcError } = await supabase.rpc('increment_mission_progress', { 
               u_id: user.id, 
               m_key: 'daily_likes', 
-              t_goal: 5,
-              target_post_id: post_id 
+              t_goal: 3,
+              target_post_id: post_id // Double check this matches your SQL variable name!
             });
+
+            if (rpcError) {
+              console.error("RPC Error Details:", rpcError.message, rpcError.details, rpcError.hint);
+            } else {
+              console.log("Mission progress updated successfully in DB!");
+            }
           }
 
           // --- 4. NOTIFICATION LOGIC ---
