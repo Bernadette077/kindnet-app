@@ -39,3 +39,16 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Ignore the AI models and cache
+kindnet-backend/model_cache/
+kindnet-backend/pytorch_model.bin
+kindnet-backend/*.bin
+kindnet-backend/*.safetensors
+
+# Ignore the virtual environment (it's too big!)
+kindnet-backend/venv/
+kindnet-backend/__pycache__/
+
+# Ignore environment variables
+.env
