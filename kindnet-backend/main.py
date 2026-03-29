@@ -1,66 +1,60 @@
-import os
+import torch
+import torch.nn as nn
+from transformers import AutoTokenizer, AutoModel
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from transformers import pipeline, AutoTokenizer, AutoModelForSequenceClassification
-from huggingface_hub import login
+import huggingface_hub
 
-# 1. Login to unlock the model
-login(token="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")
-
-# 2. Prevent background conversion threads that cause JSONDecodeErrors
-os.environ["TRANSFORMERS_OFFLINE"] = "0" # Set to 0 to allow the very first download
-os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
-
+# --- STEP 1: INITIALIZE FASTAPI ---
 app = FastAPI()
 
-# 3. CORS Settings: Allow your Next.js app to talk to this server
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"], # Allows any local port to connect
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-model_path = "Wolford123/KindNet-Category-Classifier"
-
-print("🚀 Initializing KindNet AI Brain...")
-
-try:
-    # 4. Load Model & Tokenizer with Mismatch Handling
-    # ignore_mismatched_sizes=True handles the 512 vs 768 BERT size issue automatically
-    tokenizer = AutoTokenizer.from_pretrained(model_path)
-    model = AutoModelForSequenceClassification.from_pretrained(
-        model_path, 
-        ignore_mismatched_sizes=True,
-        cache_dir="./model_cache"
-    )
-    
-    # 5. Create the Inference Pipeline
-    # device=-1 forces CPU usage which is more stable for most laptops
-    classifier = pipeline(
-        "text-classification", 
-        model=model, 
-        tokenizer=tokenizer,
-        device=-1 
-    )
-    print("✅ KindNet Model Loaded Successfully!")
-except Exception as e:
-    print(f"❌ Critical Error during loading: {e}")
-
-class AnalysisRequest(BaseModel):
+class TextRequest(BaseModel):
     text: str
 
-@app.post("/analyze")
-async def analyze_text(request: AnalysisRequest):
-    # This is the endpoint Next.js calls
-    try:
-        prediction = classifier(request.text)
-        return prediction
-    except Exception as e:
-        return {"error": str(e)}
+# --- STEP 2: DEFINE THE BRAIN (ARCHITECTURES) ---
+class KindNetModel(nn.Module):
+    def __init__(self, model_name, num_classes):
+        super(KindNetModel, self).__init__()
+        self.bert = AutoModel.from_pretrained(model_name)
+        self.lstm = nn.LSTM(768, 256, batch_first=True, bidirectional=True)
+        self.dropout = nn.Dropout(0.3)
+        self.classifier = nn.Linear(256 * 2, num_classes)
 
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    def forward(self, input_ids, attention_mask):
+        outputs = self.bert(input_ids=input_ids, attention_mask=attention_mask)
+        sequence_output = outputs.last_hidden_state
+        _, (hidden, _) = self.lstm(sequence_output)
+        hidden = torch.cat((hidden[-2,:,:], hidden[-1,:,:]), dim=1)
+        x = self.dropout(hidden)
+        return self.classifier(x)
+
+# --- STEP 3: LOAD THE WEIGHTS ---
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+model_name = "StevenLimcorn/MelayuBERT" 
+model_path = "Wolford123/KindNet-Malay-Classifier-V2-Balanced"
+
+print("🚀 Initializing KindNet Custom Brain...")
+tokenizer = AutoTokenizer.from_pretrained(model_path)
+model = KindNetModel(model_name, num_classes=8)
+
+# Download and load the actual intelligence
+weights_path = huggingface_hub.hf_hub_download(repo_id=model_path, filename="pytorch_model.bin")
+model.load_state_dict(torch.load(weights_path, map_location=device))
+model.to(device)
+model.eval()
+print("✅ Custom KindNet Model Loaded Successfully!")
+
+# --- STEP 4: THE ANALYZE ROUTE (THE DOOR) ---
+@app.post("/analyze")
+async def analyze_text(request: TextRequest):
+    inputs = tokenizer(request.text, return_tensors="pt", truncation=True, padding=True, max_length=128).to(device)
+    
+    with torch.no_grad():
+        logits = model(inputs['input_ids'], inputs['attention_mask'])
+        probs = torch.softmax(logits, dim=1).cpu().numpy()[0]
+
+    labels = ["NEUTRAL", "THREAT", "INSULT", "CURSE", "EXCLUSION", "DEFAMATION", "SEXUAL", "RACIST"]
+    results = [{"label": labels[i], "score": float(probs[i])} for i in range(len(labels))]
+    results.sort(key=lambda x: x['score'], reverse=True)
+    
+    return results

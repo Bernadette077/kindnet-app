@@ -164,79 +164,83 @@ export default function CommentDrawer({
   };
 
   const handlePostComment = async () => {
-    if (!commentText.trim() || isLoading) return;
+  // --- 1. VALIDATION ---
+  if (!commentText.trim() || isLoading) return;
+  
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return alert("Please log in.");
+
+  const currentComment = commentText;
+  const currentReplyId = replyingTo?.id || null;
+
+  setIsLoading(true); // Start loading spinner
+
+  try {
+    // --- 2. AI ANALYSIS ---
+    // Talk to your local Python bridge
+    const predictions = await analyzeComment(currentComment);
+
+    // --- 3. DATA UNBOXING ---
+    // Since the bridge sorts by score, the "Winner" is always at predictions[0]
+    const topResult = predictions && predictions.length > 0 
+      ? predictions[0] 
+      : { label: 'NEUTRAL', score: 0 };
+
+    // --- 4. UPDATE GAUGE UI ---
+    setToxicityData({
+      score: topResult.score,     // e.g., 0.85
+      category: topResult.label,  // e.g., "CURSE"
+      content: currentComment
+    });
     
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return alert("Please log in.");
+    setShowToxicity(true); // Pop up the Cyberbullying Detection modal
 
-    const currentComment = commentText;
-    const currentReplyId = replyingTo?.id || null;
+    // --- 5. SAVE TO SUPABASE ---
+    // This saves the comment and the AI results at the same time
+    const { error } = await supabase.from('comments').insert({
+      post_id, 
+      author_id: user.id, 
+      content: currentComment, 
+      parent_id: currentReplyId, 
+      status: 'active', 
+      reactions: {},
+      // These match the columns we just added/checked in your DB
+      category: topResult.label,           
+      toxicity_category: topResult.label,  
+      toxicity_score: topResult.score      
+    });
 
-    setIsLoading(true);
+    if (error) {
+      alert("Database Error: " + error.message);
+    } else {
+      // --- 6. MISSION PROGRESS (GAMIFICATION) ---
+      // Only reward points if the comment was KIND (Low Toxicity)
+      if (topResult.score < 0.3) {
+        const { error: missionError } = await supabase.rpc('increment_mission_progress', { 
+          u_id: user.id, 
+          m_key: 'daily_comments', 
+          t_goal: 3,           
+          target_post_id: post_id 
+        });
 
-    try {
-      // 1. Get the sorted data from our new local Bridge
-      const predictions = await analyzeComment(currentComment);
-
-      // 2. SIMPLIFIED DATA UNBOXING 
-      // Since our bridge already sorts by score, the winner is ALWAYS at index [0]
-      const topResult = predictions && predictions.length > 0 
-        ? predictions[0] 
-        : { label: 'NEUTRAL', score: 0 };
-
-      // 3. Set data for the Gauge UI
-      setToxicityData({
-        score: topResult.score,     // Use the AI score directly (e.g., 0.85)
-        category: topResult.label,  // Use the AI label directly (e.g., "CURSE")
-        content: currentComment
-      });
-      
-      setShowToxicity(true); 
-
-      // --- 4. SAVE TO SUPABASE ---
-      const { error } = await supabase.from('comments').insert({
-        post_id, 
-        author_id: user.id, 
-        content: currentComment, 
-        parent_id: currentReplyId, 
-        status: 'active', 
-        reactions: {},
-        // Ensure these columns exist in your Supabase 'comments' table!
-        category: topResult.label,
-        toxicity_score: topResult.score
-      });
-
-      if (error) {
-        alert("Database Error: " + error.message);
-      } else {
-        // --- 5. MISSION PROGRESS TRIGGER ---
-        // Give points only if toxicity is low (e.g., score < 0.3)
-        if (topResult.score < 0.3) {
-          const { error: missionError } = await supabase.rpc('increment_mission_progress', { 
-            u_id: user.id, 
-            m_key: 'daily_comments', 
-            t_goal: 3,           
-            target_post_id: post_id 
-          });
-
-          if (!missionError) {
-            setShowToast(true);
-            setTimeout(() => setShowToast(false), 3000);
-          }
+        if (!missionError) {
+          setShowToast(true);
+          setTimeout(() => setShowToast(false), 3000);
         }
-
-        // 6. Cleanup UI
-        setCommentText('');
-        setReplyingTo(null);
-        fetchComments();
       }
-    } catch (err: any) {
-      console.error("AI Analysis Error:", err);
-      alert("Error: " + (err.message || "Failed to analyze comment."));
-    } finally {
-      setIsLoading(false);
+
+      // --- 7. CLEANUP ---
+      setCommentText('');
+      setReplyingTo(null);
+      fetchComments(); // Refresh the feed to show the new comment
     }
-  };
+  } catch (err: any) {
+    console.error("AI Analysis Error:", err);
+    alert("Error: " + (err.message || "Failed to analyze comment."));
+  } finally {
+    setIsLoading(false); // Stop loading spinner
+  }
+};
 
   const handleDeleteComment = async (commentId: string) => {
     if (!confirm("Are you sure?")) return;
