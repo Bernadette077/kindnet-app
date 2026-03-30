@@ -56,6 +56,9 @@ export default function CommentDrawer({
   const [showToast, setShowToast] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [showCommentEmojis, setShowCommentEmojis] = useState(false);
+  const commentEmojis = ["❤️", "✨", "🙌", "🔥", "🌊", "☀️", "😊", "😂", "👍", "👀"];
+  const emojiTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     const fetchUser = async () => {
@@ -106,23 +109,6 @@ export default function CommentDrawer({
         .replace(' months', 'mo').replace(' month', 'mo');
     } catch (e) { return ""; }
   };
-
-  // const fetchComments = async () => {
-  //   setIsLoading(true);
-  //   try {
-  //     const { data, error } = await supabase
-  //       .from('comments')
-  //       .select(`*, profiles!author_id (account_tag, first_name, last_name)`)
-  //       .eq('post_id', post_id)
-  //       .order('created_at', { ascending: true });
-  //     if (error) throw error;
-  //     setComments(data || []);
-  //   } catch (err: any) {
-  //     console.error("Error:", err.message);
-  //   } finally {
-  //     setIsLoading(false);
-  //   }
-  // };
 
   const fetchComments = async () => {
     setIsLoading(true);
@@ -572,24 +558,77 @@ export default function CommentDrawer({
               })
             )}
           </div>
-
-          <div className="p-4 border-t border-white/0 bg-black/10 pb-6 shrink-0">
+          
+          
+          {/* FOOTER INPUT AREA */}
+          <div className="p-4 border-t border-white/0 bg-black/10 pb-6 shrink-0 relative">
+            
             {replyingTo && (
               <div className="flex items-center justify-between text-[10px] text-gray-500 mb-2 px-1">
                 <span>Replying to <span className="text-purple-500">@{replyingTo.user}</span></span>
-                <button onClick={() => setReplyingTo(null)} className="text-white/30 hover:text-white">Cancel</button>
+                <button onClick={() => setReplyingTo(null)} className="text-white/30 hover:text-white transition-colors">Cancel</button>
               </div>
             )}
-            <div className="flex items-center gap-3 bg-white/[0.04] rounded-xl px-4 py-3 border border-white/10">
-              <Smile size={18} className="text-gray-500" />
-              <input ref={inputRef} value={commentText} onChange={(e) => setCommentText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handlePostComment()} placeholder={replyingTo ? "Add a reply..." : "Add a comment..."} className="bg-transparent border-none outline-none text-[13px] w-full text-white" />
-              <button 
-                onClick={handlePostComment} 
-                disabled={isLoading} // Disable while AI is working
-                className={`text-[10px] font-bold uppercase ${isLoading ? 'text-gray-500' : 'text-purple-500'}`}
-              >
-                {isLoading ? "Analyzing..." : "Post"}
-              </button>
+
+            <div 
+              className="relative"
+              onMouseEnter={() => {
+                // Cancel the 2s timer if mouse returns
+                if (emojiTimerRef.current) {
+                  clearTimeout(emojiTimerRef.current);
+                  emojiTimerRef.current = null;
+                }
+              }}
+              onMouseLeave={() => {
+                // Disappear after 2 seconds
+                emojiTimerRef.current = setTimeout(() => {
+                  setShowCommentEmojis(false);
+                }, 200); 
+              }}
+            >
+              {/* COMPACT SINGLE ROW EMOJI BAR */}
+              {showCommentEmojis && (
+                <div className="absolute bottom-full left-0 mb-3 bg-zinc-900/90 border border-white/10 rounded-full p-1.5 shadow-2xl animate-in slide-in-from-bottom-2 duration-300 backdrop-blur-md z-[120] w-fit max-w-full">
+                  <div className="flex items-center gap-1 overflow-x-auto no-scrollbar px-1">
+                    {commentEmojis.map(emoji => (
+                      <button 
+                        key={emoji} 
+                        onClick={() => setCommentText(prev => prev + emoji)} 
+                        className="text-lg hover:scale-150 transition-transform p-1 active:scale-90"
+                      >
+                        {emoji}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* MAIN INPUT BAR */}
+              <div className="flex items-center gap-3 bg-white/[0.04] rounded-xl px-4 py-3 border border-white/10 focus-within:border-purple-500/50 transition-colors">
+                <button 
+                  onClick={() => setShowCommentEmojis(!showCommentEmojis)}
+                  className={`transition-colors outline-none ${showCommentEmojis ? 'text-yellow-500' : 'text-gray-500 hover:text-white'}`}
+                >
+                  <Smile size={18} />
+                </button>
+                
+                <input 
+                  ref={inputRef} 
+                  value={commentText} 
+                  onChange={(e) => setCommentText(e.target.value)} 
+                  onKeyDown={(e) => e.key === 'Enter' && handlePostComment()} 
+                  placeholder={replyingTo ? "Add a reply..." : "Add a comment..."} 
+                  className="bg-transparent border-none outline-none text-[13px] w-full text-white placeholder:text-gray-600" 
+                />
+
+                <button 
+                  onClick={handlePostComment} 
+                  disabled={isLoading} 
+                  className={`text-[10px] font-black uppercase tracking-widest transition-colors shrink-0 ${isLoading ? 'text-gray-500' : 'text-purple-500 hover:text-purple-400'}`}
+                >
+                  {isLoading ? "..." : "Post"}
+                </button>
+              </div>
             </div>
           </div>
         </div>
