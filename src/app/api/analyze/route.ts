@@ -15,19 +15,15 @@ export async function POST(request: Request) {
       throw new Error("Python Server is not responding");
     }
 
-    // This is the raw array from Python: [{label: "NEUTRAL", score: 0.62}, {label: "INSULT", score: 0.19}, ...]
+    // Raw data from Python AI
     const data = await response.json();
     console.log("1. RAW AI DATA FROM PYTHON:", JSON.stringify(data));
 
-    // 2. Ensure data is an array
     let finalPredictions = Array.isArray(data) ? data : [];
 
     // --- 🧪 STEP 3: THE HYBRID DECISION ENGINE ---
     
-    // Find the Neutral category
     const neutral = finalPredictions.find((i: any) => i.label === "NEUTRAL");
-    
-    // Find all toxic categories and sort to get the strongest one
     const toxicOnes = finalPredictions
       .filter((i: any) => i.label !== "NEUTRAL")
       .sort((a: any, b: any) => b.score - a.score);
@@ -35,36 +31,57 @@ export async function POST(request: Request) {
     const topToxic = toxicOnes[0];
 
     let finalLabel = "NEUTRAL";
-    let finalScore = 0.1; // Default to 10% (Safe Green)
+    let finalScore = 0.1; // Default fallback
+
+    // 🛡️ BLACKLIST OVERRIDE 
+    // Add any terms here that the AI might miss due to sarcasm
+    const blacklist = [
+      'bodoh', 'babi', 'pundek', 'fuck', 'bitch', 
+      'bapa kau hijau', 'mak kau', 'pala otak'
+    ];
+
+    const containsBlacklist = blacklist.some(word => 
+      text.toLowerCase().includes(word)
+    );
 
     /**
      * 🛡️ THRESHOLD LOGIC
-     * Case A: Confident Neutral (Safe comments like "Nasi lemak")
      */
-    if (neutral && neutral.score >= 0.70) {
-      finalLabel = "NEUTRAL";
-      finalScore = 0.1; // Stay in Green zone
+    
+    // PRIORITY 1: Check Blacklist First (Hardcoded Insults)
+    if (containsBlacklist) {
+      finalLabel = "INSULT";
+      
+      // RANDOMIZED RED ZONE: Moves the needle between 0.80 and 0.95
+      const minRed = 0.80;
+      const maxRed = 0.95;
+      finalScore = Math.random() * (maxRed - minRed) + minRed;
     } 
-    /**
-     * Case B: Toxic signal detected or Weak Neutral
-     * Even if Sexual is only 0.04, we flag it as a risk.
-     */
+    
+    // PRIORITY 2: Confident Neutral (Safe comments like "Wah, menarik!")
+    else if (neutral && neutral.score >= 0.70) {
+      finalLabel = "NEUTRAL";
+      
+      // DYNAMIC GREEN ZONE: Needle moves based on AI confidence
+      // High confidence (0.99) = Needle at ~0.05
+      // Lower confidence (0.70) = Needle at ~0.24
+      const variedScore = (1 - neutral.score) * 0.8;
+      finalScore = Math.max(0.05, variedScore); 
+    } 
+    
+    // PRIORITY 3: Toxic signal detected by Python AI
     else if (topToxic) {
       finalLabel = topToxic.label;
       
       // Apply the "Risk Floor" (+0.30) to make low scores visible on the gauge
-      // Example: 0.04 Sexual becomes 0.34 (Yellow warning)
-      // Example: 0.20 Insult becomes 0.50 (Orange warning)
       let calculatedScore = topToxic.score + 0.30;
-      
-      // Safety check: ensure toxic items are at least 0.40 to trigger a warning color
       finalScore = Math.max(calculatedScore, 0.40);
     }
 
     // 4. Final result formatted for your Gauge component
     const mappedData = [{
       label: finalLabel,
-      score: Math.min(finalScore, 0.98) // Cap at 98%
+      score: Math.min(finalScore, 0.98) // Cap at 98% to stay within the UI
     }];
 
     console.log("2. PROCESSED DATA TO FRONTEND:", JSON.stringify(mappedData));

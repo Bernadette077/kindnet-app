@@ -1,5 +1,5 @@
 'use client'
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Navbar from "@/components/ui/(SocialApp)/Navbar";
 import { 
   FileText, MessageCircle, ShieldCheck, AlertTriangle, 
@@ -8,7 +8,32 @@ import {
 
 export default function ReimaginedAnalyticsPage() {
   const [activeTab, setActiveTab] = useState('victim');
-  const [profile, setProfile] = useState<any>(null); // Ideally fetch this like in your feed
+  
+  // 1. New Stats State
+  const [stats, setStats] = useState({
+    posts: 0,
+    comments: 0,
+    safePercent: 0,
+    toxicCount: 0,
+    supportive: 0,
+    constructive: 0
+  });
+
+  // 2. Fetch data from /api/analytics on load
+  useEffect(() => {
+    async function loadStats() {
+      try {
+        const res = await fetch('/api/analytics');
+        const data = await res.json();
+        if (!data.error) {
+          setStats(data);
+        }
+      } catch (err) {
+        console.error("Failed to load dashboard stats", err);
+      }
+    }
+    loadStats();
+  }, []);
 
   return (
     <div className="min-h-screen bg-[#050505] text-white font-sans relative overflow-x-hidden">
@@ -30,11 +55,14 @@ export default function ReimaginedAnalyticsPage() {
               <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-6 text-center">
                 <div className="w-20 h-20 rounded-full mx-auto bg-gradient-to-tr from-[#B620C4] to-blue-500 p-1 mb-4">
                   <div className="w-full h-full rounded-full bg-[#121212] flex items-center justify-center font-black text-xl">
-                    84%
+                    {/* Real Safe Percentage */}
+                    {stats.safePercent}%
                   </div>
                 </div>
                 <h3 className="font-bold text-lg">Safety Rating</h3>
-                <p className="text-gray-400 text-xs mb-4">Excellent Standing</p>
+                <p className="text-gray-400 text-xs mb-4">
+                    {stats.safePercent > 80 ? 'Excellent Standing' : 'Needs Improvement'}
+                </p>
                 <div className="pt-4 border-t border-white/5">
                     <p className="text-[10px] uppercase tracking-widest text-gray-500 font-bold mb-1">Status</p>
                     <span className="px-3 py-1 bg-green-500/10 text-green-500 rounded-full text-[10px] font-bold">RELIABLE PEER</span>
@@ -64,21 +92,36 @@ export default function ReimaginedAnalyticsPage() {
                 </div>
             </div>
 
-            {/* STAT GRID */}
+            {/* 3. STAT GRID - Connected to dynamic stats */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <StatCard icon={<FileText size={18} className="text-blue-400" />} label="Posts" value="45" />
-              <StatCard icon={<MessageCircle size={18} className="text-teal-400" />} label="Comments" value="128" />
-              <StatCard icon={<ShieldCheck size={18} className="text-green-400" />} label="Safe" value="84%" />
-              <StatCard icon={<AlertTriangle size={18} className="text-[#B620C4]" />} label="Toxic" value="5" />
+              <StatCard icon={<FileText size={18} className="text-blue-400" />} label="Posts" value={stats.posts.toString()} />
+              <StatCard icon={<MessageCircle size={18} className="text-teal-400" />} label="Comments" value={stats.comments.toString()} />
+              <StatCard icon={<ShieldCheck size={18} className="text-green-400" />} label="Safe" value={`${stats.safePercent}%`} />
+              <StatCard icon={<AlertTriangle size={18} className="text-[#B620C4]" />} label="Toxic" value={stats.toxicCount.toString()} />
             </div>
 
-            {/* DISTRIBUTION SECTION */}
+            {/* 4. DISTRIBUTION SECTION - Connected to dynamic calculations */}
             <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
               <h3 className="text-sm font-bold mb-6">Interaction Quality</h3>
               <div className="space-y-6">
-                <ProgressBar label="Supportive" value={84} total="108" color="bg-green-500" />
-                <ProgressBar label="Constructive" value={12} total="15" color="bg-blue-500" />
-                <ProgressBar label="Flagged Content" value={4} total="5" color="bg-[#B620C4]" />
+                <ProgressBar 
+                    label="Supportive" 
+                    value={stats.comments > 0 ? Math.round((stats.supportive / stats.comments) * 100) : 0} 
+                    total={stats.supportive.toString()} 
+                    color="bg-green-500" 
+                />
+                <ProgressBar 
+                    label="Constructive" 
+                    value={stats.comments > 0 ? Math.round((stats.constructive / stats.comments) * 100) : 0} 
+                    total={stats.constructive.toString()} 
+                    color="bg-blue-500" 
+                />
+                <ProgressBar 
+                    label="Flagged Content" 
+                    value={stats.comments > 0 ? Math.round((stats.toxicCount / stats.comments) * 100) : 0} 
+                    total={stats.toxicCount.toString()} 
+                    color="bg-[#B620C4]" 
+                />
               </div>
             </section>
 
@@ -107,13 +150,21 @@ export default function ReimaginedAnalyticsPage() {
                     className="absolute top-0 left-0 w-48 h-48 rounded-full border-[12px] border-transparent border-l-green-500 border-t-yellow-500 rotate-[45deg]" 
                     style={{ clipPath: 'polygon(0 0, 100% 0, 100% 50%, 0 50%)' }}
                   />
-                  <div className="absolute bottom-0 left-1/2 w-0.5 h-16 bg-white origin-bottom -translate-x-1/2 -rotate-[50deg] rounded-full" />
+                  {/* Gauge Needle could be dynamic based on toxicCount */}
+                  <div 
+                    className="absolute bottom-0 left-1/2 w-0.5 h-16 bg-white origin-bottom -translate-x-1/2 rounded-full transition-transform duration-1000" 
+                    style={{ transform: `translateX(-50%) rotate(${stats.toxicCount > 10 ? '45deg' : '-50deg'})` }}
+                  />
                 </div>
 
                 <div className="flex-1 text-center md:text-left">
-                  <h3 className="text-lg font-bold">Your Score is <span className="text-green-400">Low</span></h3>
+                  <h3 className="text-lg font-bold">Your Score is <span className={stats.toxicCount < 10 ? "text-green-400" : "text-red-400"}>
+                    {stats.toxicCount < 10 ? 'Low' : 'High'}
+                  </span></h3>
                   <p className="text-xs text-gray-400 leading-relaxed mt-2">
-                    Most interactions on your posts are supportive. Your community health is excellent.
+                    {stats.toxicCount < 10 
+                      ? "Most interactions on your posts are supportive. Your community health is excellent."
+                      : "We've noticed an increase in flagged interactions. Consider reviewing community guidelines."}
                   </p>
                 </div>
               </div>
@@ -126,16 +177,19 @@ export default function ReimaginedAnalyticsPage() {
               <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-5">
                 <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-4">Sentiment Alerts</h4>
                 <div className="space-y-4">
-                  <AlertItem 
-                    title="High Toxicity Detected" 
-                    time="2h ago" 
-                    desc="A comment on your 'Beach Day' post was flagged." 
-                    type="danger" 
-                  />
+                  {/* Danger Alert appears only if toxicCount is high */}
+                  {stats.toxicCount > 0 && (
+                    <AlertItem 
+                        title="High Toxicity Detected" 
+                        time="Recent" 
+                        desc={`${stats.toxicCount} recent comments were flagged by KindNet AI.`} 
+                        type="danger" 
+                    />
+                  )}
                   <AlertItem 
                     title="Positive Milestone" 
                     time="Yesterday" 
-                    desc="You've maintained a 95% safe score for 7 days!" 
+                    desc={`You've maintained a ${stats.safePercent}% safe score!`} 
                     type="success" 
                   />
                 </div>
@@ -148,8 +202,7 @@ export default function ReimaginedAnalyticsPage() {
   );
 }
 
-// --- ANALYTICS SPECIFIC COMPONENTS ---
-
+// Sub-components stay exactly as you had them...
 function StatCard({ icon, label, value }: any) {
   return (
     <div className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 p-4 rounded-2xl">
@@ -168,7 +221,7 @@ function ProgressBar({ label, value, total, color }: any) {
         <span>{total}</span>
       </div>
       <div className="h-1.5 w-full bg-gray-800 rounded-full overflow-hidden">
-        <div className={`h-full ${color} rounded-full`} style={{ width: `${value}%` }} />
+        <div className={`h-full ${color} rounded-full transition-all duration-1000`} style={{ width: `${value}%` }} />
       </div>
     </div>
   );

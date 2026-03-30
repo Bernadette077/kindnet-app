@@ -2,6 +2,9 @@ import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
 export async function middleware(request: NextRequest) {
+  // Define 10-minute timeout (600 seconds)
+  const SESSION_TIMEOUT = 600;
+
   let response = NextResponse.next({
     request: {
       headers: request.headers,
@@ -17,43 +20,43 @@ export async function middleware(request: NextRequest) {
           return request.cookies.get(name)?.value
         },
         set(name: string, value: string, options: CookieOptions) {
-          request.cookies.set({ name, value, ...options })
+          // Add maxAge here
+          const cookieOptions = { ...options, maxAge: SESSION_TIMEOUT };
+
+          request.cookies.set({ name, value, ...cookieOptions })
           response = NextResponse.next({
             request: {
               headers: request.headers,
             },
           })
-          response.cookies.set({ name, value, ...options })
+          response.cookies.set({ name, value, ...cookieOptions })
         },
         remove(name: string, options: CookieOptions) {
-          request.cookies.set({ name, value: '', ...options })
+          // Add maxAge here too (though setting value to '' usually clears it)
+          const cookieOptions = { ...options, maxAge: 0 };
+
+          request.cookies.set({ name, value: '', ...cookieOptions })
           response = NextResponse.next({
             request: {
               headers: request.headers,
             },
           })
-          response.cookies.set({ name, value: '', ...options })
+          response.cookies.set({ name, value: '', ...cookieOptions })
         },
       },
     }
   )
 
-  // This line checks if the user is currently logged in
   const { data: { session } } = await supabase.auth.getSession()
 
-  // 1. Get the current path
   const pathname = request.nextUrl.pathname;
-
-  // 2. Define your page types
   const isAuthPage = pathname.startsWith('/login') || pathname.startsWith('/register');
-  const isLandingPage = pathname === '/'; // The root landing page
+  const isLandingPage = pathname === '/'; 
   
-  // LOGIC 1: If NO session and trying to access a protected page, kick them to login
   if (!session && !isAuthPage && !isLandingPage) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
 
-  // LOGIC 2: If session EXISTS and they try to go to login, send them to feeds
   if (session && (isAuthPage || isLandingPage)) {
     return NextResponse.redirect(new URL('/feeds', request.url))
   }
@@ -63,7 +66,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // This ensures the check runs on all pages except static files and images
     '/((?!_next/static|_next/image|favicon.ico).*)',
   ],
 }
