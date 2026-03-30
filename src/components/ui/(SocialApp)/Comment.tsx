@@ -1,7 +1,7 @@
 'use client'
 import React, { useState, useEffect, useRef } from 'react';
 import ToxicityScore from './ToxicityScore';
-import { X, Smile, Loader2, MoreHorizontal, ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
+import { X, Smile, Loader2, MoreHorizontal, ChevronDown, ChevronUp, Sparkles, AlertCircle } from 'lucide-react';
 import { createClient } from '../../../../utils/supabase/client';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { analyzeComment } from './utils/toxicity';
@@ -54,6 +54,7 @@ export default function CommentDrawer({
   const [expandedThreads, setExpandedThreads] = useState<Record<string, boolean>>({});
   const [showToast, setShowToast] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchUser = async () => {
@@ -251,11 +252,19 @@ export default function CommentDrawer({
   }
 };
 
+  // const handleDeleteComment = async (commentId: string) => {
+  //   if (!confirm("Are you sure?")) return;
+  //   const { error } = await supabase.from('comments').delete().eq('comment_id', commentId);
+  //   if (!error) fetchComments();
+  // };
+
   const handleDeleteComment = async (commentId: string) => {
-    if (!confirm("Are you sure?")) return;
-    const { error } = await supabase.from('comments').delete().eq('comment_id', commentId);
-    if (!error) fetchComments();
-  };
+  const { error } = await supabase.from('comments').delete().eq('comment_id', commentId);
+  if (!error) {
+    fetchComments();
+    setDeleteConfirmId(null); // Close the popup after success
+  }
+};
 
   if (!isMounted || !isOpen) return null;
 
@@ -392,10 +401,13 @@ export default function CommentDrawer({
                                     </button>
                                     <button 
                                       className="w-full text-left px-4 py-2 text-[10px] text-red-500 hover:bg-red-500/10 font-bold" 
-                                      onClick={() => { handleDeleteComment(comment.comment_id); setActiveMenuId(null); }}
+                                      onClick={() => { 
+                                        setDeleteConfirmId(comment.comment_id); // This triggers the custom popup
+                                        setActiveMenuId(null); 
+                                      }}
                                     >
                                       Delete
-                                    </button>
+                                  </button>
                                   </>
                                 ) : (
                                   <button 
@@ -514,6 +526,41 @@ export default function CommentDrawer({
           </div> */}
         </div>
       )}
+
+      {/* CUSTOM DELETE CONFIRMATION MODAL */}
+{deleteConfirmId && (
+  <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
+    {/* Dark Backdrop */}
+    <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" onClick={() => setDeleteConfirmId(null)} />
+    
+    {/* Modal Content */}
+    <div className="relative bg-[#1a1a1a] border border-white/10 p-6 rounded-2xl w-full max-w-[320px] text-center shadow-2xl animate-in fade-in zoom-in duration-200">
+      <div className="w-12 h-12 bg-red-500/10 rounded-full flex items-center justify-center mx-auto mb-4">
+        <AlertCircle className="text-red-500" size={24} />
+      </div>
+      
+      <h3 className="text-white font-bold text-lg mb-2">Delete Comment?</h3>
+      <p className="text-zinc-400 text-sm mb-6 leading-relaxed">
+        This action is permanent and cannot be undone.
+      </p>
+      
+      <div className="flex flex-col gap-2">
+        <button 
+          onClick={() => handleDeleteComment(deleteConfirmId)} 
+          className="bg-purple-600 hover:bg-purple-900 text-white font-bold py-3 rounded-xl transition-colors text-sm"
+        >
+          Yes, Delete
+        </button>
+        <button 
+          onClick={() => setDeleteConfirmId(null)} 
+          className="text-zinc-500 hover:text-white font-bold py-2 transition-colors text-sm"
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+)}
     </div>
   );
 }
