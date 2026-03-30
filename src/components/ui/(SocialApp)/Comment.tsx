@@ -378,8 +378,8 @@ export default function CommentDrawer({
             <div className="flex justify-between items-start mb-0">
               <div className="flex-1">
                 {!isPostLoading && postData.caption && (
-                  <div className="flex gap-3 p-3 bg-white/[0.00] border-0-0 border-purple-500/50 rounded-r-lg">
-                    {/* --- PROFILE IMAGE LOGIC --- */}
+                  <div className="flex gap-3 p-3 bg-white/[0.00] border-0-0  border-purple-500/50 rounded-r-lg">
+                   {/* --- PROFILE IMAGE LOGIC --- */}
                     <div className="w-8 h-8 rounded-full bg-purple-500 shrink-0 flex items-center justify-center overflow-hidden border border-white/10">
                       {postData.avatar_url ? (
                         <img 

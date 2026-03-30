@@ -13,6 +13,8 @@ interface CreatePostModalProps {
   handlePostSubmit: () => void;
   isSubmitting: boolean;
   pfp: string;
+  firstName: string; 
+  lastName: string;
   addEmoji: (emoji: string) => void;
   showEmojiPicker: boolean;               // <--- ADD THIS
   setShowEmojiPicker: (show: boolean) => void; // <--- ADD THIS
@@ -20,7 +22,7 @@ interface CreatePostModalProps {
 
 export default function CreatePostModal({
   isOpen, onClose, postText, setPostText, previewUrl, 
-  setPreviewUrl, setSelectedImage, handlePostSubmit, isSubmitting, pfp, addEmoji
+  setPreviewUrl, setSelectedImage, handlePostSubmit, isSubmitting, pfp, firstName, lastName, addEmoji
 }: CreatePostModalProps) {
   
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -54,10 +56,23 @@ export default function CreatePostModal({
 
         <div className="p-5 flex flex-col gap-4">
           {/* User Info */}
-          <div className="flex items-center gap-3">
-            <img src={pfp} className="w-10 h-10 rounded-full object-cover border border-[#B620C4]/30" alt="" />
-            <p className="font-bold text-sm text-white">Pheobe James</p>
-          </div>
+<div className="flex items-center gap-3">
+  <div className="w-10 h-10 rounded-full overflow-hidden border border-[#B620C4]/30 bg-zinc-800">
+    <img 
+      src={pfp || "https://wallpaperaccess.com/full/1128330.jpg"} 
+      className="w-full h-full object-cover" 
+      alt={`${firstName} ${lastName}`} 
+      // This helps if the image URL itself is broken
+      onError={(e) => {
+        (e.target as HTMLImageElement).src = "https://wallpaperaccess.com/full/1128330.jpg";
+      }}
+    />
+  </div>
+  {/* Combined Name Display with Fallback */}
+  <p className="font-bold text-sm text-white">
+    {firstName && lastName ? `${firstName} ${lastName}` : "Loading name..."}
+  </p>
+</div>
 
           {/* 1. Text Area with Inline Emoji Icon */}
           <div className="relative flex flex-col">

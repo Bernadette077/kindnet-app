@@ -341,9 +341,12 @@ const formatTimestamp = (dateString: any) => {
   }
 };
 
-// Helper for dynamic user info
-  const userDisplayName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || "User";
-  const userPfp = user?.user_metadata?.avatar_url || "https://wallpaperaccess.com/full/1128330.jpg";
+  // Helper for dynamic user info
+  const userDisplayName = profile?.first_name 
+  ? `${profile.first_name} ${profile.last_name || ''}` 
+  : (user?.user_metadata?.full_name || user?.email?.split('@')[0] || "User");
+
+const userPfp = profile?.avatar_url || user?.user_metadata?.avatar_url || "https://wallpaperaccess.com/full/1128330.jpg";
 
   return (
     // <div className="min-h-screen bg-[#050505] text-white font-sans selection:bg-[#B620C4]/50 relative overflow-x-hidden">
@@ -361,6 +364,8 @@ const formatTimestamp = (dateString: any) => {
         handlePostSubmit={handlePostSubmit}
         isSubmitting={isSubmitting}
         pfp={userPfp}
+        firstName={profile?.first_name || "Kind"} // <--- ADD THIS
+        lastName={profile?.last_name || "User"}   // <--- ADD THIS
         addEmoji={addEmoji}
         showEmojiPicker={showEmojiPicker}
         setShowEmojiPicker={setShowEmojiPicker}
