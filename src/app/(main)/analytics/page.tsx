@@ -38,10 +38,10 @@ export default function ReimaginedAnalyticsPage() {
   return (
     <div className="min-h-screen bg-[#050505] text-white font-sans relative overflow-x-hidden">
       
-      {/* --- SHARED AMBIENT BACKGROUND --- */}
+      {/* --- AMBIENT BACKGROUND ORBS --- */}
       <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-[-40%] left-[-10%] w-[600px] h-[600px] bg-[#B620C4] opacity-[0.2] blur-[120px] rounded-full" />
-        <div className="absolute bottom-[-40%] right-[-10%] w-[500px] h-[500px] bg-purple-900 opacity-[0.3] blur-[100px] rounded-full" />
+        <div className="absolute top-[-40%] left-[-10%] w-[600px] h-[600px] bg-[#B620C4] opacity-[0.5] blur-[120px] rounded-full" />
+        <div className="absolute bottom-[-40%] right-[-10%] w-[500px] h-[500px] bg-purple-900 opacity-[0.5] blur-[100px] rounded-full" />
       </div>
 
       <div className="relative z-10">
