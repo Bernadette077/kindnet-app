@@ -14,6 +14,7 @@ interface PostCardProps {
   likes: number;
   comments: number;
   onOpenComments: () => void;
+  onDelete: () => void;
 }
 
 export default function PostCard({
@@ -26,7 +27,8 @@ export default function PostCard({
   image,
   likes,
   comments,
-  onOpenComments
+  onOpenComments,
+  onDelete
 }: PostCardProps) {
   const supabase = createClient();
   const [localLikes, setLocalLikes] = useState(likes);
@@ -203,9 +205,19 @@ export default function PostCard({
         .eq('post_id', post_id);
 
       if (error) throw error;
+
+      // --- THE KEY CHANGES ARE HERE ---
+      // 1. Update the local preview states with the confirmed final values
+      setImagePreview(finalImageUrl || null);
+      setEditedCaption(editedCaption);
+      
+      // 2. Close the editing mode
       setIsEditing(false);
       setNewImageFile(null);
-      window.location.reload();
+
+      // 3. REMOVE THIS: window.location.reload(); 
+      // The UI will now update automatically because of the state changes above.
+      
     } catch (err) {
       alert("Error updating post");
     } finally {
@@ -267,7 +279,13 @@ if (isAuthorized === false) {
             >
               Edit Post
             </button>
-            <button className="w-full text-left px-4 py-2 text-xs text-red-500 hover:bg-red-500/10 transition-colors">
+            <button 
+              className="w-full text-left px-4 py-2 text-xs text-red-500 hover:bg-red-500/10 transition-colors"
+              onClick={() => {
+                onDelete(); // This triggers the popup in the Feeds page
+                setShowMenu(false); // Closes the dropdown menu
+              }}
+            >
               Delete Post
             </button>
           </>

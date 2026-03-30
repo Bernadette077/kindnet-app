@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     // Add any terms here that the AI might miss due to sarcasm
     const blacklist = [
       'bodoh', 'babi', 'pundek', 'fuck', 'bitch', 
-      'bapa kau hijau', 'mak kau', 'pala otak'
+      'bapa kau hijau', 'mak kau', 'otak udang, fucker, stupid, dumbass, fishface, '
     ];
 
     const containsBlacklist = blacklist.some(word => 

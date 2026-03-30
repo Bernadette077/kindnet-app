@@ -53,11 +53,11 @@ export default function CreatePostModal({
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
       `}</style>
 
-      <div className="relative bg-[#131313]/95 border border-white/10 w-full max-w-[540px] h-fit rounded-3xl shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in duration-300 backdrop-blur-xl">
+      <div className="relative bg-[#111111]/95 border border-white/10 w-full max-w-[540px] h-fit rounded-3xl shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in duration-300 backdrop-blur-xl">
         
         {/* HEADER */}
-        <div className="relative flex items-center justify-center p-4 border-b border-white/5 bg-white/[0.02] shrink-0">
-          <span className="text-sm font-medium text-zinc-400 tracking-widest ">
+        <div className="relative flex items-center justify-center p-4 border-b border-white/5 bg-black/[0.02] shrink-0">
+          <span className="text-sm font-bold text-zinc-400 tracking-widest ">
             Create New Post
           </span>
           <button 

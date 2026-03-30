@@ -10,7 +10,7 @@ import { createClient } from '../../../../utils/supabase/client';
 import { formatDistanceToNowStrict } from 'date-fns';
 
 import { 
-  Heart, MoreHorizontal, MessageCircle, Bookmark, Image as ImageIcon, Smile
+  Heart, MoreHorizontal, MessageCircle, Bookmark, Image as ImageIcon, Smile, AlertCircle
 } from 'lucide-react';
 
 export default function DashboardPage() {
@@ -37,6 +37,7 @@ export default function DashboardPage() {
   const [friendsCount, setFriendsCount] = useState(0);
   const [suggestions, setSuggestions] = useState<any[]>([]);
   const [myPostCount, setMyPostCount] = useState(0);
+  const [deletePostId, setDeletePostId] = useState<string | null>(null);
 
   // 1. Define the missing states
   const [profile, setProfile] = useState<any>(null);
@@ -179,8 +180,8 @@ export default function DashboardPage() {
     }
   };
 
-    // --- ADD THIS FUNCTION HERE ---
-    const fetchPosts = async () => {
+  // --- ADD THIS FUNCTION HERE ---
+  const fetchPosts = async () => {
     const { data, error } = await supabase
       .from('posts')
       .select(`
@@ -190,14 +191,32 @@ export default function DashboardPage() {
           last_name,
           account_tag,
           avatar_url
-        )
-      `) // Added avatar_url here
+        ),
+        comments:comments(count)
+      `) 
       .order('created_at', { ascending: false });
 
     if (error) {
       console.error("Supabase Error:", error.message);
     } else {
-      setPosts(data);
+      // Map the data to flatten the comment count for easier use in the UI
+      const formattedPosts = data.map(post => ({
+        ...post,
+        comments_count: post.comments?.[0]?.count || 0
+      }));
+      setPosts(formattedPosts);
+    }
+  };
+
+  // --- HANDLE DELETE POST ----
+  const handleDeletePost = async () => {
+    if (!deletePostId) return;
+    const { error } = await supabase.from('posts').delete().eq('post_id', deletePostId);
+    if (error) {
+      alert("Error deleting post");
+    } else {
+      setPosts(prev => prev.filter(p => p.post_id !== deletePostId));
+      setDeletePostId(null);
     }
   };
 
@@ -475,8 +494,6 @@ const userPfp = profile?.avatar_url || user?.user_metadata?.avatar_url || "https
               const lastName = post.profiles?.last_name || "";
               const fullName = (firstName || lastName) ? `${firstName} ${lastName}` : "Anonymous";
               const username = post.profiles?.account_tag ? `@${post.profiles.account_tag}` : "";
-              
-              // NEW: Get the author's avatar
               const authorAvatar = post.profiles?.avatar_url || "https://wallpaperaccess.com/full/1128330.jpg";
 
               return (
@@ -485,12 +502,13 @@ const userPfp = profile?.avatar_url || user?.user_metadata?.avatar_url || "https
                   post_id={post.post_id}
                   author={fullName} 
                   username={username}
-                  pfp={authorAvatar} // Ensure your PostCard component accepts a 'pfp' prop
+                  pfp={authorAvatar}
                   timestamp={post.created_at}
                   caption={post.caption} 
                   image={post.image_url}
                   likes={post.likes_count || 0}
                   comments={post.comments_count || 0}
+                  onDelete={() => setDeletePostId(post.post_id)} // <--- CRITICAL: Make sure this line exists here
                   onOpenComments={() => handleOpenComments(fullName, post)}
                 />
               );
@@ -586,6 +604,29 @@ const userPfp = profile?.avatar_url || user?.user_metadata?.avatar_url || "https
           postAuthor={selectedAuthor} 
         />
       </div>
+
+      {deletePostId && (
+        <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" onClick={() => setDeletePostId(null)} />
+          <div className="relative bg-[#1a1a1a] border border-white/10 p-6 rounded-2xl w-full max-w-[320px] text-center shadow-2xl animate-in fade-in zoom-in duration-200">
+            <div className="w-12 h-12 bg-red-500/10 rounded-full flex items-center justify-center mx-auto mb-4">
+              <AlertCircle className="text-red-500" size={24} />
+            </div>
+            <h3 className="text-white font-bold text-lg mb-2">Delete Post?</h3>
+            <p className="text-zinc-400 text-sm mb-6 leading-relaxed">
+              This action is permanent and cannot be undone.
+            </p>
+            <div className="flex flex-col gap-2">
+              <button onClick={handleDeletePost} className="bg-red-600 hover:bg-red-700 text-white font-bold py-3 rounded-xl transition-colors text-sm">
+                Yes, Delete
+              </button>
+              <button onClick={() => setDeletePostId(null)} className="text-zinc-500 hover:text-white font-bold py-2 transition-colors text-sm">
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
