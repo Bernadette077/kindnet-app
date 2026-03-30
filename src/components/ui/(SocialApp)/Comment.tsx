@@ -64,10 +64,17 @@ export default function CommentDrawer({
     fetchUser();
   }, [supabase]);
   
-  const [postData, setPostData] = useState({ 
+  // --- UPDATED STATE WITH TYPES ---
+  const [postData, setPostData] = useState<{
+    image: string;
+    caption: string;
+    created_at: string;
+    avatar_url: string | null; // Tells TS this can be a string or null
+  }>({ 
     image: initialImage || '', 
     caption: initialCaption || '',
-    created_at: postDate || ''
+    created_at: postDate || '',
+    avatar_url: null // Added comma before this line
   });
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -119,10 +126,31 @@ export default function CommentDrawer({
   const fetchPostDetails = async () => {
     setIsPostLoading(true);
     try {
-      const { data } = await supabase.from('posts').select('image_url, caption, created_at').eq('post_id', post_id).single();
-      if (data) setPostData({ image: data.image_url, caption: data.caption, created_at: data.created_at });
-    } catch (err) { console.error(err); } 
-    finally { setIsPostLoading(false); }
+      const { data } = await supabase
+        .from('posts')
+        .select(`
+          image_url, 
+          caption, 
+          created_at,
+          profiles!author_id (avatar_url)
+        `)
+        .eq('post_id', post_id)
+        .single();
+
+      if (data) {
+        setPostData({ 
+          image: data.image_url, 
+          caption: data.caption, 
+          created_at: data.created_at,
+          // Extract the avatar from the joined profiles table
+          avatar_url: (data.profiles as any)?.avatar_url || null
+        });
+      }
+    } catch (err) { 
+      console.error(err); 
+    } finally { 
+      setIsPostLoading(false); 
+    }
   };
 
   useEffect(() => {
@@ -252,12 +280,6 @@ export default function CommentDrawer({
   }
 };
 
-  // const handleDeleteComment = async (commentId: string) => {
-  //   if (!confirm("Are you sure?")) return;
-  //   const { error } = await supabase.from('comments').delete().eq('comment_id', commentId);
-  //   if (!error) fetchComments();
-  // };
-
   const handleDeleteComment = async (commentId: string) => {
   const { error } = await supabase.from('comments').delete().eq('comment_id', commentId);
   if (!error) {
@@ -330,30 +352,51 @@ export default function CommentDrawer({
 
         {/* COMMENTS SECTION */}
         <div className="flex-[1.5] md:w-[420px] flex flex-col bg-black/10 overflow-hidden">
-          <div className="hidden md:flex p-4 border-b border-white/0 items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-purple-500 flex items-center justify-center text-[10px] text-white font-bold">{postAuthor.substring(0,2).toUpperCase()}</div>
-              <span className="font-bold text-white text-[11px] uppercase tracking-widest">{postAuthor}</span>
+          
+          {/* FIXED HEADER & CAPTION SECTION */}
+          <div className="shrink-0 p-2 border-b border-white/5">
+            <div className="flex justify-between items-start mb-0">
+              <div className="flex-1">
+                {!isPostLoading && postData.caption && (
+                  <div className="flex gap-3 p-3 bg-white/[0.00] border-0-0 border-purple-500/50 rounded-r-lg">
+                    {/* --- PROFILE IMAGE LOGIC --- */}
+                    <div className="w-8 h-8 rounded-full bg-purple-500 shrink-0 flex items-center justify-center overflow-hidden border border-white/10">
+                      {postData.avatar_url ? (
+                        <img 
+                          src={postData.avatar_url} 
+                          alt={postAuthor} 
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-[10px] text-white font-bold uppercase">
+                          {postAuthor.substring(0, 2)}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-col flex-1">
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="font-bold text-purple-400 text-[13px]">{postAuthor}</span>
+                        <span className="text-[10px] text-zinc-500 font-bold uppercase tracking-widest">
+                          {formatTimeShort(postData.created_at)}
+                        </span>
+                      </div>
+                      <p className="text-gray-200 text-[13px] leading-relaxed">{postData.caption}</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+              
+              {/* THE 'X' BUTTON AT TOP RIGHT */}
+              <X 
+  className="text-white/50 w-10 h-5 cursor-pointer hover:text-white transition-colors mt-3" 
+  onClick={onClose} 
+/>
             </div>
-            <X className="text-white/50 w-5 h-5 cursor-pointer" onClick={onClose} />
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 md:p-5 space-y-6 scrollbar-hide" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
-            {/* ENHANCED CAPTION SECTION */}
-            {!isPostLoading && postData.caption && (
-              <div className="flex gap-3 mb-8 p-3 bg-white/[0.02] border-l-2 border-purple-500/50 rounded-r-lg">
-                <div className="w-8 h-8 rounded-full bg-purple-500 shrink-0 flex items-center justify-center text-[10px] text-white font-bold uppercase">{postAuthor.substring(0, 2)}</div>
-                <div className="flex flex-col flex-1">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="font-bold text-purple-400 text-[13px]">{postAuthor}</span>
-                    <span className="text-[10px] text-zinc-500 font-bold uppercase tracking-widest">
-                      {formatTimeShort(postData.created_at)}
-                    </span>
-                  </div>
-                  <p className="text-gray-200 text-[13px] leading-relaxed">{postData.caption}</p>
-                </div>
-              </div>
-            )}
+            
 
             {isLoading ? <div className="py-5 flex justify-center"><Loader2 className="animate-spin text-white/20" /></div> : (
               comments.filter(c => !c.parent_id).map((comment) => {
@@ -528,39 +571,39 @@ export default function CommentDrawer({
       )}
 
       {/* CUSTOM DELETE CONFIRMATION MODAL */}
-{deleteConfirmId && (
-  <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
-    {/* Dark Backdrop */}
-    <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" onClick={() => setDeleteConfirmId(null)} />
-    
-    {/* Modal Content */}
-    <div className="relative bg-[#1a1a1a] border border-white/10 p-6 rounded-2xl w-full max-w-[320px] text-center shadow-2xl animate-in fade-in zoom-in duration-200">
-      <div className="w-12 h-12 bg-red-500/10 rounded-full flex items-center justify-center mx-auto mb-4">
-        <AlertCircle className="text-red-500" size={24} />
-      </div>
-      
-      <h3 className="text-white font-bold text-lg mb-2">Delete Comment?</h3>
-      <p className="text-zinc-400 text-sm mb-6 leading-relaxed">
-        This action is permanent and cannot be undone.
-      </p>
-      
-      <div className="flex flex-col gap-2">
-        <button 
-          onClick={() => handleDeleteComment(deleteConfirmId)} 
-          className="bg-purple-600 hover:bg-purple-900 text-white font-bold py-3 rounded-xl transition-colors text-sm"
-        >
-          Yes, Delete
-        </button>
-        <button 
-          onClick={() => setDeleteConfirmId(null)} 
-          className="text-zinc-500 hover:text-white font-bold py-2 transition-colors text-sm"
-        >
-          Cancel
-        </button>
-      </div>
-    </div>
-  </div>
-)}
+      {deleteConfirmId && (
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
+          {/* Dark Backdrop */}
+          <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" onClick={() => setDeleteConfirmId(null)} />
+          
+          {/* Modal Content */}
+          <div className="relative bg-[#1a1a1a] border border-white/10 p-6 rounded-2xl w-full max-w-[320px] text-center shadow-2xl animate-in fade-in zoom-in duration-200">
+            <div className="w-12 h-12 bg-red-500/10 rounded-full flex items-center justify-center mx-auto mb-4">
+              <AlertCircle className="text-red-500" size={24} />
+            </div>
+            
+            <h3 className="text-white font-bold text-lg mb-2">Delete Comment?</h3>
+            <p className="text-zinc-400 text-sm mb-6 leading-relaxed">
+              This action is permanent and cannot be undone.
+            </p>
+            
+            <div className="flex flex-col gap-2">
+              <button 
+                onClick={() => handleDeleteComment(deleteConfirmId)} 
+                className="bg-purple-600 hover:bg-purple-900 text-white font-bold py-3 rounded-xl transition-colors text-sm"
+              >
+                Yes, Delete
+              </button>
+              <button 
+                onClick={() => setDeleteConfirmId(null)} 
+                className="text-zinc-500 hover:text-white font-bold py-2 transition-colors text-sm"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
