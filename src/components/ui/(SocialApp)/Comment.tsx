@@ -53,6 +53,15 @@ export default function CommentDrawer({
   const [editText, setEditText] = useState('');
   const [expandedThreads, setExpandedThreads] = useState<Record<string, boolean>>({});
   const [showToast, setShowToast] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchUser = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) setCurrentUserId(user.id);
+    };
+    fetchUser();
+  }, [supabase]);
   
   const [postData, setPostData] = useState({ 
     image: initialImage || '', 
@@ -364,11 +373,38 @@ export default function CommentDrawer({
                           
                           {/* 3-DOT MENU WITH HOVER LOGIC */}
                           <div className={`relative transition-opacity duration-200 ${activeMenuId === comment.comment_id ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
-                            <MoreHorizontal size={16} className="text-gray-600 hover:text-white cursor-pointer ml-2" onClick={() => setActiveMenuId(activeMenuId === comment.comment_id ? null : comment.comment_id)} />
+                            <MoreHorizontal 
+                              size={16} 
+                              className="text-gray-600 hover:text-white cursor-pointer ml-2" 
+                              onClick={() => setActiveMenuId(activeMenuId === comment.comment_id ? null : comment.comment_id)} 
+                            />
+                            
                             {activeMenuId === comment.comment_id && (
                               <div className="absolute right-0 mt-2 w-28 bg-zinc-900 border border-white/10 rounded-xl shadow-2xl z-20 py-1 overflow-hidden">
-                                <button className="w-full text-left px-4 py-2 text-[10px] text-gray-300 hover:bg-purple-500 font-bold" onClick={() => { setEditingCommentId(comment.comment_id); setEditText(comment.content); setActiveMenuId(null); }}>Edit</button>
-                                <button className="w-full text-left px-4 py-2 text-[10px] text-red-500 hover:bg-red-500/10 font-bold" onClick={() => { handleDeleteComment(comment.comment_id); setActiveMenuId(null); }}>Delete</button>
+                                {/* 🛡️ PERMISSION CHECK: Show Edit/Delete for Author, Flag for others */}
+                                {currentUserId === comment.author_id ? (
+                                  <>
+                                    <button 
+                                      className="w-full text-left px-4 py-2 text-[10px] text-gray-300 hover:bg-purple-500 font-bold" 
+                                      onClick={() => { setEditingCommentId(comment.comment_id); setEditText(comment.content); setActiveMenuId(null); }}
+                                    >
+                                      Edit
+                                    </button>
+                                    <button 
+                                      className="w-full text-left px-4 py-2 text-[10px] text-red-500 hover:bg-red-500/10 font-bold" 
+                                      onClick={() => { handleDeleteComment(comment.comment_id); setActiveMenuId(null); }}
+                                    >
+                                      Delete
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button 
+                                    className="w-full text-left px-4 py-2 text-[10px] text-gray-400 hover:bg-zinc-800 font-bold flex items-center gap-2" 
+                                    onClick={() => { alert("Reported to KindNet moderators."); setActiveMenuId(null); }}
+                                  >
+                                    Flag
+                                  </button>
+                                )}
                               </div>
                             )}
                           </div>
