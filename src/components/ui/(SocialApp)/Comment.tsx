@@ -19,6 +19,7 @@ interface Comment {
     account_tag: string;
     first_name?: string;
     last_name?: string;
+    avatar_url?: string | null;
   };
 }
 
@@ -106,21 +107,40 @@ export default function CommentDrawer({
     } catch (e) { return ""; }
   };
 
+  // const fetchComments = async () => {
+  //   setIsLoading(true);
+  //   try {
+  //     const { data, error } = await supabase
+  //       .from('comments')
+  //       .select(`*, profiles!author_id (account_tag, first_name, last_name)`)
+  //       .eq('post_id', post_id)
+  //       .order('created_at', { ascending: true });
+  //     if (error) throw error;
+  //     setComments(data || []);
+  //   } catch (err: any) {
+  //     console.error("Error:", err.message);
+  //   } finally {
+  //     setIsLoading(false);
+  //   }
+  // };
+
   const fetchComments = async () => {
     setIsLoading(true);
     try {
       const { data, error } = await supabase
         .from('comments')
-        .select(`*, profiles!author_id (account_tag, first_name, last_name)`)
+        // Added avatar_url here 👇
+        .select(`*, profiles!author_id (account_tag, first_name, last_name, avatar_url)`)
         .eq('post_id', post_id)
         .order('created_at', { ascending: true });
+        
       if (error) throw error;
       setComments(data || []);
     } catch (err: any) {
       console.error("Error:", err.message);
     } finally {
       setIsLoading(false);
-    }
+    } 
   };
 
   const fetchPostDetails = async () => {
@@ -389,15 +409,14 @@ export default function CommentDrawer({
               
               {/* THE 'X' BUTTON AT TOP RIGHT */}
               <X 
-  className="text-white/50 w-10 h-5 cursor-pointer hover:text-white transition-colors mt-3" 
-  onClick={onClose} 
-/>
+                className="text-white/50 w-10 h-5 cursor-pointer hover:text-white transition-colors mt-3" 
+                onClick={onClose} 
+              />
             </div>
           </div>
-
+          
+          {/* SCROLLABLE COMMENT SECTION */}
           <div className="flex-1 overflow-y-auto p-4 md:p-5 space-y-6 scrollbar-hide" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
-            
-
             {isLoading ? <div className="py-5 flex justify-center"><Loader2 className="animate-spin text-white/20" /></div> : (
               comments.filter(c => !c.parent_id).map((comment) => {
                 const replies = comments.filter(r => r.parent_id === comment.comment_id);
@@ -406,7 +425,19 @@ export default function CommentDrawer({
                 return (
                   <div key={comment.comment_id} className="space-y-4">
                     <div className="flex gap-3 group relative">
-                      <div className="w-8 h-8 rounded-full bg-zinc-900 shrink-0 flex items-center justify-center text-[10px] text-zinc-500 border border-white/5 uppercase font-bold">{comment.profiles?.account_tag?.substring(0, 2)}</div>
+                      {/* Updated Profile Image Logic for Commenter */}
+                      <div className="w-8 h-8 rounded-full bg-zinc-900 shrink-0 flex items-center justify-center overflow-hidden border border-white/5 uppercase font-bold text-[10px] text-zinc-500">
+                        {comment.profiles?.avatar_url ? (
+                          <img 
+                            src={comment.profiles.avatar_url} 
+                            alt="profile" 
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          // Fallback to initials if no avatar exists
+                          <span>{comment.profiles?.account_tag?.substring(0, 2)}</span>
+                        )}
+                      </div>
                       <div className="flex flex-col flex-1">
                         <div className="flex items-start justify-between">
                           <div className="flex-1">
@@ -486,7 +517,18 @@ export default function CommentDrawer({
 
                         {isExpanded && replies.map(reply => (
                           <div key={reply.comment_id} className="mt-4 flex gap-3 group/reply relative">
-                            <div className="w-6 h-6 rounded-full bg-zinc-900 shrink-0 flex items-center justify-center text-[8px] text-zinc-600 border border-white/5 uppercase">{reply.profiles?.account_tag?.substring(0, 2)}</div>
+                            {/* Updated Profile Image Logic for Reply */}
+                            <div className="w-6 h-6 rounded-full bg-zinc-900 shrink-0 flex items-center justify-center overflow-hidden border border-white/5 text-[8px] text-zinc-600 uppercase">
+                              {reply.profiles?.avatar_url ? (
+                                <img 
+                                  src={reply.profiles.avatar_url} 
+                                  className="w-full h-full object-cover"
+                                  alt="profile"
+                                />
+                              ) : (
+                                <span>{reply.profiles?.account_tag?.substring(0, 2)}</span>
+                              )}
+                            </div>
                             <div className="flex flex-col flex-1">
                               <div className="flex items-start justify-between">
                                 <div className="flex-1">
