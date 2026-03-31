@@ -206,26 +206,13 @@ export default function FriendsPage() {
                   <Sparkles size={12} className="text-white" />
                 </div>
               </div>
-              {/* --- PULSING PROFILE SECTION END --- */}
 
+              {/* --- PULSING PROFILE SECTION END --- */}
               <h3 className="font-bold text-lg">{profile?.first_name} {profile?.last_name}</h3>
               {/* <p className="text-gray-400 text-sm mb-6">@{profile?.account_tag || 'user'}</p> */}
               <p className="text-gray-500 text-[10px] italic mt-1 font-medium tracking-wide mb-4">
                 Your Social Network
               </p>
-
-              {/* SOCIAL STATS - Now matches Kindness Page Layout */}
-              {/* <div className="space-y-4 pt-4 border-t border-white/5">
-                <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-gray-500 font-bold uppercase tracking-widest">Friends</span>
-                  <span className="text-white font-black">{myFriends.length}</span>
-                </div>
-                <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-gray-500 font-bold uppercase tracking-widest">Pending</span>
-                  <span className="text-white font-black">{pendingRequests.length} Requests</span>
-                </div>
-              </div> */}
-
              
               <div className="flex justify-around mb-6 py-4 border-y border-white/5">
                 <div>
@@ -247,8 +234,17 @@ export default function FriendsPage() {
             </div>
           </aside>
 
-          
-
+          {/* SOCIAL STATS - Now matches Kindness Page Layout */}
+              {/* <div className="space-y-4 pt-4 border-t border-white/5">
+                <div className="flex justify-between items-center text-[11px]">
+                  <span className="text-gray-500 font-bold uppercase tracking-widest">Friends</span>
+                  <span className="text-white font-black">{myFriends.length}</span>
+                </div>
+                <div className="flex justify-between items-center text-[11px]">
+                  <span className="text-gray-500 font-bold uppercase tracking-widest">Pending</span>
+                  <span className="text-white font-black">{pendingRequests.length} Requests</span>
+                </div>
+              </div> */}
 
           <main className="w-full max-w-[650px] space-y-8">
             <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-5 shadow-2xl relative overflow-hidden group">
