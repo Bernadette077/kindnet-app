@@ -182,15 +182,51 @@ export default function FriendsPage() {
         <div className="max-w-[1400px] mx-auto pt-24 pb-10 px-4 flex flex-row justify-center gap-8">
           
           <aside className="hidden lg:block w-[280px] shrink-0">
-            <div className="sticky top-24 bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-6 text-center shadow-2xl">
-              <img 
-                src={profile?.avatar_url || "https://wallpaperaccess.com/full/1128330.jpg"} 
-                className="w-20 h-20 rounded-full mx-auto object-cover border-2 border-[#B620C4] p-1 mb-4" 
-                alt="Profile" 
-              />
-              <h3 className="font-bold text-lg">{profile?.first_name} {profile?.last_name}</h3>
-              <p className="text-gray-400 text-sm mb-6">@{profile?.account_tag || 'user'}</p>
+              <div className="sticky top-24 bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-6 text-center shadow-2xl">
 
+              {/* --- NEW TITLE ADDED HERE --- */}
+              <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-white mb-4">
+                Social Overview
+              </h4>
+  
+              {/* --- PULSING PROFILE SECTION START --- */}
+              <div className="relative w-20 h-20 mx-auto mb-4">
+                {/* Outer Glow Effect */}
+                <div className="absolute inset-0 rounded-full bg-[#B620C4] opacity-20 blur-md animate-pulse" />
+                
+                {/* Profile Image */}
+                <img 
+                  src={profile?.avatar_url || "https://wallpaperaccess.com/full/1128330.jpg"} 
+                  className="relative w-full h-full rounded-full object-cover border-2 border-[#B620C4] p-1 bg-[#121212]" 
+                  alt="Profile" 
+                />
+                
+                {/* Level Badge Overlay */}
+                <div className="absolute -bottom-1 -right-1 bg-[#B620C4] p-1 rounded-full border-2 border-[#121212] z-10">
+                  <Sparkles size={12} className="text-white" />
+                </div>
+              </div>
+              {/* --- PULSING PROFILE SECTION END --- */}
+
+              <h3 className="font-bold text-lg">{profile?.first_name} {profile?.last_name}</h3>
+              {/* <p className="text-gray-400 text-sm mb-6">@{profile?.account_tag || 'user'}</p> */}
+              <p className="text-gray-500 text-[10px] italic mt-1 font-medium tracking-wide mb-4">
+                Your Social Network
+              </p>
+
+              {/* SOCIAL STATS - Now matches Kindness Page Layout */}
+              {/* <div className="space-y-4 pt-4 border-t border-white/5">
+                <div className="flex justify-between items-center text-[11px]">
+                  <span className="text-gray-500 font-bold uppercase tracking-widest">Friends</span>
+                  <span className="text-white font-black">{myFriends.length}</span>
+                </div>
+                <div className="flex justify-between items-center text-[11px]">
+                  <span className="text-gray-500 font-bold uppercase tracking-widest">Pending</span>
+                  <span className="text-white font-black">{pendingRequests.length} Requests</span>
+                </div>
+              </div> */}
+
+             
               <div className="flex justify-around mb-6 py-4 border-y border-white/5">
                 <div>
                   <p className="text-white font-bold text-sm">{myFriends.length}</p>
@@ -202,11 +238,17 @@ export default function FriendsPage() {
                 </div>
               </div>
 
-              <button onClick={() => router.push('/feeds')} className="w-full flex items-center justify-center gap-2 py-3 bg-white/5 hover:bg-white/10 text-white rounded-xl font-bold transition-all border border-white/10 text-[11px] uppercase tracking-widest">
-                <ChevronLeft size={14} /> Back to Feed
+              <button 
+                onClick={() => router.push('/feeds')} 
+                className="w-full py-2.5 bg-white/5 hover:bg-white/10 text-white rounded-xl font-bold transition-all border border-white/10 text-[10px] uppercase tracking-widest"
+              >
+                Back to Home
               </button>
             </div>
           </aside>
+
+          
+
 
           <main className="w-full max-w-[650px] space-y-8">
             <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-5 shadow-2xl relative overflow-hidden group">
