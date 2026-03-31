@@ -10,7 +10,7 @@ import { createClient } from '../../../../utils/supabase/client';
 import { formatDistanceToNowStrict } from 'date-fns';
 
 import { 
-  Heart, MoreHorizontal, MessageCircle, Bookmark, Image as ImageIcon, Smile, AlertCircle
+  Heart, MoreHorizontal, MessageCircle, Bookmark, Image as ImageIcon, Smile, AlertCircle, Sparkles
 } from 'lucide-react';
 
 export default function DashboardPage() {
@@ -402,55 +402,76 @@ const userPfp = profile?.avatar_url || user?.user_metadata?.avatar_url || "https
         <div className="max-w-[1400px] mx-auto pt-24 pb-10 px-4 flex flex-row justify-center gap-8">
           
           {/* LEFT COLUMN: USER PROFILE */}
-          <aside className="hidden lg:block w-[280px] shrink-0">
-            <div className="sticky top-24 bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-6 text-center">
-              
-              {/* DYNAMIC PROFILE PICTURE */}
-              <div className="relative inline-block mb-4">
+        <aside className="hidden lg:block w-[280px] shrink-0">
+          <div className="sticky top-24 bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-6 text-center shadow-2xl space-y-4">
+            
+            <div className="text-center">
+              {/* SECTION TITLE - Matches your other pages */}
+              <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-white mb-4">
+                User Profile
+              </h4>
+
+              {/* PULSING PROFILE SECTION */}
+              <div className="relative w-20 h-20 mx-auto mb-4">
+                {/* Outer Glow Effect */}
+                <div className="absolute inset-0 rounded-full bg-[#B620C4] opacity-20 blur-md animate-pulse" />
+                
+                {/* Profile Image */}
                 <img 
                   src={profile?.avatar_url || "https://wallpaperaccess.com/full/1128330.jpg"} 
-                  className="w-20 h-20 rounded-full mx-auto object-cover border-2 border-[#B620C4] p-1 mb-0" 
+                  className="relative w-full h-full rounded-full object-cover border-2 border-[#B620C4] p-1 bg-[#121212]" 
                   alt="Profile" 
                 />
+                
+                {/* Level Badge Overlay */}
+                <div className="absolute -bottom-1 -right-1 bg-[#B620C4] p-1 rounded-full border-2 border-[#121212] z-10">
+                  <Sparkles size={12} className="text-white" />
+                </div>
               </div>
 
-              {/* DYNAMIC USERNAME & DISPLAY NAME */}
-              <h3 className="font-bold text-lg">
+              {/* USER IDENTITY */}
+              <h3 className="font-bold text-lg leading-tight text-white">
                 {profile?.first_name || profile?.last_name 
                   ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() 
                   : userDisplayName}
               </h3>
-              <p className="text-gray-400 text-sm mb-4">
-                @{profile?.account_tag || user?.email?.split('@')[0] || 'user'}
+              <p className="text-gray-500 text-[11px] mt-1 font-medium tracking-wide">
+                @{profile?.account_tag || 'user'}
               </p>
+            </div>
 
-              {/* DYNAMIC STATS */}
-              <div className="flex justify-around mb-6 py-4 border-y border-white/5">
-                <div className="text-center">
-                  {/* UPDATED: Using the friendsCount state variable */}
-                    <p className="font-bold text-white">{friendsCount}</p>
-                    <p className="text-gray-500 text-[10px] uppercase font-bold tracking-widest">Friends</p>
-                  </div>
-                  <div className="text-center">
-                    {/* UPDATED: Using the actual length of your posts array */}
-                    <p className="font-bold text-white">{myPostCount}</p>
-                    <p className="text-gray-500 text-[10px] uppercase font-bold tracking-widest">Posts</p>
-                </div>
-              </div>
+            {/* DYNAMIC STATS */}
+<div className="flex justify-around py-4 border-y border-white/5 mt-4">
+  <div className="text-center">
+    <p className="font-bold text-white text-sm">{friendsCount}</p>
+    <p className="text-gray-500 text-[10px] uppercase font-bold tracking-widest">Friends</p>
+  </div>
 
-              {/* DYNAMIC BIO */}
-              <p className="text-gray-400 text-sm mb-6 px-2 italic font-medium border-white/5">
+  {/* CLICKABLE POSTS STAT */}
+  <div 
+  className="text-center cursor-pointer hover:opacity-70 transition-all"
+  onClick={() => router.push('/profile#my-posts')}
+>
+  <p className="font-bold text-white text-sm">{myPostCount}</p>
+  <p className="text-gray-500 text-[10px] uppercase font-bold tracking-widest">My Posts</p>
+</div>
+</div>
+            {/* DYNAMIC BIO / CAPTION - Styled as a nice quote */}
+            <div className="px-2">
+              <p className="text-gray-400 text-[12px] italic leading-relaxed">
                 "{profile?.bio || "Welcome to KindNet"}"
               </p>
-
-              <button 
-                onClick={() => router.push('/profile')} 
-                className="w-full py-2.5 bg-[#B620C4] hover:bg-[#8e1a99] text-white rounded-xl font-bold transition-all active:scale-95 shadow-lg shadow-[#B620C4]/20"
-              >
-                Profile
-              </button>
             </div>
-          </aside>
+
+            {/* PROFILE BUTTON - High contrast to stand out on the Feed */}
+            <button 
+              onClick={() => router.push('/profile')} 
+              className="w-full py-2.5 bg-[#B620C4] hover:bg-[#8e1a99] text-white rounded-xl font-black text-[11px] uppercase tracking-widest transition-all active:scale-95 shadow-lg shadow-[#B620C4]/20"
+            >
+              View Profile
+            </button>
+          </div>
+        </aside>
 
           {/* MIDDLE COLUMN: FEED */}
           <main className="w-full max-w-[650px] space-y-6">

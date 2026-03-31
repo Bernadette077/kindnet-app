@@ -26,6 +26,21 @@ export default function CleanProfile() {
   });
 
   useEffect(() => {
+  // Check if the URL ends with #my-posts
+  if (window.location.hash === '#my-posts') {
+    // We wait a tiny bit (100ms) to make sure the posts have rendered
+    const timer = setTimeout(() => {
+      const element = document.getElementById('my-posts');
+      if (element) {
+        element.scrollIntoView({ behavior: 'smooth' });
+      }
+    }, 100);
+    
+    return () => clearTimeout(timer);
+  }
+}, [posts]); // Re-run when posts are loaded to ensure the element exists
+
+  useEffect(() => {
     fetchProfileData();
   }, []);
 
@@ -277,10 +292,13 @@ const handleCloseModal = () => {
           </div>
         </section>
 
-        {/* POSTS GRID */}
-        <div className="flex items-center justify-center gap-2 mb-8 text-xs font-bold uppercase tracking-[0.3em] text-gray-400">
-          <Grid size={16} /> My Posts
-        </div>
+        {/* POSTS GRID HEADER - Added id and scroll-mt-32 */}
+<div 
+  id="my-posts" 
+  className="flex items-center justify-center gap-2 mb-8 text-xs font-bold uppercase tracking-[0.3em] text-gray-400 scroll-mt-32"
+>
+  <Grid size={16} /> My Posts
+</div>
 
         {/* POSTS GRID */}
         <div className="grid grid-cols-3 gap-1 md:gap-6">
