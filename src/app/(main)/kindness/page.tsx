@@ -454,24 +454,33 @@ export default function ReimaginedKindnessPage() {
       </div>
 
       <div className="space-y-3">
-        {/* Use the new 'leaderboard' state instead of 'friendsLeaderboard' */}
         {leaderboard.map((user, index) => {
           const isTop3 = index < 3;
+          // Define colors for Top 3 ranks
+          const rankColor = 
+            index === 0 ? 'text-yellow-500' : 
+            index === 1 ? 'text-gray-400' : 
+            index === 2 ? 'text-orange-600' : 'text-gray-700';
+        {/* Use the new 'leaderboard' state instead of 'friendsLeaderboard' */}
+        {/* {leaderboard.map((user, index) => {
+          const isTop3 = index < 3; */}
 
           return (
             <div
-              key={user.id}
-              className={`relative group overflow-hidden rounded-2xl border transition-all duration-300 
-                ${user.isMe
-                  ? 'bg-[#B620C4]/10 border-[#B620C4]/40 shadow-[0_0_20px_rgba(182,32,196,0.1)]'
-                  : 'bg-[#121212]/60 border-white/5 hover:border-white/10 hover:bg-[#121212]/80'}`}
-            >
-              {/* Rank Accent Line */}
-              <div className={`absolute left-0 top-0 bottom-0 w-[3px] 
-                ${index === 0 ? 'bg-yellow-500' :
-                  index === 1 ? 'bg-gray-400' :
-                    index === 2 ? 'bg-orange-600' : 'bg-transparent'}`}
-              />
+          key={user.id}
+          className={`relative group overflow-hidden rounded-2xl border transition-all duration-300 
+            /* THE LIFT EFFECT */
+            hover:-translate-y-1 hover:shadow-[0_20px_40px_rgba(0,0,0,0.4)]
+            ${user.isMe
+              ? 'bg-[#B620C4]/10 border-[#B620C4]/40 shadow-[0_0_20px_rgba(182,32,196,0.1)]'
+              : 'bg-[#121212]/60 border-white/5 hover:border-white/20 hover:bg-[#121212]/80'}`}
+        >
+          {/* Rank Accent Line */}
+          <div className={`absolute left-0 top-0 bottom-0 w-[3px] 
+            ${index === 0 ? 'bg-yellow-500 shadow-[0_0_10px_rgba(234,179,8,0.5)]' :
+              index === 1 ? 'bg-gray-400' :
+                index === 2 ? 'bg-orange-600' : 'bg-transparent'}`}
+          />
 
               <div className="flex items-center justify-between p-4 pl-6">
                 <div className="flex items-center gap-5">
@@ -481,17 +490,19 @@ export default function ReimaginedKindnessPage() {
                     }`}>
                     {index + 1}
                   </span>
-
+                  
+                  {/* Avatar & Info */}
                   <div className="flex items-center gap-4">
                     <div className="relative">
                       <img
                         src={user.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.tag}`}
-                        className={`w-10 h-10 rounded-full bg-black/40 border object-cover ${user.isMe ? 'border-[#B620C4]' : 'border-white/10'
-                          }`}
+                        className={`w-10 h-10 rounded-full bg-black/40 border object-cover transition-transform duration-500 group-hover:scale-105 ${
+                          user.isMe ? 'border-[#B620C4]' : 'border-white/10'
+                        }`}
                         alt=""
                       />
                       {user.isMe && (
-                        <div className="absolute -top-1 -right-1 bg-[#B620C4] w-3 h-3 rounded-full border-2 border-[#050505]" />
+                        <div className="absolute -top-0.5 -right-0.5 bg-[#B620C4] w-3 h-3 rounded-full border-2 border-[#121212] z-10" />
                       )}
                     </div>
 
@@ -513,6 +524,23 @@ export default function ReimaginedKindnessPage() {
                 </div>
 
                 <div className="flex flex-col items-end">
+              <div className="flex items-center gap-1.5">
+                <span className={`text-lg font-black tracking-tight ${index === 0 ? 'text-yellow-600' : 'text-white'}`}>
+                  {user.kp}
+                </span>
+                <span className="text-[9px] font-black text-[#B620C4] uppercase">KP</span>
+              </div>
+              {isTop3 && (
+                <div className="flex items-center gap-1 opacity-60">
+                  <Sparkles size={10} className={index === 0 ? 'text-yellow-500' : 'text-[#B620C4]'} />
+                  <span className="text-[8px] font-bold text-gray-500 uppercase tracking-widest">
+                    {index === 0 ? 'Legendary' : 'Elite Tier'}
+                  </span>
+                </div>
+              )}
+            </div>
+
+                {/* <div className="flex flex-col items-end">
                   <div className="flex items-center gap-1.5">
                     <span className="text-lg font-black text-white tracking-tight">{user.kp}</span>
                     <span className="text-[9px] font-black text-[#B620C4] uppercase">KP</span>
@@ -523,7 +551,7 @@ export default function ReimaginedKindnessPage() {
                       <span className="text-[8px] font-bold text-gray-500 uppercase tracking-widest">Top Tier</span>
                     </div>
                   )}
-                </div>
+                </div> */}
               </div>
             </div>
           );
