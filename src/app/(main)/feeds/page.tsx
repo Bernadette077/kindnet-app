@@ -182,6 +182,27 @@ export default function DashboardPage() {
 
   // --- ADD THIS FUNCTION HERE ---
   const fetchPosts = async () => {
+  // 1. Ensure we have the current user ID
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return;
+
+  try {
+    // 2. Get list of accepted friends
+    const { data: friendships } = await supabase
+      .from('friendships')
+      .select('sender_id, receiver_id')
+      .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
+      .eq('status', 'accepted');
+
+    // 3. Extract friend IDs into a simple array
+    const friendIds = friendships?.map(f => 
+      f.sender_id === user.id ? f.receiver_id : f.sender_id
+    ) || [];
+    
+    // 4. Create a list of "Allowed IDs" (Friends + Myself)
+    const allowedIds = [...friendIds, user.id];
+
+    // 5. Fetch ONLY posts from these people
     const { data, error } = await supabase
       .from('posts')
       .select(`
@@ -193,20 +214,25 @@ export default function DashboardPage() {
           avatar_url
         ),
         comments:comments(count)
-      `) 
+      `)
+      .in('author_id', allowedIds) // This filters the database results!
       .order('created_at', { ascending: false });
 
-    if (error) {
-      console.error("Supabase Error:", error.message);
-    } else {
-      // Map the data to flatten the comment count for easier use in the UI
-      const formattedPosts = data.map(post => ({
-        ...post,
-        comments_count: post.comments?.[0]?.count || 0
-      }));
-      setPosts(formattedPosts);
-    }
-  };
+    if (error) throw error;
+
+    const formattedPosts = data.map(post => ({
+      ...post,
+      comments_count: post.comments?.[0]?.count || 0
+    }));
+
+    setPosts(formattedPosts);
+    
+  } catch (error: any) {
+    console.error("Supabase Fetch Error:", error.message);
+  } finally {
+    setLoading(false);
+  }
+};
 
   // --- HANDLE DELETE POST ----
   const handleDeletePost = async () => {
@@ -441,25 +467,25 @@ const userPfp = profile?.avatar_url || user?.user_metadata?.avatar_url || "https
             </div>
 
             {/* DYNAMIC STATS */}
-<div className="flex justify-around py-4 border-y border-white/5 mt-4">
-  <div className="text-center">
-    <p className="font-bold text-white text-sm">{friendsCount}</p>
-    <p className="text-gray-500 text-[10px] uppercase font-bold tracking-widest">Friends</p>
-  </div>
+            <div className="flex justify-around py-4 border-y border-white/5 mt-4">
+              <div className="text-center">
+                <p className="font-bold text-white text-sm">{friendsCount}</p>
+                <p className="text-gray-500 text-[10px] uppercase font-bold tracking-widest">Friends</p>
+              </div>
 
-  {/* CLICKABLE POSTS STAT */}
-  <div 
-  className="text-center cursor-pointer hover:opacity-70 transition-all"
-  onClick={() => router.push('/profile#my-posts')}
->
-  <p className="font-bold text-white text-sm">{myPostCount}</p>
-  <p className="text-gray-500 text-[10px] uppercase font-bold tracking-widest">My Posts</p>
-</div>
-</div>
+              {/* CLICKABLE POSTS STAT */}
+              <div 
+              className="text-center cursor-pointer hover:opacity-70 transition-all"
+              onClick={() => router.push('/profile#my-posts')}
+            >
+              <p className="font-bold text-white text-sm">{myPostCount}</p>
+              <p className="text-gray-500 text-[10px] uppercase font-bold tracking-widest">My Posts</p>
+            </div>
+            </div>
             {/* DYNAMIC BIO / CAPTION - Styled as a nice quote */}
             <div className="px-2">
               <p className="text-gray-400 text-[12px] italic leading-relaxed">
-                "{profile?.bio || "Welcome to KindNet"}"
+                "{profile?.bio || "Spread Kindness everywhere! ✨"}"
               </p>
             </div>
 
@@ -510,30 +536,55 @@ const userPfp = profile?.avatar_url || user?.user_metadata?.avatar_url || "https
             </div>
 
             {/* DYNAMIC FEED */}
-            {posts.map((post, index) => {
-              const firstName = post.profiles?.first_name || "";
-              const lastName = post.profiles?.last_name || "";
-              const fullName = (firstName || lastName) ? `${firstName} ${lastName}` : "Anonymous";
-              const username = post.profiles?.account_tag ? `@${post.profiles.account_tag}` : "";
-              const authorAvatar = post.profiles?.avatar_url || "https://wallpaperaccess.com/full/1128330.jpg";
+            <div className="space-y-6">
+              {loading ? (
+                /* 1. Show skeleton while fetching */
+                <div className="w-full h-64 animate-pulse bg-zinc-900/50 rounded-2xl border border-gray-800" />
+              ) : posts.length > 0 ? (
+                /* 2. Show posts from the filtered 'posts' array */
+                posts.map((post, index) => {
+                  const firstName = post.profiles?.first_name || "";
+                  const lastName = post.profiles?.last_name || "";
+                  const fullName = (firstName || lastName) ? `${firstName} ${lastName}` : "Anonymous";
+                  const username = post.profiles?.account_tag ? `@${post.profiles.account_tag}` : "";
+                  const authorAvatar = post.profiles?.avatar_url || "https://wallpaperaccess.com/full/1128330.jpg";
 
-              return (
-                <PostCard 
-                  key={post.post_id || index}
-                  post_id={post.post_id}
-                  author={fullName} 
-                  username={username}
-                  pfp={authorAvatar}
-                  timestamp={post.created_at}
-                  caption={post.caption} 
-                  image={post.image_url}
-                  likes={post.likes_count || 0}
-                  comments={post.comments_count || 0}
-                  onDelete={() => setDeletePostId(post.post_id)} // <--- CRITICAL: Make sure this line exists here
-                  onOpenComments={() => handleOpenComments(fullName, post)}
-                />
-              );
-            })}
+                  return (
+                    <PostCard 
+                      key={post.post_id || index}
+                      post_id={post.post_id}
+                      author={fullName} 
+                      username={username}
+                      pfp={authorAvatar}
+                      timestamp={post.created_at}
+                      caption={post.caption} 
+                      image={post.image_url}
+                      likes={post.likes_count || 0}
+                      comments={post.comments_count || 0}
+                      onDelete={() => setDeletePostId(post.post_id)}
+                      onOpenComments={() => handleOpenComments(fullName, post)}
+                    />
+                  );
+                })
+              ) : (
+                /* 3. This will now show because posts.length is finally 0! */
+                <div className="w-full py-16 px-6 flex flex-col items-center justify-center border-2 border-dashed border-gray-800 rounded-[2rem] bg-[#121212]/40 backdrop-blur-sm group hover:border-[#B620C4]/30 transition-all duration-500">
+                  <div className="w-16 h-16 mb-6 rounded-2xl bg-[#204ec4]/10 flex items-center justify-center group-hover:scale-110 transition-transform">
+                    <Sparkles className="text-[#ffffff] opacity-50" size={32} />
+                  </div>
+                  <h3 className="text-white font-black text-lg tracking-tight mb-2">No kindness stories yet</h3>
+                  <p className="text-gray-500 text-xs text-center max-w-[280px] leading-relaxed font-medium">
+                    Your feed is looking a bit quiet. Start the trend by sharing a moment of kindness!
+                  </p>
+                  <button 
+                    onClick={() => setIsPostModalOpen(true)}
+                    className="mt-8 px-6 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-[10px] font-black uppercase tracking-widest text-white transition-all active:scale-95"
+                  >
+                    Create First Post
+                  </button>
+                </div>
+              )}
+            </div>
           </main>
 
           {/* RIGHT COLUMN: SIDEBAR */}

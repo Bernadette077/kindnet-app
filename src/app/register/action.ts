@@ -42,10 +42,14 @@ export async function register(prevState: any, formData: FormData) {
         },
       ])
 
-    if (profileError) return { error: profileError.message }
+    if (profileError) {
+       console.error("Profile Insert Error:", profileError); // Check your terminal for this!
+       return { error: profileError.message }
+    }
   }
 
-  redirect('/login')
+  // If we reach here, it was successful!
+  redirect('/login?message=Check your email to confirm your account')
 }
 
 // --- LOGIN ACTION ---
