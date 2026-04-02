@@ -388,7 +388,7 @@ export default function ReimaginedKindnessPage() {
       <div className="space-y-3">
         <MissionCard
           icon={<Heart size={18} className="text-pink-500" />}
-          title="Give 3 Likes to your Friend"
+          title="Liking 3 different Friend's Posts"
           desc="Spread some love! Like posts in your feed today to acknowledge others."
           progress={getProgress('daily_likes')}
           total={getTarget('daily_likes')}

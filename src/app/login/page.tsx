@@ -115,7 +115,7 @@ export default function LoginPage() {
               </AnimatePresence>
 
               <div className="space-y-2">
-                <Label className="text-[10px] uppercase tracking-widest text-white/50 font-bold ml-1">Username or Email</Label>
+                <Label className="text-[10px] uppercase tracking-widest text-white/50 font-bold ml-1">Email</Label>
                 <Input 
                   name="email" type="email" required
                   placeholder="name@kindnet.com" 
