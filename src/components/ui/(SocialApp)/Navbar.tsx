@@ -79,21 +79,24 @@ export function Navbar() {
       .eq('receiver_id', currUserId)
       .eq('status', 'pending');
 
-    // 2. Fetch General Notifications
-    const { data: generalNotifs } = await supabase
+    // 2. Fetch General Notifications (Using metadata instead of Join)
+    const { data: generalNotifs, error: notifError } = await supabase
       .from('notifications')
       .select(`
         id,
         type,
         message,
         sender_id,
+        target_id,
+        metadata,
         profiles:sender_id (account_tag, avatar_url)
       `)
       .eq('user_id', currUserId)
       .order('created_at', { ascending: false });
 
-    // FIX: Combine both into the notifications state
-    // We map them to a consistent format if necessary
+    if (notifError) console.error("Error fetching notifications:", notifError);
+
+    // COMBINE BOTH: This was likely why they disappeared before
     const combinedNotifications = [
       ...(friendReqs || []).map(f => ({ ...f, isFriendRequest: true })),
       ...(generalNotifs || []).map(n => ({ ...n, isFriendRequest: false }))
@@ -393,51 +396,99 @@ export function Navbar() {
           )}
 
           {/* Notifications List */}
-          <div className="space-y-1">
-            {isNotifLoading ? (
-              <div className="flex justify-center py-10">
-                <Loader2 className="animate-spin text-[#B620C4]" />
-              </div>
-            ) : notifications.length === 0 ? (
-              <p className="text-center text-gray-500 text-sm py-10">No new notifications</p>
-            ) : (
-              notifications.map((notif) => (
-                <div key={notif.id || notif.sender_id} className="flex items-center justify-between p-3 hover:bg-white/5 rounded-xl transition-colors group">
-                  <div className="flex items-center gap-3">
-                    <img 
-                      src={notif.profiles?.avatar_url || `https://i.pravatar.cc/150?u=${notif.profiles?.account_tag}`} 
-                      className="w-11 h-11 rounded-full object-cover border border-gray-800" 
-                    />
-                    <div className="text-sm">
-                      <p className="font-bold leading-tight">@{notif.profiles?.account_tag}</p>
-                      <p className="text-gray-500 text-xs font-medium">
-                        {notif.isFriendRequest 
-                          ? `${notif.profiles?.first_name} sent a request` 
-                          : notif.message}
-                      </p>
-                    </div>
-                  </div>
-                  
-                  {notif.isFriendRequest && (
-                    <div className="flex gap-2">
-                      <button 
-                        onClick={() => handleAccept(notif.sender_id)}
-                        className="bg-[#3851FF] hover:bg-[#3046dd] text-white px-4 py-1.5 rounded-lg text-xs font-bold transition-colors"
-                      >
-                        Confirm
-                      </button>
-                      <button 
-                        onClick={() => handleDecline(notif.sender_id)}
-                        className="bg-[#262626] hover:bg-[#333333] text-white px-4 py-1.5 rounded-lg text-xs font-bold transition-colors"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))
-            )}
+<div className="space-y-1">
+  {isNotifLoading ? (
+    <div className="flex justify-center py-10">
+      <Loader2 className="animate-spin text-[#B620C4]" />
+    </div>
+  ) : notifications.length === 0 ? (
+    <p className="text-center text-gray-500 text-sm py-10">No new notifications</p>
+  ) : (
+    notifications.map((notif) => {
+      // 1. Identify if this is a legacy friendReq or a general notification
+      const isFriendReq = notif.isFriendRequest;
+      const type = notif.type; // 'like', 'mission', etc.
+      
+      // 2. Defensive check for post image data
+      const postData = Array.isArray(notif.posts) ? notif.posts[0] : notif.posts;
+      // 2. NEW LOGIC: Pull the image from the JSONB metadata
+      const postImage = notif.metadata?.thumb;
+
+      
+
+      return (
+        <div key={notif.id || notif.sender_id} className="flex items-center justify-between p-3 hover:bg-white/5 rounded-xl transition-colors group">
+          <div className="flex items-center gap-3">
+            {/* SENDER AVATAR - Hide if it's a System Mission notification */}
+            <img 
+              src={notif.profiles?.avatar_url || `https://i.pravatar.cc/150?u=${notif.profiles?.account_tag || 'system'}`} 
+              className="w-11 h-11 rounded-full object-cover border border-gray-800" 
+            />
+            
+            <div className="text-sm">
+              <p className="font-bold leading-tight">
+                {type === 'mission' ? 'Kindness Mission' : `@${notif.profiles?.account_tag || 'user'}`}
+              </p>
+              <p className="text-gray-500 text-xs font-medium">
+                {isFriendReq 
+                  ? `${notif.profiles?.first_name || 'Someone'} sent a request` 
+                  : type === 'like' 
+                    ? 'liked your post.' 
+                    : notif.message} 
+              </p>
+            </div>
           </div>
+          
+          {/* RIGHT SIDE ACTIONS */}
+<div className="flex items-center gap-3 ml-4">
+  {/* A. FRIEND REQUEST BUTTONS */}
+  {isFriendReq && (
+    <div className="flex gap-2">
+      <button 
+        onClick={() => handleAccept(notif.sender_id)}
+        className="bg-[#3851FF] hover:bg-[#3046dd] text-white px-4 py-1.5 rounded-lg text-xs font-bold transition-colors"
+      >
+        Confirm
+      </button>
+      <button 
+        onClick={() => handleDecline(notif.sender_id)}
+        className="bg-[#262626] hover:bg-[#333333] text-white px-4 py-1.5 rounded-lg text-xs font-bold transition-colors"
+      >
+        Delete
+      </button>
+    </div>
+  )}
+
+  {/* B. POST THUMBNAIL (Like the Screenshots) */}
+  {type === 'like' && !isFriendReq && (
+    <div className="shrink-0">
+      {postImage ? (
+        <img 
+          src={postImage} 
+          className="w-11 h-11 rounded-md object-cover border border-gray-800 hover:opacity-80 transition-opacity cursor-pointer"
+          alt="Post thumbnail"
+        />
+      ) : (
+        /* Fallback if it was a text-only post */
+        <div className="w-11 h-11 rounded-md bg-zinc-900 border border-gray-800 flex items-center justify-center">
+          <Heart size={14} className="text-red-500/40" />
+        </div>
+      )}
+    </div>
+  )}
+
+  {/* C. MISSION ICON */}
+  {type === 'mission' && (
+    <div className="w-11 h-11 rounded-md bg-yellow-500/10 border border-yellow-500/20 flex items-center justify-center">
+      <Heart size={16} className="text-yellow-500" />
+    </div>
+  )}
+</div>
+        </div>
+      );
+    })
+  )}
+</div>
         </div>
       </div>
                  

@@ -168,13 +168,17 @@ export default function PostCard({
           }
 
           // --- 4. NOTIFICATION LOGIC ---
+          // Ensure we have authorId (it's fetched in useEffect)
           if (authorId && authorId !== user.id) {
             await supabase.from('notifications').insert({
               user_id: authorId,
               sender_id: user.id,
               type: 'like',
               message: 'liked your post.',
-              target_id: post_id
+              target_id: post_id, // Keep the UUID link for reference
+              metadata: { 
+                thumb: imagePreview // Save the image URL here!
+              }
             });
           }
         }
