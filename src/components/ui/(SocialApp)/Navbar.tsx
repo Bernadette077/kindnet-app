@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation'; 
 import { Home, Heart, Bell, User, BarChart2, Settings, Search, X, Loader2, Trash2, Check, UserMinus, ChevronRight, UserPlus } from 'lucide-react';
 import { createClient } from '../../../../utils/supabase/client'
+import { formatDistanceToNowStrict } from 'date-fns';
 
 export function Navbar() {
   const pathname = usePathname();
@@ -89,6 +90,7 @@ export function Navbar() {
         sender_id,
         target_id,
         metadata,
+        created_at,
         profiles:sender_id (account_tag, avatar_url)
       `)
       .eq('user_id', currUserId)
@@ -404,86 +406,97 @@ export function Navbar() {
   ) : notifications.length === 0 ? (
     <p className="text-center text-gray-500 text-sm py-10">No new notifications</p>
   ) : (
-    notifications.map((notif) => {
-      // 1. Identify if this is a legacy friendReq or a general notification
+    notifications.map((notif: any) => { // Added :any to fix the 'implicit any' error
       const isFriendReq = notif.isFriendRequest;
-      const type = notif.type; // 'like', 'mission', etc.
+      const type = notif.type;
+      const postImage = (notif.metadata && typeof notif.metadata === 'object') ? notif.metadata.thumb : null;
       
-      // 2. Defensive check for post image data
-      const postData = Array.isArray(notif.posts) ? notif.posts[0] : notif.posts;
-      // 2. NEW LOGIC: Pull the image from the JSONB metadata
-      const postImage = notif.metadata?.thumb;
-
-      
+      const timeAgo = notif.created_at 
+        ? formatDistanceToNowStrict(new Date(notif.created_at))
+            .replace(' seconds', 's').replace(' minutes', 'm')
+            .replace(' hours', 'h').replace(' days', 'd')
+        : '';
 
       return (
         <div key={notif.id || notif.sender_id} className="flex items-center justify-between p-3 hover:bg-white/5 rounded-xl transition-colors group">
           <div className="flex items-center gap-3">
-            {/* SENDER AVATAR - Hide if it's a System Mission notification */}
-            <img 
-              src={notif.profiles?.avatar_url || `https://i.pravatar.cc/150?u=${notif.profiles?.account_tag || 'system'}`} 
-              className="w-11 h-11 rounded-full object-cover border border-gray-800" 
-            />
+            {/* CLICKABLE SENDER AVATAR */}
+            <div 
+              onClick={() => {
+                router.push(`/profile/${notif.sender_id || notif.profiles?.id}`);
+                setActiveDrawer(null);
+              }}
+              className="cursor-pointer hover:opacity-80 transition-opacity"
+            >
+              <img 
+                src={notif.profiles?.avatar_url || `https://i.pravatar.cc/150?u=${notif.profiles?.account_tag || 'system'}`} 
+                className="w-11 h-11 rounded-full object-cover border border-gray-800" 
+                alt="Avatar"
+              />
+            </div>
             
             <div className="text-sm">
-              <p className="font-bold leading-tight">
+              <p className="font-bold leading-tight flex items-center gap-1.5">
                 {type === 'mission' ? 'Kindness Mission' : `@${notif.profiles?.account_tag || 'user'}`}
+                {timeAgo && <span className="text-gray-600 font-normal text-[10px]">• {timeAgo}</span>}
               </p>
               <p className="text-gray-500 text-xs font-medium">
                 {isFriendReq 
                   ? `${notif.profiles?.first_name || 'Someone'} sent a request` 
-                  : type === 'like' 
-                    ? 'liked your post.' 
-                    : notif.message} 
+                  : type === 'like' ? 'liked your post.' : notif.message} 
               </p>
             </div>
           </div>
           
-          {/* RIGHT SIDE ACTIONS */}
-<div className="flex items-center gap-3 ml-4">
-  {/* A. FRIEND REQUEST BUTTONS */}
-  {isFriendReq && (
-    <div className="flex gap-2">
-      <button 
-        onClick={() => handleAccept(notif.sender_id)}
-        className="bg-[#3851FF] hover:bg-[#3046dd] text-white px-4 py-1.5 rounded-lg text-xs font-bold transition-colors"
-      >
-        Confirm
-      </button>
-      <button 
-        onClick={() => handleDecline(notif.sender_id)}
-        className="bg-[#262626] hover:bg-[#333333] text-white px-4 py-1.5 rounded-lg text-xs font-bold transition-colors"
-      >
-        Delete
-      </button>
-    </div>
-  )}
+          <div className="flex items-center gap-3 ml-4">
+            {/* A. FRIEND REQUEST BUTTONS */}
+            {isFriendReq && (
+              <div className="flex gap-2">
+                <button 
+                  onClick={() => handleAccept(notif.sender_id)}
+                  className="bg-[#3851FF] hover:bg-[#3046dd] text-white px-4 py-1.5 rounded-lg text-xs font-bold transition-colors"
+                >
+                  Confirm
+                </button>
+                <button 
+                  onClick={() => handleDecline(notif.sender_id)}
+                  className="bg-[#262626] hover:bg-[#333333] text-white px-4 py-1.5 rounded-lg text-xs font-bold transition-colors"
+                >
+                  Delete
+                </button>
+              </div>
+            )}
 
-  {/* B. POST THUMBNAIL (Like the Screenshots) */}
-  {type === 'like' && !isFriendReq && (
-    <div className="shrink-0">
-      {postImage ? (
-        <img 
-          src={postImage} 
-          className="w-11 h-11 rounded-md object-cover border border-gray-800 hover:opacity-80 transition-opacity cursor-pointer"
-          alt="Post thumbnail"
-        />
-      ) : (
-        /* Fallback if it was a text-only post */
-        <div className="w-11 h-11 rounded-md bg-zinc-900 border border-gray-800 flex items-center justify-center">
-          <Heart size={14} className="text-red-500/40" />
-        </div>
-      )}
-    </div>
-  )}
+            {/* B. POST THUMBNAIL - CLICK TO OPEN COMMENTS */}
+            {type === 'like' && !isFriendReq && (
+              <div 
+                className="shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
+                onClick={() => {
+                  router.push(`/feeds?post=${notif.target_id}&comments=open`);
+                  setActiveDrawer(null);
+                }}
+              >
+                {postImage ? (
+                  <img 
+                    src={postImage} 
+                    className="w-11 h-11 rounded-md object-cover border border-gray-800" 
+                    alt="Post thumbnail" 
+                  />
+                ) : (
+                  <div className="w-11 h-11 rounded-md bg-zinc-900 border border-gray-800 flex items-center justify-center">
+                    <Heart size={14} className="text-red-500/40" />
+                  </div>
+                )}
+              </div>
+            )}
 
-  {/* C. MISSION ICON */}
-  {type === 'mission' && (
-    <div className="w-11 h-11 rounded-md bg-yellow-500/10 border border-yellow-500/20 flex items-center justify-center">
-      <Heart size={16} className="text-yellow-500" />
-    </div>
-  )}
-</div>
+            {/* C. MISSION ICON */}
+            {type === 'mission' && (
+              <div className="w-11 h-11 rounded-md bg-yellow-500/10 border border-yellow-500/20 flex items-center justify-center">
+                <Heart size={16} className="text-yellow-500" />
+              </div>
+            )}
+          </div>
         </div>
       );
     })
