@@ -1,5 +1,5 @@
 'use client'
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link'; 
 import { usePathname, useRouter } from 'next/navigation'; 
 import { Home, Heart, Bell, User, BarChart2, Settings, Search, X, Loader2, Trash2, Check, UserMinus, ChevronRight, UserPlus } from 'lucide-react';
@@ -25,9 +25,11 @@ export function Navbar() {
   const [isNotifLoading, setIsNotifLoading] = useState(false);
 
   const [unreadCount, setUnreadCount] = useState(0);
+  const channelRef = useRef<any>(null);
 
   // Load history from localStorage on mount
   useEffect(() => {
+    let channel: any;
     const getSession = async () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (session) {
@@ -35,35 +37,49 @@ export function Navbar() {
         setUserId(id);
         fetchNotifications(id);
 
-        // --- REAL-TIME LISTENER ---
-        const channel = supabase
-          .channel('realtime-notifications')
-          .on('postgres_changes', { 
-            event: 'INSERT', 
-            schema: 'public', 
-            table: 'notifications',
-            filter: `user_id=eq.${id}` 
-          }, (payload) => {
-            console.log("New Like/Notification received!", payload);
-            setUnreadCount(prev => prev + 1);
-            // Optionally re-fetch to show the new notification in the list
-            fetchNotifications(id); 
-          })
-          .on('postgres_changes', {
-            event: 'INSERT',
-            schema: 'public',
-            table: 'friendships',
-            filter: `receiver_id=eq.${id}`
-          }, () => {
-            fetchNotifications(id);
-          })
-          .subscribe();
+        // 1. If a channel already exists in the Ref, kill it immediately
+        if (channelRef.current) {
+          supabase.removeChannel(channelRef.current);
+        }
 
-        return () => { supabase.removeChannel(channel); };
-      }
-    };
-    getSession();
-  }, []);
+        // 2. Create the channel and store it in the Ref
+        // Use a unique name to prevent global collisions
+        const newChannel = supabase.channel(`notifs-${id}`);
+
+        // 3. Attach listeners to the local variable
+      newChannel
+        .on('postgres_changes', { 
+          event: 'INSERT', 
+          schema: 'public', 
+          table: 'notifications',
+          filter: `user_id=eq.${id}` 
+        }, (payload) => {
+          setUnreadCount(prev => prev + 1);
+          fetchNotifications(id); 
+        })
+        .on('postgres_changes', {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'friendships',
+          filter: `receiver_id=eq.${id}`
+        }, () => {
+          fetchNotifications(id);
+        });
+
+      // 4. Update the Ref and subscribe
+      channelRef.current = newChannel;
+      channelRef.current.subscribe();
+    }
+  };
+
+  // 5. Cleanup: This runs when the Navbar is removed or reloaded
+  return () => {
+    if (channelRef.current) {
+      supabase.removeChannel(channelRef.current);
+      channelRef.current = null;
+    }
+  };
+}, []);
 
   // --- NOTIFICATION LOGIC ---
   const fetchNotifications = async (currUserId: string) => {

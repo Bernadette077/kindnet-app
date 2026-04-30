@@ -1,5 +1,5 @@
 'use client'
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Navbar from "@/components/ui/(SocialApp)/Navbar";
 import { 
   FileText, MessageCircle, ShieldCheck, AlertTriangle, 
@@ -15,6 +15,7 @@ export default function ReimaginedAnalyticsPage() {
     comments: 0,
     safePercent: 0,
     toxicCount: 0,
+    safeCount: 0,
     supportive: 0,
     constructive: 0
   });
@@ -94,10 +95,26 @@ export default function ReimaginedAnalyticsPage() {
 
             {/* 3. STAT GRID - Connected to dynamic stats */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <StatCard icon={<FileText size={18} className="text-blue-400" />} label="Posts" value={stats.posts.toString()} />
-              <StatCard icon={<MessageCircle size={18} className="text-teal-400" />} label="Comments" value={stats.comments.toString()} />
-              <StatCard icon={<ShieldCheck size={18} className="text-green-400" />} label="Safe" value={`${stats.safePercent}%`} />
-              <StatCard icon={<AlertTriangle size={18} className="text-[#B620C4]" />} label="Toxic" value={stats.toxicCount.toString()} />
+              <StatCard 
+                icon={<FileText size={18} className="text-blue-400" />} 
+                label="Total Posts" 
+                value={(stats?.posts ?? 0).toString()} 
+              />
+              <StatCard 
+                icon={<MessageCircle size={18} className="text-teal-400" />} 
+                label="Other's Posts Comments" 
+                value={(stats?.comments ?? 0).toString()} 
+              />
+              <StatCard 
+                icon={<ShieldCheck size={18} className="text-green-400" />} 
+                label="Safe Comments" 
+                value={(stats?.safeCount ?? 0).toString()} 
+              />
+              <StatCard 
+                icon={<AlertTriangle size={18} className="text-[#B620C4]" />} 
+                label="Toxic Comments" 
+                value={(stats?.toxicCount ?? 0).toString()} 
+              />
             </div>
 
             {/* 4. DISTRIBUTION SECTION - Connected to dynamic calculations */}

@@ -10,6 +10,7 @@ import {
   ArrowRight, Users, Zap, ExternalLink, PenTool, Trophy
 } from 'lucide-react';
 
+
 export default function ReimaginedKindnessPage() {
   const supabase = createClient();
   const router = useRouter();
