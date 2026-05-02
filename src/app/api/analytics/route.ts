@@ -5,7 +5,6 @@ import { NextResponse } from 'next/server';
 export async function GET() {
   try {
     const cookieStore = await cookies();
-    
     const supabase = createServerClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -18,15 +17,15 @@ export async function GET() {
       }
     );
 
+    // 1. Authenticate user
     const { data: { user }, error: authError } = await supabase.auth.getUser();
-    
     if (authError || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const userId = user.id;
 
-    // 1. Fetch User's own Post IDs to exclude them from bullying metrics
+    // 2. Map User's Post IDs to exclude them (analyzing behavior on OTHERS' posts)
     const { data: userPosts } = await supabase
       .from('posts')
       .select('post_id')
@@ -34,79 +33,84 @@ export async function GET() {
     
     const userPostIds = userPosts?.map(p => p.post_id) || [];
 
-    // 2. Total Posts written by this user
+    // 3. Count total posts written by user
     const { count: postCount } = await supabase
       .from('posts')
       .select('*', { count: 'exact', head: true })
       .eq('author_id', userId);
 
-    // 3. Build Comment Query (Updated to include toxicity_category and created_at)
+    // 4. Fetch comments written by user on OTHERS' posts
     let commentQuery = supabase
       .from('comments')
-      .select('toxicity_score, toxicity_category, created_at', { count: 'exact' })
+      .select('toxicity_score, toxicity_category, created_at')
       .eq('author_id', userId);
 
     if (userPostIds.length > 0) {
       commentQuery = commentQuery.not('post_id', 'in', `(${userPostIds.join(',')})`);
     }
 
-    const { data: commentsData, count: totalCommentsCount } = await commentQuery;
+    const { data: commentsData } = await commentQuery;
 
-    // 4. Time-Series and Category Logic
-    const dailyToxic: Record<string, number> = {};
-    const categoryCounts: Record<string, number> = {};
+    // 5. 7-Day Trend Logic (Strictly ending Saturday, May 2)
+    const lineChartData = [];
+    const today = new Date('2026-05-02'); 
+    
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(today);
+      d.setDate(today.getDate() - i);
+      const dateLabel = d.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' });
+      const compareStr = d.toLocaleDateString('en-GB');
 
-    commentsData?.forEach(c => {
-      // Format date for the Line Graph (e.g., "02 May")
-      const date = new Date(c.created_at).toLocaleDateString('en-GB', { 
-        day: '2-digit', 
-        month: 'short' 
-      });
-      
-      // Graph 1: Count Toxic Comments (0.6 - 1.0) over Time
-      if (c.toxicity_score !== null && Number(c.toxicity_score) >= 0.6) {
-        dailyToxic[date] = (dailyToxic[date] || 0) + 1;
-      }
+      const count = commentsData?.filter(c => {
+        const cDate = new Date(c.created_at).toLocaleDateString('en-GB');
+        return cDate === compareStr && c.toxicity_score !== null && Number(c.toxicity_score) >= 0.61;
+      }).length || 0;
 
-      // Graph 2: Categories of Cyberbullying
-      if (c.toxicity_category) {
-        categoryCounts[c.toxicity_category] = (categoryCounts[c.toxicity_category] || 0) + 1;
-      }
-    });
+      lineChartData.push({ date: dateLabel, count });
+    }
 
-    // Format data for Recharts
-    const lineChartData = Object.keys(dailyToxic)
-      .map(date => ({ date, count: dailyToxic[date] }))
-      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    // 6. Cyberbullying Comments Category Mapping
+    // This allows your code to stay "clean" while the DB keeps using strings
+    const categoryDefinition = [
+      { id: 1, label: "Threat", dbKey: "THREAT" },
+      { id: 2, label: "Insult", dbKey: "INSULT" },
+      { id: 3, label: "Curse", dbKey: "CURSE" },
+      { id: 4, label: "Exclusion", dbKey: "EXCLUSION" },
+      { id: 5, label: "Defamation", dbKey: "DEFAMATION" },
+      { id: 6, label: "Sexual", dbKey: "SEXUAL" },
+      { id: 7, label: "Racist", dbKey: "RACIST" }
+    ];
 
-    const barChartData = Object.keys(categoryCounts).map(cat => ({ 
-      category: cat, 
-      count: categoryCounts[cat] 
+    const barChartData = categoryDefinition.map(cat => ({
+      category: cat.label,
+      // This filters your actual data against the definition
+      count: commentsData?.filter(c => c.toxicity_category?.toUpperCase() === cat.dbKey).length || 0
     }));
 
-    // 5. Existing KPI Calculations
+    // 7. Metric Calculations
     const safeComments = commentsData?.filter(c => c.toxicity_score !== null && Number(c.toxicity_score) <= 0.30) || [];
     const toxicComments = commentsData?.filter(c => c.toxicity_score !== null && Number(c.toxicity_score) >= 0.61) || [];
-    const constructiveComments = commentsData?.filter(c => c.toxicity_score > 0.30 && Number(c.toxicity_score) < 0.61) || [];
+    const constructiveComments = commentsData?.filter(c => 
+      Number(c.toxicity_score) > 0.30 && Number(c.toxicity_score) < 0.61
+    ) || [];
 
-    const totalCount = totalCommentsCount || 0;
-    const safePercentage = totalCount > 0 ? Math.round((safeComments.length / totalCount) * 100) : 0;
+    const totalCommentsCount = commentsData?.length || 0;
+    const safePercentage = totalCommentsCount > 0 ? Math.round((safeComments.length / totalCommentsCount) * 100) : 100;
 
     return NextResponse.json({
       posts: postCount || 0,
-      comments: totalCount,
+      comments: totalCommentsCount,
       safePercent: safePercentage,
       safeCount: safeComments.length,
       toxicCount: toxicComments.length,
       supportive: safeComments.length,
       constructive: constructiveComments.length,
-      // New data for your graphs
       lineChartData,
       barChartData
     });
 
   } catch (error) {
-    console.error("Internal Error:", error);
-    return NextResponse.json({ error: "Failed to fetch analytics" }, { status: 500 });
+    console.error("Analytics API Error:", error);
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
