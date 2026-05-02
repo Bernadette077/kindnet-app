@@ -3,8 +3,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import Navbar from "@/components/ui/(SocialApp)/Navbar";
 import { 
   FileText, MessageCircle, ShieldCheck, AlertTriangle, 
-  ChevronDown, Calendar, ArrowUpRight
+  ChevronDown, Calendar, ArrowUpRight, BarChart2
 } from 'lucide-react';
+import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Area, AreaChart } from 'recharts';
 
 export default function ReimaginedAnalyticsPage() {
   const [activeTab, setActiveTab] = useState('victim');
@@ -17,7 +18,9 @@ export default function ReimaginedAnalyticsPage() {
     toxicCount: 0,
     safeCount: 0,
     supportive: 0,
-    constructive: 0
+    constructive: 0,
+    lineChartData: [], // <--- Add this
+    barChartData: []   // <--- Add this
   });
 
   // 2. Fetch data from /api/analytics on load
@@ -83,7 +86,7 @@ export default function ReimaginedAnalyticsPage() {
           <main className="w-full max-w-[650px] space-y-6">
             <div className="flex justify-between items-end mb-2">
                 <div>
-                    <h1 className="text-2xl font-black">Digital Wellbeing</h1>
+                    <h1 className="text-2xl font-black">Bullying Analytics</h1>
                     <p className="text-gray-500 text-sm">Real-time interaction sentiment analysis</p>
                 </div>
                 <div className="flex items-center gap-2 px-3 py-1.5 bg-[#121212] border border-gray-800 rounded-xl text-[10px] font-bold cursor-pointer">
@@ -102,7 +105,7 @@ export default function ReimaginedAnalyticsPage() {
               />
               <StatCard 
                 icon={<MessageCircle size={18} className="text-teal-400" />} 
-                label="Other's Posts Comments" 
+                label="Total Comments" 
                 value={(stats?.comments ?? 0).toString()} 
               />
               <StatCard 
@@ -116,6 +119,47 @@ export default function ReimaginedAnalyticsPage() {
                 value={(stats?.toxicCount ?? 0).toString()} 
               />
             </div>
+
+            {/* NEW: GRAPH 1 - Toxic Comments Timeline */}
+  <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
+    <h3 className="text-sm font-bold mb-6 flex items-center gap-2">
+      <BarChart2 size={16} className="text-[#B620C4]" /> Toxicity Trend
+    </h3>
+    <div className="h-[250px] w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <AreaChart data={stats.lineChartData}>
+          <defs>
+            <linearGradient id="colorCount" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor="#B620C4" stopOpacity={0.3}/>
+              <stop offset="95%" stopColor="#B620C4" stopOpacity={0}/>
+            </linearGradient>
+          </defs>
+          <XAxis dataKey="date" stroke="#4b5563" fontSize={10} tickLine={false} axisLine={false} />
+          <YAxis stroke="#4b5563" fontSize={10} tickLine={false} axisLine={false} />
+          <Tooltip 
+            contentStyle={{ backgroundColor: '#1a1a1a', border: '1px solid #374151', borderRadius: '12px' }}
+            itemStyle={{ color: '#B620C4' }}
+          />
+          <Area type="monotone" dataKey="count" stroke="#B620C4" fillOpacity={1} fill="url(#colorCount)" strokeWidth={3} />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
+  </section>
+
+  {/* NEW: GRAPH 2 - Cyberbullying Categories */}
+  <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
+    <h3 className="text-sm font-bold mb-6">Offense Distribution</h3>
+    <div className="h-[200px] w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={stats.barChartData} layout="vertical">
+          <XAxis type="number" hide />
+          <YAxis dataKey="category" type="category" stroke="#9ca3af" fontSize={10} width={80} />
+          <Tooltip cursor={{fill: 'transparent'}} contentStyle={{ backgroundColor: '#1a1a1a', border: 'none' }} />
+          <Bar dataKey="count" fill="#3b82f6" radius={[0, 4, 4, 0]} barSize={20} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  </section>
 
             {/* 4. DISTRIBUTION SECTION - Connected to dynamic calculations */}
             <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
@@ -220,12 +264,24 @@ export default function ReimaginedAnalyticsPage() {
 }
 
 // Sub-components stay exactly as you had them...
-function StatCard({ icon, label, value }: any) {
+function StatCard({ icon, label, value, textColor }: any) {
   return (
-    <div className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 p-4 rounded-2xl">
-      <div className="mb-3 p-2 w-fit bg-white/5 rounded-lg">{icon}</div>
-      <p className="text-[9px] font-bold text-gray-500 uppercase tracking-widest">{label}</p>
-      <h4 className="text-xl font-black mt-1">{value}</h4>
+    <div className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 p-5 rounded-2xl flex flex-col justify-between hover:bg-[#181818] transition-all">
+      {/* Top Row: Meta information is small and secondary */}
+      <div className="flex items-center gap-1 opacity-70 mb-4">
+        {React.cloneElement(icon, { size: 12 })}
+        <span className="text-[8.5px] font-stretch-semi-expandedbold uppercase tracking-[0.15em]">
+          {label}
+        </span>
+      </div>
+
+      {/* Main Row: The Data is the Hero */}
+      <div className="flex items-baseline gap-2">
+        <h4 className={`text-4xl font-black tracking-tight ${textColor}`}>
+          {value}
+        </h4>
+        <span className="text-[10px] text-gray-600 font-medium">TOTAL</span>
+      </div>
     </div>
   );
 }
