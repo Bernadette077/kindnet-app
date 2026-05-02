@@ -6,16 +6,15 @@ import {
   ChevronDown, Calendar, ArrowUpRight, BarChart2  
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, 
-  ResponsiveContainer, BarChart, Bar, Radar, RadarChart, 
-  PolarGrid, PolarAngleAxis, PolarRadiusAxis } from 'recharts';
+  ResponsiveContainer, BarChart, Bar } from 'recharts';
 
 export default function ReimaginedAnalyticsPage() {
   const [activeTab, setActiveTab] = useState('victim');
-
-  // 1. ADD THIS: Timeframe State for Filters
-  const [timeframe, setTimeframe] = useState('7D');
+  const [timeframe, setTimeframe] = useState('ALL');
+  const [isOpen, setIsOpen] = useState(false);
+  // FIX 1: Provide the HTML element type to the Ref
+  const dropdownRef = useRef<HTMLDivElement>(null);
   
-  // 1. New Stats State
   const [stats, setStats] = useState({
     posts: 0,
     comments: 0,
@@ -24,40 +23,77 @@ export default function ReimaginedAnalyticsPage() {
     safeCount: 0,
     supportive: 0,
     constructive: 0,
-    lineChartData: [], // <--- Add this
-    barChartData: []   // <--- Add this
+    lineChartData: [],
+    barChartData: []
   });
 
-  // 2. Fetch data from /api/analytics on load
+  // 1. Data Fetching Effect
   useEffect(() => {
-  async function loadStats() {
-    try {
-      // We pass the timeframe (7D, 1M, 1Y) as a query parameter
-      const res = await fetch(`/api/analytics?period=${timeframe}`);
-      const data = await res.json();
-      if (!data.error) {
-        setStats(data);
+    async function loadStats() {
+      try {
+        const res = await fetch(`/api/analytics?period=${timeframe}`);
+        const data = await res.json();
+        if (!data.error) {
+          setStats(data);
+        }
+      } catch (err) {
+        console.error("Failed to load dashboard stats", err);
       }
-    } catch (err) {
-      console.error("Failed to load dashboard stats", err);
     }
-  }
-  loadStats();
-}, [timeframe]); // The graph now reloads automatically when you click a button
+    loadStats();
+  }, [timeframe]);
+
+  // 2. Click Outside Effect to close dropdown
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      // TypeScript now knows dropdownRef.current is an HTMLDivElement
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  // 3. Dynamic Labels Helper
+  // Update helper to handle the 'ALL' case for chart labels
+  const getAxisLabel = () => {
+    if (timeframe === '7D') return 'Day (Prev Week)';
+    if (timeframe === '1M') return 'Week (Prev Month)';
+    if (timeframe === '1Y') return 'Month';
+    return 'Day (Current)'; // Current Time view
+  };
 
   const CustomXAxisTick = ({ x, y, payload }: any) => {
-  if (!payload.value) return null;
-  
-  // Splits "Mon 27 Apr" into ["Mon", "27 Apr"]
-  const parts = payload.value.split(/ (.+)/);
-  const day = parts[0];
-  const date = parts[1];
+  if (!payload || !payload.value) return null;
 
+  // Handles "Sat 02 May", "01 Apr", or "May 2026"
+  const parts = payload.value.split(' ');
+
+  // CASE 1: Weekly labels ("Sat 02 May")
+  if (parts.length >= 3) {
+    return (
+      <g transform={`translate(${x},${y})`}>
+        <text x={0} y={0} dy={12} textAnchor="middle" fill="#4b5563" fontSize={10} fontWeight="bold">
+          <tspan x="0" dy="1.2em">{parts[0]}</tspan>
+          <tspan x="0" dy="1.2em" fill="#9ca3af" fontSize={9} fontWeight="normal">
+            {parts[1]} {parts[2]}
+          </tspan>
+        </text>
+      </g>
+    );
+  }
+
+  // CASE 2: Monthly labels ("01 Apr") OR Yearly labels ("May 2026")
   return (
     <g transform={`translate(${x},${y})`}>
       <text x={0} y={0} dy={12} textAnchor="middle" fill="#4b5563" fontSize={10} fontWeight="bold">
-        <tspan x="0" dy="1.2em">{day}</tspan>
-        <tspan x="0" dy="1.2em" fill="#374151" fontSize={9}>{date}</tspan>
+        <tspan x="0" dy="1.2em">{parts[0]}</tspan>
+        {parts[1] && (
+          <tspan x="0" dy="1.2em" fill="#9ca3af" fontSize={9} fontWeight="normal">
+            {parts[1]}
+          </tspan>
+        )}
       </text>
     </g>
   );
@@ -113,11 +149,39 @@ export default function ReimaginedAnalyticsPage() {
                     <h1 className="text-2xl font-black">Bullying Analytics</h1>
                     <p className="text-gray-500 text-sm">Real-time interaction sentiment analysis</p>
                 </div>
-                <div className="flex items-center gap-2 px-3 py-1.5 bg-[#121212] border border-gray-800 rounded-xl text-[10px] font-bold cursor-pointer">
-                    <Calendar size={14} />
-                    <span>Last 7 days</span>
-                    <ChevronDown size={14} />
-                </div>
+                
+                {/* --- MASTER FILTER DROPDOWN --- */}
+                <div className="relative" ref={dropdownRef}>
+  <button 
+    onClick={() => setIsOpen(!isOpen)}
+    className="flex items-center gap-2 px-4 py-2 bg-[#121212] border border-gray-800 rounded-xl text-[11px] font-bold hover:border-purple-500/50 transition-all min-w-[145px]"
+  >
+    <Calendar size={14} className="text-purple-400 shrink-0" />
+    <span className="flex-1 text-left">
+      {timeframe === '7D' ? 'Last Week' : 
+       timeframe === '1M' ? 'Last Month' : 
+       timeframe === '1Y' ? 'Last Year' : 'Current Week'}
+    </span>
+    <ChevronDown size={14} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+  </button>
+
+  {isOpen && (
+    <div className="absolute right-0 mt-2 w-full bg-[#121212] border border-gray-800 rounded-xl ovWWerflow-hidden shadow-2xl z-50">
+      {['Current', '7D', '1M', '1Y'].map((period) => (
+        <button
+          key={period}
+          onClick={() => { setTimeframe(period); setIsOpen(false); }}
+          className={`w-full px-4 py-2.5 text-left text-[11px] font-bold transition-colors hover:bg-white/5 
+            ${timeframe === period ? 'text-purple-400 bg-purple-500/5' : 'text-gray-400'}`}
+        >
+          {period === 'Current' ? 'Current Week' : 
+           period === '7D' ? 'Last Week' : 
+           period === '1M' ? 'Last Month' : 'Last Year'}
+        </button>
+      ))}
+    </div>
+  )}
+</div>
             </div>
 
             {/* 3. STAT GRID - Connected to dynamic stats */}
@@ -144,31 +208,12 @@ export default function ReimaginedAnalyticsPage() {
               />
             </div>
 
-            {/* NEW: GRAPH 1 - Toxic Comment Trend */}
-            <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6 shadow-[0_0_20px_rgba(182,32,196,0.05)]">
-              <div className="flex justify-between items-center mb-6">
-                <h3 className="text-sm font-bold flex items-center gap-2">
-                  <BarChart2 size={0} className="text-[#B620C4]" /> Toxic Comment Trend
-                </h3>
-                
-                {/* PILL FILTER */}
-                <div className="flex bg-black/40 p-1 rounded-full border border-white/5">
-                  {['7D', '1M', '1Y'].map((period) => (
-                    <button
-                      key={period}
-                      onClick={() => setTimeframe(period)}
-                      className={`px-3 py-1 rounded-full text-[10px] font-bold transition-all ${
-                        timeframe === period 
-                        ? 'bg-[#B620C4] text-white shadow-lg shadow-purple-500/20' 
-                        : 'text-gray-500 hover:text-gray-300'
-                      }`}
-                    >
-                      {period}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              
+            {/* CHART 1: LINE CHART */}
+            <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
+              <h3 className="text-sm font-bold flex items-center gap-2 mb-6 text-gray-300">
+                <BarChart2 size={0} className="text-[#B620C4]" /> 
+                Toxic Comment Trend ({timeframe})
+              </h3>
               <div className="h-[300px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={stats.lineChartData} margin={{ left: -20, right: 10 }}>
@@ -178,114 +223,46 @@ export default function ReimaginedAnalyticsPage() {
                         <stop offset="95%" stopColor="#B620C4" stopOpacity={0}/>
                       </linearGradient>
                     </defs>
-                    
-                    {/* Added Grid */}
-                    <CartesianGrid 
-                      strokeDasharray="3 3" 
-                      stroke="#ffffff" 
-                      strokeOpacity={0.1} // Increased visibility to 15%
-                      vertical={false}     
-                    />
-                    
+                    <CartesianGrid strokeDasharray="3 3" stroke="#ffffff" strokeOpacity={0.1} vertical={false} />
                     <XAxis 
                       dataKey="date" 
                       tick={<CustomXAxisTick />} 
-                      interval={0}
+                      interval={timeframe === '1M' ? 4 : 0}
                       height={60}
-                      fontSize={10} 
-                      tickLine={false} 
                       axisLine={false} 
-                      label={{ value: 'Time', position: 'insideBottom', offset: 0, fill: '#4b5563', fontSize: 10, fontWeight: 'bold' }}
+                      label={{ value: getAxisLabel(), position: 'insideBottom', offset: 0, fill: '#4b5563', fontSize: 10, fontWeight: 'bold' }}
                     />
-                    <YAxis 
-                      stroke="#4b5563" 
-                      fontSize={10} 
-                      tickLine={false} 
-                      axisLine={false} 
-                      allowDecimals={false}
-                      domain={[0, 'auto']} 
-                      tickCount={stats.toxicCount < 5 ? stats.toxicCount + 1 : 5}
-                      label={{ value: 'Comments', angle: -90, position: 'insideLeft', fill: '#4b5563', fontSize: 10, fontWeight: 'bold', offset: 10 }}
-                    />
-                    <Tooltip 
-                      contentStyle={{ backgroundColor: '#1a1a1a', border: '1px solid #374151', borderRadius: '12px' }}
-                      itemStyle={{ color: '#B620C4' }}
-                    />
-                    <Area 
-                      type="monotone" 
-                      dataKey="count" 
-                      stroke="#B620C4" 
-                      fillOpacity={1} 
-                      fill="url(#colorCount)" 
-                      strokeWidth={3}
-                      dot={{ r: 4, fill: '#B620C4', strokeWidth: 2, stroke: '#121212' }} // Added dots for better visual
-                      activeDot={{ r: 6, strokeWidth: 0 }}
-                    />
+                    <YAxis stroke="#4b5563" fontSize={10} axisLine={false} tickLine={false} allowDecimals={false} />
+                    <Tooltip contentStyle={{ backgroundColor: '#1a1a1a', border: '1px solid #374151', borderRadius: '12px' }} />
+                    <Area type="monotone" dataKey="count" stroke="#B620C4" fill="url(#colorCount)" strokeWidth={3} dot={{ r: 4, fill: '#B620C4' }} />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
             </section>
 
-            {/* NEW: GRAPH 2 - Cyberbullying Comments Category */}
-            <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6 shadow-[0_0_20px_rgba(182,32,196,0.05)]">
-  <div className="flex justify-between items-center mb-6">
-    <h3 className="text-sm font-bold">Cyberbullying Comments Category</h3>
-    
-    {/* PILL FILTER REPLICATED HERE */}
-    <div className="flex bg-black/40 p-1 rounded-full border border-white/5">
-      {['7D', '1M', '1Y'].map((period) => (
-        <button
-          key={period}
-          onClick={() => setTimeframe(period)}
-          className={`px-3 py-1 rounded-full text-[10px] font-bold transition-all ${
-            timeframe === period 
-            ? 'bg-[#B620C4] text-white shadow-lg' 
-            : 'text-gray-500'
-          }`}
-        >
-          {period}
-        </button>
-      ))}
-    </div>
-  </div>
+            {/* CHART 2: BAR CHART */}
+            <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
+              <h3 className="text-sm font-bold mb-6 text-gray-300">Toxicity Distribution by Category</h3>
               <div className="h-[300px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={stats.barChartData} margin={{ top: 20, right: 20, bottom: 40, left: -20 }}>
                     <defs>
-                      <linearGradient id="purpleBarGradientVertical" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#D436EF" stopOpacity={1} />
-                        <stop offset="100%" stopColor="#B620C4" stopOpacity={0.7} />
+                      <linearGradient id="barGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#D436EF" />
+                        <stop offset="100%" stopColor="#B620C4" />
                       </linearGradient>
-                      <filter id="purpleGlow"><feGaussianBlur stdDeviation="3" result="coloredBlur"/><feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
                     </defs>
-                    
-                  {/* Added Grid */}
-                    <CartesianGrid 
-                      strokeDasharray="3 3" 
-                      stroke="#ffffff" 
-                      strokeOpacity={0.1} // Increased visibility to 15%
-                      vertical={false}     
-                    />
-                    
+                    <CartesianGrid strokeDasharray="3 3" stroke="#ffffff" strokeOpacity={0.1} vertical={false} />
                     <XAxis 
                       dataKey="category" 
-                      stroke="#9ca3af" 
                       fontSize={10} 
-                      tickLine={false} 
                       axisLine={false}
-                      interval={0}
-                      label={{ value: 'Category', position: 'insideBottom', offset: -10, fill: '#4b5563', fontSize: 10, fontWeight: 'bold' }}
+                      tickLine={false}
+                      label={{ value: 'Category Type', position: 'insideBottom', offset: -10, fill: '#4b5563', fontSize: 10, fontWeight: 'bold' }}
                     />
-                    <YAxis 
-                      stroke="#4b5563" 
-                      fontSize={10} 
-                      tickLine={false} 
-                      axisLine={false} 
-                      allowDecimals={false}
-                      label={{ value: 'Count', angle: -90, position: 'insideLeft', offset: 10, fill: '#4b5563', fontSize: 10, fontWeight: 'bold' }}
-                    />
-                    <Tooltip cursor={{ fill: 'rgba(255,255,255,0.03)' }} contentStyle={{ backgroundColor: '#1a1a1a', border: 'none', borderRadius: '12px' }} />
-                    <Bar dataKey="count" fill="url(#purpleBarGradientVertical)" filter="url(#purpleGlow)" radius={[0, 0, 0, 0]} barSize={28} />
+                    <YAxis stroke="#4b5563" fontSize={10} axisLine={false} tickLine={false} allowDecimals={false} />
+                    <Tooltip cursor={{ fill: 'rgba(255,255,255,0.03)' }} contentStyle={{ backgroundColor: '#1a1a1a', border: 'none' }} />
+                    <Bar dataKey="count" fill="url(#barGrad)" barSize={28} radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
