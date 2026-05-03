@@ -14,6 +14,7 @@ export default function ReimaginedAnalyticsPage() {
   const [isOpen, setIsOpen] = useState(false);
   // FIX 1: Provide the HTML element type to the Ref
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const [focusedLine, setFocusedLine] = useState<any>('none');
   
   const [stats, setStats] = useState({
     posts: 0,
@@ -152,36 +153,36 @@ export default function ReimaginedAnalyticsPage() {
                 
                 {/* --- MASTER FILTER DROPDOWN --- */}
                 <div className="relative" ref={dropdownRef}>
-  <button 
-    onClick={() => setIsOpen(!isOpen)}
-    className="flex items-center gap-2 px-4 py-2 bg-[#121212] border border-gray-800 rounded-xl text-[11px] font-bold hover:border-purple-500/50 transition-all min-w-[145px]"
-  >
-    <Calendar size={14} className="text-purple-400 shrink-0" />
-    <span className="flex-1 text-left">
-      {timeframe === '7D' ? 'Last Week' : 
-       timeframe === '1M' ? 'Last Month' : 
-       timeframe === '1Y' ? 'Last Year' : 'Current Week'}
-    </span>
-    <ChevronDown size={14} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-  </button>
+                <button 
+                  onClick={() => setIsOpen(!isOpen)}
+                  className="flex items-center gap-2 px-4 py-2 bg-[#121212] border border-gray-800 rounded-xl text-[11px] font-bold hover:border-purple-500/50 transition-all min-w-[145px]"
+                >
+                  <Calendar size={14} className="text-purple-400 shrink-0" />
+                  <span className="flex-1 text-left">
+                    {timeframe === '7D' ? 'Last Week' : 
+                    timeframe === '1M' ? 'Last Month' : 
+                    timeframe === '1Y' ? 'Last Year' : 'Current Week'}
+                  </span>
+                  <ChevronDown size={14} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                </button>
 
-  {isOpen && (
-    <div className="absolute right-0 mt-2 w-full bg-[#121212] border border-gray-800 rounded-xl ovWWerflow-hidden shadow-2xl z-50">
-      {['Current', '7D', '1M', '1Y'].map((period) => (
-        <button
-          key={period}
-          onClick={() => { setTimeframe(period); setIsOpen(false); }}
-          className={`w-full px-4 py-2.5 text-left text-[11px] font-bold transition-colors hover:bg-white/5 
-            ${timeframe === period ? 'text-purple-400 bg-purple-500/5' : 'text-gray-400'}`}
-        >
-          {period === 'Current' ? 'Current Week' : 
-           period === '7D' ? 'Last Week' : 
-           period === '1M' ? 'Last Month' : 'Last Year'}
-        </button>
-      ))}
-    </div>
-  )}
-</div>
+                {isOpen && (
+                  <div className="absolute right-0 mt-2 w-full bg-[#121212] border border-gray-800 rounded-xl ovWWerflow-hidden shadow-2xl z-50">
+                    {['Current', '7D', '1M', '1Y'].map((period) => (
+                      <button
+                        key={period}
+                        onClick={() => { setTimeframe(period); setIsOpen(false); }}
+                        className={`w-full px-4 py-2.5 text-left text-[11px] font-bold transition-colors hover:bg-white/5 
+                          ${timeframe === period ? 'text-purple-400 bg-purple-500/5' : 'text-gray-400'}`}
+                      >
+                        {period === 'Current' ? 'Current Week' : 
+                        period === '7D' ? 'Last Week' : 
+                        period === '1M' ? 'Last Month' : 'Last Year'}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* 3. STAT GRID - Connected to dynamic stats */}
@@ -208,79 +209,124 @@ export default function ReimaginedAnalyticsPage() {
               />
             </div>
 
-            {/* CHART 1: LINE CHART */}
+            {/* CHART 1: INTERACTIVE LINE CHART */}
             <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
               <h3 className="text-sm font-bold flex items-center gap-2 mb-6 text-gray-300">
                 <BarChart2 size={0} className="text-[#B620C4]" /> 
-                Safe and Toxic Comment Trend ({timeframe})
+                Trend of Safe and Toxic Comments ({timeframe === 'ALL' ? 'Current Week' : timeframe})
               </h3>
               <div className="h-[300px] w-full">
-  <ResponsiveContainer width="100%" height="100%">
-    <AreaChart data={stats.lineChartData} margin={{ left: -20, right: 10 }}>
-      <defs>
-        {/* Pink/Purple for Toxic */}
-        <linearGradient id="colorToxic" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="5%" stopColor="#B620C4" stopOpacity={0.3}/>
-          <stop offset="95%" stopColor="#B620C4" stopOpacity={0}/>
-        </linearGradient>
-        {/* Green for Safe */}
-        <linearGradient id="colorSafe" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="5%" stopColor="#10b981" stopOpacity={0.3}/>
-          <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
-        </linearGradient>
-      </defs>
-      
-      <CartesianGrid strokeDasharray="3 3" stroke="#ffffff" strokeOpacity={0.1} vertical={false} />
-      
-      <XAxis 
-        dataKey="date" 
-        tick={<CustomXAxisTick />} 
-        interval={timeframe === '1M' ? 4 : 0}
-        height={60}
-        axisLine={false} 
-        tickLine={false}
-        label={{ value: getAxisLabel(), position: 'insideBottom', offset: 0, fill: '#4b5563', fontSize: 10, fontWeight: 'bold' }}
-      />
-      
-      <YAxis stroke="#4b5563" fontSize={10} axisLine={false} tickLine={false} allowDecimals={false} />
-      
-      <Tooltip 
-        contentStyle={{ backgroundColor: '#1a1a1a', border: '1px solid #374151', borderRadius: '12px' }} 
-        itemStyle={{ fontSize: '10px' }}
-      />
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={stats.lineChartData} margin={{ left: -20, right: 10 }}>
+                    <defs>
+                      <linearGradient id="colorToxic" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#B620C4" stopOpacity={0.3}/>
+                        <stop offset="95%" stopColor="#B620C4" stopOpacity={0}/>
+                      </linearGradient>
+                      <linearGradient id="colorSafe" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#10b981" stopOpacity={0.3}/>
+                        <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
+                      </linearGradient>
+                    </defs>
+                    
+                    <CartesianGrid strokeDasharray="3 3" stroke="#ffffff" strokeOpacity={0.1} vertical={false} />
+                    
+                    <XAxis 
+                      dataKey="date" 
+                      tick={<CustomXAxisTick />} 
+                      interval={timeframe === '1M' ? 4 : 0}
+                      height={60}
+                      axisLine={false} 
+                      tickLine={false}
+                    />
+                    
+                    <YAxis stroke="#4b5563" fontSize={10} axisLine={false} tickLine={false} allowDecimals={false} />
+                    
+                    <Tooltip 
+                      contentStyle={{ backgroundColor: '#1a1a1a', border: '1px solid #374151', borderRadius: '12px' }} 
+                      itemStyle={{ fontSize: '10px' }}
+                    />
 
-      {/* ADDED LEGEND */}
-      <Legend 
-        verticalAlign="top" 
-        align="right" 
-        height={36} 
-        iconType="circle"
-        formatter={(value) => <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">{value}</span>}
-      />
+                    <Legend 
+                      verticalAlign="top" 
+                      align="right" 
+                      height={36} 
+                      iconType="circle"
+                      // This is the interactive part:
+                      onClick={(e) => {
+                        const clickedKey = e.dataKey as 'safe' | 'toxic';
+                        setFocusedLine((prev: any) => prev === clickedKey ? 'none' : clickedKey)
+                      }}
+                      style={{ cursor: 'pointer' }}
+                      formatter={(value, entry) => (
+                        <span style={{ 
+                          fontSize: '10px', 
+                          fontWeight: 'bold', 
+                          color: focusedLine === 'none' || focusedLine === entry.dataKey ? '#9ca3af' : '#4b5563',
+                          textDecoration: focusedLine === entry.dataKey ? 'underline' : 'none'
+                        }} className="uppercase tracking-wider">
+                          {value}
+                        </span>
+                      )}
+                    />
 
-      {/* RENDER BOTH LINES */}
-      <Area 
-        type="monotone" 
-        dataKey="safe" 
-        stroke="#10b981" 
-        fill="url(#colorSafe)" 
-        strokeWidth={3} 
-        dot={{ r: 3, fill: '#10b981' }} 
-        name="Safe Comments"
-      />
+                    {/* Dynamic Rendering Order: The focused line is rendered last */}
+                    
+                    {(focusedLine === 'none' || focusedLine === 'toxic') && (
+                      <Area 
+                        type="monotone" 
+                        dataKey="safe" 
+                        stroke="#10b981" 
+                        fill="url(#colorSafe)" 
+                        strokeWidth={focusedLine === 'safe' ? 5 : 3} 
+                        strokeOpacity={focusedLine === 'toxic' ? 0.2 : 1}
+                        fillOpacity={focusedLine === 'toxic' ? 0.1 : 1}
+                        dot={{ r: 3, fill: '#10b981', opacity: focusedLine === 'toxic' ? 0.2 : 1 }} 
+                        name="Safe Comments" 
+                      />
+                    )}
 
-      <Area 
-        type="monotone" 
-        dataKey="toxic" 
-        stroke="#B620C4" 
-        fill="url(#colorToxic)" 
-        strokeWidth={3} 
-        dot={{ r: 3, fill: '#B620C4' }} 
-        name="Toxic Comments"
-      />
-    </AreaChart>
-  </ResponsiveContainer>
-</div>
+                    {(focusedLine === 'none' || focusedLine === 'safe') && (
+                      <Area 
+                        type="monotone" 
+                        dataKey="toxic" 
+                        stroke="#B620C4" 
+                        fill="url(#colorToxic)" 
+                        strokeWidth={focusedLine === 'toxic' ? 5 : 3} 
+                        strokeOpacity={focusedLine === 'safe' ? 0.2 : 1}
+                        fillOpacity={focusedLine === 'safe' ? 0.1 : 1}
+                        dot={{ r: 3, fill: '#B620C4', opacity: focusedLine === 'safe' ? 0.2 : 1 }} 
+                        name="Toxic Comments" 
+                      />
+                    )}
+
+                    {/* Finally, render the focused one last so it's on top */}
+                    {focusedLine === 'safe' && (
+                      <Area 
+                        type="monotone" 
+                        dataKey="safe" 
+                        stroke="#10b981" 
+                        fill="url(#colorSafe)" 
+                        strokeWidth={5} 
+                        dot={{ r: 4, fill: '#10b981' }} 
+                        name="Safe Comments" 
+                      />
+                    )}
+                    {focusedLine === 'toxic' && (
+                      <Area 
+                        type="monotone" 
+                        dataKey="toxic" 
+                        stroke="#B620C4" 
+                        fill="url(#colorToxic)" 
+                        strokeWidth={5} 
+                        dot={{ r: 4, fill: '#B620C4' }} 
+                        name="Toxic Comments" 
+                      />
+                    )}
+
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
             </section>
 
             {/* CHART 2: BAR CHART */}
