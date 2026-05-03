@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
       startDate.setDate(now.getDate() - 13); 
       endDate.setDate(now.getDate() - 7);
     } else if (period === '1M') {
-      // PREVIOUS MONTH (Full April)
+      // PREVIOUS MONTH
       startDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
       endDate = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
     } else if (period === '1Y') {
@@ -57,59 +57,51 @@ export async function GET(req: NextRequest) {
       .select('*', { count: 'exact', head: true })
       .eq('author_id', userId);
 
-    // 2. Trend Logic (Restructured for Full Month)
+    // 2. Trend Logic (Updated for Dual-Line: Safe vs Toxic)
     const lineChartData = [];
 
     if (period === '1M') {
-      // Logic for showing EVERY day of the previous month
-      const daysInMonth = endDate.getDate(); // Last day of previous month
+      const daysInMonth = endDate.getDate(); 
       for (let i = 1; i <= daysInMonth; i++) {
         const d = new Date(startDate.getFullYear(), startDate.getMonth(), i);
-        const label = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year:'numeric' });
+        const label = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 
-        const count = commentsData?.filter(c => {
-          const cDate = new Date(c.created_at);
-          return cDate.toDateString() === d.toDateString() && 
-                 c.toxicity_score !== null && Number(c.toxicity_score) >= 0.61;
-        }).length || 0;
+        const toxic = commentsData?.filter(c => new Date(c.created_at).toDateString() === d.toDateString() && Number(c.toxicity_score) >= 0.61).length || 0;
+        const safe = commentsData?.filter(c => new Date(c.created_at).toDateString() === d.toDateString() && Number(c.toxicity_score) <= 0.30).length || 0;
 
-        lineChartData.push({ date: label, count });
+        lineChartData.push({ date: label, toxic, safe });
       }
     } else if (period === '1Y') {
-      // --- BRANCH 2: YEAR (Show 12 months with Year label) ---
       for (let i = 11; i >= 0; i--) {
         const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-        // This label matches your page.tsx logic: "May 2026"
         const label = d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
 
-        const count = commentsData?.filter(c => {
+        const toxic = commentsData?.filter(c => {
           const cDate = new Date(c.created_at);
-          return cDate.getMonth() === d.getMonth() && 
-                 cDate.getFullYear() === d.getFullYear() && 
-                 c.toxicity_score !== null && Number(c.toxicity_score) >= 0.61;
+          return cDate.getMonth() === d.getMonth() && cDate.getFullYear() === d.getFullYear() && Number(c.toxicity_score) >= 0.61;
         }).length || 0;
 
-        lineChartData.push({ date: label, count });
+        const safe = commentsData?.filter(c => {
+          const cDate = new Date(c.created_at);
+          return cDate.getMonth() === d.getMonth() && cDate.getFullYear() === d.getFullYear() && Number(c.toxicity_score) <= 0.30;
+        }).length || 0;
+
+        lineChartData.push({ date: label, toxic, safe });
       }
     } else {
-      // --- BRANCH 3: WEEKLY (7D or Default) ---
       for (let i = 6; i >= 0; i--) {
         const d = new Date(endDate);
         d.setDate(endDate.getDate() - i);
-        
         const label = d.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' });
 
-        const count = commentsData?.filter(c => {
-          const cDate = new Date(c.created_at);
-          return cDate.toDateString() === d.toDateString() && 
-                 c.toxicity_score !== null && Number(c.toxicity_score) >= 0.61;
-        }).length || 0;
+        const toxic = commentsData?.filter(c => new Date(c.created_at).toDateString() === d.toDateString() && Number(c.toxicity_score) >= 0.61).length || 0;
+        const safe = commentsData?.filter(c => new Date(c.created_at).toDateString() === d.toDateString() && Number(c.toxicity_score) <= 0.30).length || 0;
 
-        lineChartData.push({ date: label, count });
+        lineChartData.push({ date: label, toxic, safe });
       }
     }
 
-    // 3. Categories & Metrics (Calculated from the fetched window)
+    // 3. Categories & Metrics
     const categoryDefinition = [
       { label: "Threat", dbKey: "THREAT" }, { label: "Insult", dbKey: "INSULT" },
       { label: "Curse", dbKey: "CURSE" }, { label: "Exclusion", dbKey: "EXCLUSION" },
@@ -122,18 +114,18 @@ export async function GET(req: NextRequest) {
       count: commentsData?.filter(c => c.toxicity_category?.toUpperCase() === cat.dbKey).length || 0
     }));
 
-    const safeComments = commentsData?.filter(c => c.toxicity_score !== null && Number(c.toxicity_score) <= 0.30) || [];
-    const toxicComments = commentsData?.filter(c => c.toxicity_score !== null && Number(c.toxicity_score) >= 0.61) || [];
-    const constructiveComments = commentsData?.filter(c => Number(c.toxicity_score) > 0.30 && Number(c.toxicity_score) < 0.61) || [];
+    const totalSafe = commentsData?.filter(c => c.toxicity_score !== null && Number(c.toxicity_score) <= 0.30).length || 0;
+    const totalToxic = commentsData?.filter(c => c.toxicity_score !== null && Number(c.toxicity_score) >= 0.61).length || 0;
+    const totalConstructive = commentsData?.filter(c => Number(c.toxicity_score) > 0.30 && Number(c.toxicity_score) < 0.61).length || 0;
 
     return NextResponse.json({
       posts: postCount || 0,
       comments: commentsData?.length || 0,
-      safePercent: commentsData?.length ? Math.round((safeComments.length / commentsData.length) * 100) : 100,
-      safeCount: safeComments.length,
-      toxicCount: toxicComments.length,
-      supportive: safeComments.length,
-      constructive: constructiveComments.length,
+      safePercent: commentsData?.length ? Math.round((totalSafe / commentsData.length) * 100) : 100,
+      safeCount: totalSafe,
+      toxicCount: totalToxic,
+      supportive: totalSafe,
+      constructive: totalConstructive,
       lineChartData,
       barChartData
     });

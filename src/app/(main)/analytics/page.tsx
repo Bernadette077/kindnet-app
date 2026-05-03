@@ -6,7 +6,7 @@ import {
   ChevronDown, Calendar, ArrowUpRight, BarChart2  
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, 
-  ResponsiveContainer, BarChart, Bar } from 'recharts';
+  ResponsiveContainer, BarChart, Bar, Legend } from 'recharts';
 
 export default function ReimaginedAnalyticsPage() {
   const [activeTab, setActiveTab] = useState('victim');
@@ -212,32 +212,75 @@ export default function ReimaginedAnalyticsPage() {
             <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
               <h3 className="text-sm font-bold flex items-center gap-2 mb-6 text-gray-300">
                 <BarChart2 size={0} className="text-[#B620C4]" /> 
-                Toxic Comment Trend ({timeframe})
+                Safe and Toxic Comment Trend ({timeframe})
               </h3>
               <div className="h-[300px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={stats.lineChartData} margin={{ left: -20, right: 10 }}>
-                    <defs>
-                      <linearGradient id="colorCount" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#B620C4" stopOpacity={0.3}/>
-                        <stop offset="95%" stopColor="#B620C4" stopOpacity={0}/>
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#ffffff" strokeOpacity={0.1} vertical={false} />
-                    <XAxis 
-                      dataKey="date" 
-                      tick={<CustomXAxisTick />} 
-                      interval={timeframe === '1M' ? 4 : 0}
-                      height={60}
-                      axisLine={false} 
-                      label={{ value: getAxisLabel(), position: 'insideBottom', offset: 0, fill: '#4b5563', fontSize: 10, fontWeight: 'bold' }}
-                    />
-                    <YAxis stroke="#4b5563" fontSize={10} axisLine={false} tickLine={false} allowDecimals={false} />
-                    <Tooltip contentStyle={{ backgroundColor: '#1a1a1a', border: '1px solid #374151', borderRadius: '12px' }} />
-                    <Area type="monotone" dataKey="count" stroke="#B620C4" fill="url(#colorCount)" strokeWidth={3} dot={{ r: 4, fill: '#B620C4' }} />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
+  <ResponsiveContainer width="100%" height="100%">
+    <AreaChart data={stats.lineChartData} margin={{ left: -20, right: 10 }}>
+      <defs>
+        {/* Pink/Purple for Toxic */}
+        <linearGradient id="colorToxic" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="5%" stopColor="#B620C4" stopOpacity={0.3}/>
+          <stop offset="95%" stopColor="#B620C4" stopOpacity={0}/>
+        </linearGradient>
+        {/* Green for Safe */}
+        <linearGradient id="colorSafe" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="5%" stopColor="#10b981" stopOpacity={0.3}/>
+          <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
+        </linearGradient>
+      </defs>
+      
+      <CartesianGrid strokeDasharray="3 3" stroke="#ffffff" strokeOpacity={0.1} vertical={false} />
+      
+      <XAxis 
+        dataKey="date" 
+        tick={<CustomXAxisTick />} 
+        interval={timeframe === '1M' ? 4 : 0}
+        height={60}
+        axisLine={false} 
+        tickLine={false}
+        label={{ value: getAxisLabel(), position: 'insideBottom', offset: 0, fill: '#4b5563', fontSize: 10, fontWeight: 'bold' }}
+      />
+      
+      <YAxis stroke="#4b5563" fontSize={10} axisLine={false} tickLine={false} allowDecimals={false} />
+      
+      <Tooltip 
+        contentStyle={{ backgroundColor: '#1a1a1a', border: '1px solid #374151', borderRadius: '12px' }} 
+        itemStyle={{ fontSize: '10px' }}
+      />
+
+      {/* ADDED LEGEND */}
+      <Legend 
+        verticalAlign="top" 
+        align="right" 
+        height={36} 
+        iconType="circle"
+        formatter={(value) => <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">{value}</span>}
+      />
+
+      {/* RENDER BOTH LINES */}
+      <Area 
+        type="monotone" 
+        dataKey="safe" 
+        stroke="#10b981" 
+        fill="url(#colorSafe)" 
+        strokeWidth={3} 
+        dot={{ r: 3, fill: '#10b981' }} 
+        name="Safe Comments"
+      />
+
+      <Area 
+        type="monotone" 
+        dataKey="toxic" 
+        stroke="#B620C4" 
+        fill="url(#colorToxic)" 
+        strokeWidth={3} 
+        dot={{ r: 3, fill: '#B620C4' }} 
+        name="Toxic Comments"
+      />
+    </AreaChart>
+  </ResponsiveContainer>
+</div>
             </section>
 
             {/* CHART 2: BAR CHART */}
