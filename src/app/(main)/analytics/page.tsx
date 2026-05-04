@@ -30,7 +30,8 @@ import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
 };
 
 export default function ReimaginedAnalyticsPage() {
-  const [activeTab, setActiveTab] = useState('victim');
+  const [activeTab, setActiveTab] = useState('overview');
+  const [tendencyView, setTendencyView] = useState('victim');
   const [timeframe, setTimeframe] = useState('ALL');
   const [isOpen, setIsOpen] = useState(false);
   // FIX 1: Provide the HTML element type to the Ref
@@ -56,26 +57,26 @@ export default function ReimaginedAnalyticsPage() {
   });
 
   const [expandedPost, setExpandedPost] = useState<string | null>(null);
-  const currentPosts = activeTab === 'victim' ? stats.victimPosts : stats.bullyPosts;
 
   // --- DYNAMIC NEEDLE LOGIC ---
   // We map the 0.0 - 1.0 ratio to -90deg (Safe) to +90deg (Toxic)
+  const currentScore = tendencyView === 'victim' ? stats.victimScore : stats.bullyScore;
+  const currentPosts = tendencyView === 'victim' ? stats.victimPosts : stats.bullyPosts;
+  const currentRadar = tendencyView === 'victim' ? stats.victimRadar : stats.bullyRadar;
+
   const scoreToRotate = (score: number) => {
-    const normalized = Math.min(Math.max(score, 0), 1); // Clamp between 0 and 1
+    const normalized = Math.min(Math.max(score, 0), 1);
     return (normalized * 180) - 90;
   };
-
-  const currentScore = activeTab === 'victim' ? stats.victimScore : stats.bullyScore;
   const needleRotation = scoreToRotate(currentScore);
 
   // Dynamic Text for the Gauge
   const getStatusText = () => {
-    if (currentScore < 0.1) return { label: 'Healthy', color: 'text-green-400', desc: activeTab === 'victim' ? "Incoming toxicity is negligible." : "Your interactions are exemplary." };
-    if (currentScore < 0.3) return { label: 'Low', color: 'text-teal-400', desc: activeTab === 'victim' ? "Occasional negative comments detected." : "Occasional flagged comments." };
-    if (currentScore < 0.6) return { label: 'Medium', color: 'text-yellow-500', desc: activeTab === 'victim' ? "You are receiving significant bullying." : "You have frequent flagged interactions." };
-    return { label: 'High', color: 'text-red-500', desc: activeTab === 'victim' ? "Urgent: High volume of attacks detected." : "Alert: Aggressive behavior detected." };
+    if (currentScore < 0.1) return { label: 'Healthy', color: 'text-green-400', desc: tendencyView === 'victim' ? "Incoming toxicity is negligible." : "Your interactions are exemplary." };
+    if (currentScore < 0.3) return { label: 'Low', color: 'text-teal-400', desc: tendencyView === 'victim' ? "Occasional negative comments detected." : "Occasional flagged comments." };
+    if (currentScore < 0.6) return { label: 'Medium', color: 'text-yellow-500', desc: tendencyView === 'victim' ? "You are receiving significant bullying." : "You have frequent flagged interactions." };
+    return { label: 'High', color: 'text-red-500', desc: tendencyView === 'victim' ? "Urgent: High volume of attacks detected." : "Alert: Aggressive behavior detected." };
   };
-
   const status = getStatusText();
 
   // 1. Data Fetching Effect
@@ -164,15 +165,10 @@ const getDateRangeLabel = () => {
     const firstEntry = stats.lineChartData[0] as any;
     const lastEntry = stats.lineChartData[stats.lineChartData.length - 1] as any;
     
-    // Check if the timeframe is '1Y' (Last Year)
-    // If it's yearly, we keep the Month Year format (e.g., Jun 2025 - May 2026)
     if (timeframe === '1Y') {
         return `${firstEntry.date} - ${lastEntry.date}`;
     }
 
-    // For 7D (Last Week) or 1M (Last Month), we want to show the full date including the day
-    // Labels look like "Tue 28 Apr" or "01 Apr 2026"
-    // We just return the full string but maybe strip the weekday for the Weekly view if you prefer
     const formatLabel = (dateStr: string) => {
         const parts = dateStr.split(' ');
         // If it starts with a weekday (e.g., "Tue 28 Apr"), remove the weekday
@@ -230,13 +226,54 @@ const getDateRangeLabel = () => {
 
           {/* MIDDLE COLUMN: ANALYTICS CARDS & CHARTS */}
           <main className="w-full max-w-[650px] space-y-6">
+
             <div className="flex justify-between items-end mb-2">
                 <div>
                     <h1 className="text-2xl font-black">Bullying Analytics</h1>
                     <p className="text-gray-500 text-sm">Real-time interaction sentiment analysis</p>
                 </div>
-                
-                {/* --- MASTER FILTER DROPDOWN --- */}
+
+                {/* PILL TAB SWITCHER (OVERVIEW | TENDENCY) */}
+                <div className="flex p-1 bg-[#121212]/80 backdrop-blur-md rounded-xl border border-white/5 shadow-xl">
+                  {['overview', 'tendency'].map((tab) => (
+                    <button
+                      key={tab}
+                      onClick={() => setActiveTab(tab)}
+                      className={`px-4 py-1.5 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all duration-300 ${
+                        activeTab === tab ? 'bg-[#B620C4] text-white shadow-lg' : 'text-gray-500 hover:text-gray-300'
+                      }`}
+                    >
+                      {tab}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+            {/* 3. STAT GRID - Connected to dynamic stats */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <StatCard 
+                icon={<FileText size={18} className="text-blue-400" />} 
+                label="Total Posts" 
+                value={(stats?.posts ?? 0).toString()} 
+              />
+              <StatCard 
+                icon={<MessageCircle size={18} className="text-teal-400" />} 
+                label="Total Comments" 
+                value={(stats?.comments ?? 0).toString()} 
+              />
+              <StatCard 
+                icon={<ShieldCheck size={18} className="text-green-400" />} 
+                label="Safe Comments" 
+                value={(stats?.safeCount ?? 0).toString()} 
+              />
+              <StatCard 
+                icon={<AlertTriangle size={18} className="text-[#B620C4]" />} 
+                label="Cyberbullying Comments" 
+                value={(stats?.toxicCount ?? 0).toString()} 
+              />
+            </div>
+
+            {/* --- MASTER FILTER DROPDOWN --- */}
                 <div className="relative" ref={dropdownRef}>
                   <button 
                     onClick={() => setIsOpen(!isOpen)}
@@ -272,221 +309,199 @@ const getDateRangeLabel = () => {
                     </div>
                   )}
                 </div>
-              </div>
 
-            {/* 3. STAT GRID - Connected to dynamic stats */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <StatCard 
-                icon={<FileText size={18} className="text-blue-400" />} 
-                label="Total Posts" 
-                value={(stats?.posts ?? 0).toString()} 
-              />
-              <StatCard 
-                icon={<MessageCircle size={18} className="text-teal-400" />} 
-                label="Total Comments" 
-                value={(stats?.comments ?? 0).toString()} 
-              />
-              <StatCard 
-                icon={<ShieldCheck size={18} className="text-green-400" />} 
-                label="Safe Comments" 
-                value={(stats?.safeCount ?? 0).toString()} 
-              />
-              <StatCard 
-                icon={<AlertTriangle size={18} className="text-[#B620C4]" />} 
-                label="Cyberbullying Comments" 
-                value={(stats?.toxicCount ?? 0).toString()} 
-              />
-            </div>
-
-            {/* CHART 1: INTERACTIVE LINE CHART */}
-            <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
-            <div className="mb-6">
-              <h3 className="text-sm font-bold flex items-center gap-2 text-gray-300">
-                
-                Safe and Cyberbullying Comments
-              </h3>
-              <p className="text-[10px] text-gray-500 font-medium mt-1">
-                {timeframe === '7D' ? 'Last Week' : 
-                timeframe === '1M' ? 'Last Month' : 
-                timeframe === '1Y' ? 'Last Year' : 'Current Week'}: {getDateRangeLabel()}
-              </p>
-            </div>
-              {/* <h3 className="text-sm font-bold flex items-center gap-2 mb-6 text-gray-300">
-                <BarChart2 size={0} className="text-[#B620C4]" /> 
-                Safe and Cyberbullying Comments ({
-                  timeframe === '7D' ? 'Last Week' : 
-                  timeframe === '1M' ? 'Last Month' : 
-                  timeframe === '1Y' ? 'Last Year' : 'Current Week'
-                })
-              </h3> */}
-              <div className="h-[300px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={stats.lineChartData} margin={{ left: -20, right: 10 }}>
-                    <defs>
-                      <linearGradient id="colorToxic" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#B620C4" stopOpacity={0.3}/>
-                        <stop offset="95%" stopColor="#B620C4" stopOpacity={0}/>
-                      </linearGradient>
-                      <linearGradient id="colorSafe" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#10b981" stopOpacity={0.3}/>
-                        <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
-                      </linearGradient>
-                    </defs>
+            {/* --- OVERVIEW TAB --- */}
+            {activeTab === 'overview' && (
+              <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
+                {/* CHART 1: INTERACTIVE LINE CHART */}
+                <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
+                <div className="mb-6">
+                  <h3 className="text-sm font-bold flex items-center gap-2 text-gray-300">
                     
-                    <CartesianGrid strokeDasharray="3 3" stroke="#ffffff" strokeOpacity={0.1} vertical={false} />
-                    
-                    <XAxis 
-                      dataKey="date" 
-                      tick={<CustomXAxisTick />} 
-                      interval={timeframe === '1M' ? 4 : 0}
-                      height={60}
-                      axisLine={false} 
-                      tickLine={false}
-                    />
-                    
-                    <YAxis stroke="#4b5563" fontSize={10} axisLine={false} tickLine={false} allowDecimals={false} />
-                    
-                    <Tooltip 
-                      contentStyle={{ backgroundColor: '#1a1a1a', border: '1px solid #374151', borderRadius: '12px' }} 
-                      itemStyle={{ fontSize: '10px' }}
-                    />
-
-                    <Legend 
-                      verticalAlign="top" 
-                      align="right" 
-                      height={36} 
-                      iconType="circle"
-                      // This is the interactive part:
-                      onClick={(e) => {
-                        const clickedKey = e.dataKey as 'safe' | 'toxic';
-                        setFocusedLine((prev: any) => prev === clickedKey ? 'none' : clickedKey)
-                      }}
-                      style={{ cursor: 'pointer' }}
-                      formatter={(value, entry) => (
-                        <span style={{ 
-                          fontSize: '10px', 
-                          fontWeight: 'bold', 
-                          color: focusedLine === 'none' || focusedLine === entry.dataKey ? '#9ca3af' : '#4b5563',
-                          textDecoration: focusedLine === entry.dataKey ? 'underline' : 'none'
-                        }} className="uppercase tracking-wider">
-                          {value}
-                        </span>
-                      )}
-                    />
-
-                    {/* Dynamic Rendering Order: The focused line is rendered last */}
-                    
-                    {(focusedLine === 'none' || focusedLine === 'toxic') && (
-                      <Area 
-                        type="monotone" 
-                        dataKey="safe" 
-                        stroke="#10b981" 
-                        fill="url(#colorSafe)" 
-                        strokeWidth={focusedLine === 'safe' ? 5 : 3} 
-                        strokeOpacity={focusedLine === 'toxic' ? 0.2 : 1}
-                        fillOpacity={focusedLine === 'toxic' ? 0.1 : 1}
-                        dot={{ r: 3, fill: '#10b981', opacity: focusedLine === 'toxic' ? 0.2 : 1 }} 
-                        name="Safe Comments" 
-                      />
-                    )}
-
-                    {(focusedLine === 'none' || focusedLine === 'safe') && (
-                      <Area 
-                        type="monotone" 
-                        dataKey="toxic" 
-                        stroke="#B620C4" 
-                        fill="url(#colorToxic)" 
-                        strokeWidth={focusedLine === 'toxic' ? 5 : 3} 
-                        strokeOpacity={focusedLine === 'safe' ? 0.2 : 1}
-                        fillOpacity={focusedLine === 'safe' ? 0.1 : 1}
-                        dot={{ r: 3, fill: '#B620C4', opacity: focusedLine === 'safe' ? 0.2 : 1 }} 
-                        name="Cyberbullying Comments" 
-                      />
-                    )}
-
-                    {/* Finally, render the focused one last so it's on top */}
-                    {focusedLine === 'safe' && (
-                      <Area 
-                        type="monotone" 
-                        dataKey="safe" 
-                        stroke="#10b981" 
-                        fill="url(#colorSafe)" 
-                        strokeWidth={5} 
-                        dot={{ r: 4, fill: '#10b981' }} 
-                        name="Safe Comments" 
-                      />
-                    )}
-                    {focusedLine === 'toxic' && (
-                      <Area 
-                        type="monotone" 
-                        dataKey="toxic" 
-                        stroke="#B620C4" 
-                        fill="url(#colorToxic)" 
-                        strokeWidth={5} 
-                        dot={{ r: 4, fill: '#B620C4' }} 
-                        name="Cyberbullying Comments" 
-                      />
-                    )}
-
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </section>
-
-            {/* CHART 2: BAR CHART */}
-            <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
-              <div className="mb-6">
-                <h3 className="text-sm font-bold text-gray-300">
-                  Comments by Cyberbullying Category
-                </h3>
-                <p className="text-[10px] text-gray-500 font-medium mt-1">
-                  {timeframe === '7D' ? 'Last Week' : 
-                  timeframe === '1M' ? 'Last Month' : 
-                  timeframe === '1Y' ? 'Last Year' : 'Current Week'}: {getDateRangeLabel()}
-                </p>
-              </div>
-              <div className="h-[300px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={stats.barChartData} margin={{ top: 20, right: 20, bottom: 10, left: -20 }}>
-                    <defs>
-                      {/* TOXIC */}
-                      <linearGradient id="barGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#D436EF" />
-                        <stop offset="100%" stopColor="#B620C4" />
-                      </linearGradient>
-                      {/* NEUTRAL */}
-                      <linearGradient id="neutralGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#10b981" />
-                        <stop offset="100%" stopColor="#10b981" />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#ffffff" strokeOpacity={0.1} vertical={false} />
-                    <XAxis 
-                      dataKey="category" 
-                      fontSize={10} 
-                      axisLine={false}
-                      tickLine={false}
-                      // label={{ value: 'Category Type', position: 'insideBottom', offset: -10, fill: '#4b5563', fontSize: 10, fontWeight: 'bold' }}
-                    />
-                    <YAxis stroke="#4b5563" fontSize={10} axisLine={false} tickLine={false} allowDecimals={false} />
-                    <Tooltip 
-                      cursor={{ fill: 'rgba(255,255,255,0.03)' }} 
-                      content={<CustomBarTooltip />} 
-                    />
-                    <Bar dataKey="count" barSize={28} radius={[4, 4, 0, 0]}>
-                      {stats.barChartData.map((entry: any, index: number) => (
-                        <Cell 
-                          key={`cell-${index}`} 
-                          fill={entry.category === 'Neutral' ? 'url(#neutralGrad)' : 'url(#barGrad)'} 
+                    Safe and Cyberbullying Comments
+                  </h3>
+                  <p className="text-[10px] text-gray-500 font-medium mt-1">
+                    {timeframe === '7D' ? 'Last Week' : 
+                    timeframe === '1M' ? 'Last Month' : 
+                    timeframe === '1Y' ? 'Last Year' : 'Current Week'}: {getDateRangeLabel()}
+                  </p>
+                </div>
+                  {/* <h3 className="text-sm font-bold flex items-center gap-2 mb-6 text-gray-300">
+                    <BarChart2 size={0} className="text-[#B620C4]" /> 
+                    Safe and Cyberbullying Comments ({
+                      timeframe === '7D' ? 'Last Week' : 
+                      timeframe === '1M' ? 'Last Month' : 
+                      timeframe === '1Y' ? 'Last Year' : 'Current Week'
+                    })
+                  </h3> */}
+                  <div className="h-[300px] w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={stats.lineChartData} margin={{ left: -20, right: 10 }}>
+                        <defs>
+                          <linearGradient id="colorToxic" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#B620C4" stopOpacity={0.3}/>
+                            <stop offset="95%" stopColor="#B620C4" stopOpacity={0}/>
+                          </linearGradient>
+                          <linearGradient id="colorSafe" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#10b981" stopOpacity={0.3}/>
+                            <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
+                          </linearGradient>
+                        </defs>
+                        
+                        <CartesianGrid strokeDasharray="3 3" stroke="#ffffff" strokeOpacity={0.1} vertical={false} />
+                        
+                        <XAxis 
+                          dataKey="date" 
+                          tick={<CustomXAxisTick />} 
+                          interval={timeframe === '1M' ? 4 : 0}
+                          height={60}
+                          axisLine={false} 
+                          tickLine={false}
                         />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </section>
+                        
+                        <YAxis stroke="#4b5563" fontSize={10} axisLine={false} tickLine={false} allowDecimals={false} />
+                        
+                        <Tooltip 
+                          contentStyle={{ backgroundColor: '#1a1a1a', border: '1px solid #374151', borderRadius: '12px' }} 
+                          itemStyle={{ fontSize: '10px' }}
+                        />
 
-            {/* 4. DISTRIBUTION SECTION - Connected to dynamic calculations */}
+                        <Legend 
+                          verticalAlign="top" 
+                          align="right" 
+                          height={36} 
+                          iconType="circle"
+                          // This is the interactive part:
+                          onClick={(e) => {
+                            const clickedKey = e.dataKey as 'safe' | 'toxic';
+                            setFocusedLine((prev: any) => prev === clickedKey ? 'none' : clickedKey)
+                          }}
+                          style={{ cursor: 'pointer' }}
+                          formatter={(value, entry) => (
+                            <span style={{ 
+                              fontSize: '10px', 
+                              fontWeight: 'bold', 
+                              color: focusedLine === 'none' || focusedLine === entry.dataKey ? '#9ca3af' : '#4b5563',
+                              textDecoration: focusedLine === entry.dataKey ? 'underline' : 'none'
+                            }} className="uppercase tracking-wider">
+                              {value}
+                            </span>
+                          )}
+                        />
+
+                        {/* Dynamic Rendering Order: The focused line is rendered last */}
+                        
+                        {(focusedLine === 'none' || focusedLine === 'toxic') && (
+                          <Area 
+                            type="monotone" 
+                            dataKey="safe" 
+                            stroke="#10b981" 
+                            fill="url(#colorSafe)" 
+                            strokeWidth={focusedLine === 'safe' ? 5 : 3} 
+                            strokeOpacity={focusedLine === 'toxic' ? 0.2 : 1}
+                            fillOpacity={focusedLine === 'toxic' ? 0.1 : 1}
+                            dot={{ r: 3, fill: '#10b981', opacity: focusedLine === 'toxic' ? 0.2 : 1 }} 
+                            name="Safe Comments" 
+                          />
+                        )}
+
+                        {(focusedLine === 'none' || focusedLine === 'safe') && (
+                          <Area 
+                            type="monotone" 
+                            dataKey="toxic" 
+                            stroke="#B620C4" 
+                            fill="url(#colorToxic)" 
+                            strokeWidth={focusedLine === 'toxic' ? 5 : 3} 
+                            strokeOpacity={focusedLine === 'safe' ? 0.2 : 1}
+                            fillOpacity={focusedLine === 'safe' ? 0.1 : 1}
+                            dot={{ r: 3, fill: '#B620C4', opacity: focusedLine === 'safe' ? 0.2 : 1 }} 
+                            name="Cyberbullying Comments" 
+                          />
+                        )}
+
+                        {/* Finally, render the focused one last so it's on top */}
+                        {focusedLine === 'safe' && (
+                          <Area 
+                            type="monotone" 
+                            dataKey="safe" 
+                            stroke="#10b981" 
+                            fill="url(#colorSafe)" 
+                            strokeWidth={5} 
+                            dot={{ r: 4, fill: '#10b981' }} 
+                            name="Safe Comments" 
+                          />
+                        )}
+                        {focusedLine === 'toxic' && (
+                          <Area 
+                            type="monotone" 
+                            dataKey="toxic" 
+                            stroke="#B620C4" 
+                            fill="url(#colorToxic)" 
+                            strokeWidth={5} 
+                            dot={{ r: 4, fill: '#B620C4' }} 
+                            name="Cyberbullying Comments" 
+                          />
+                        )}
+
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                </section>
+
+                {/* CHART 2: BAR CHART */}
+                <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
+                  <div className="mb-6">
+                    <h3 className="text-sm font-bold text-gray-300">
+                      Comments by Cyberbullying Category
+                    </h3>
+                    <p className="text-[10px] text-gray-500 font-medium mt-1">
+                      {timeframe === '7D' ? 'Last Week' : 
+                      timeframe === '1M' ? 'Last Month' : 
+                      timeframe === '1Y' ? 'Last Year' : 'Current Week'}: {getDateRangeLabel()}
+                    </p>
+                  </div>
+                  <div className="h-[300px] w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={stats.barChartData} margin={{ top: 20, right: 20, bottom: 10, left: -20 }}>
+                        <defs>
+                          {/* TOXIC */}
+                          <linearGradient id="barGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#D436EF" />
+                            <stop offset="100%" stopColor="#B620C4" />
+                          </linearGradient>
+                          {/* NEUTRAL */}
+                          <linearGradient id="neutralGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#10b981" />
+                            <stop offset="100%" stopColor="#10b981" />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#ffffff" strokeOpacity={0.1} vertical={false} />
+                        <XAxis 
+                          dataKey="category" 
+                          fontSize={10} 
+                          axisLine={false}
+                          tickLine={false}
+                          // label={{ value: 'Category Type', position: 'insideBottom', offset: -10, fill: '#4b5563', fontSize: 10, fontWeight: 'bold' }}
+                        />
+                        <YAxis stroke="#4b5563" fontSize={10} axisLine={false} tickLine={false} allowDecimals={false} />
+                        <Tooltip 
+                          cursor={{ fill: 'rgba(255,255,255,0.03)' }} 
+                          content={<CustomBarTooltip />} 
+                        />
+                        <Bar dataKey="count" barSize={28} radius={[4, 4, 0, 0]}>
+                          {stats.barChartData.map((entry: any, index: number) => (
+                            <Cell 
+                              key={`cell-${index}`} 
+                              fill={entry.category === 'Neutral' ? 'url(#neutralGrad)' : 'url(#barGrad)'} 
+                            />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </section>
+
+                {/* 4. INTERACTION STATISTICS */}
             <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
               <h3 className="text-sm font-bold mb-6">Interaction Quality</h3>
               <div className="space-y-6">
@@ -511,226 +526,106 @@ const getDateRangeLabel = () => {
               </div>
             </section>
 
-            {/* TENDENCY SECTION */}
-<section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
-  <div className="flex gap-2 mb-8 bg-black/40 p-1 rounded-xl w-fit border border-white/5">
-    {['victim', 'bully'].map((tab) => (
-      <button 
-        key={tab}
-        onClick={() => setActiveTab(tab)}
-        className={`px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all 
-          ${activeTab === tab ? 'bg-[#B620C4] text-white shadow-lg' : 'text-gray-500 hover:text-white'}`}
-      >
-        {tab} Tendency
-      </button>
-    ))}
-  </div>
-
-  <div className="flex flex-col md:flex-row items-center gap-8 lg:pl-5 transition-all duration-300">
-    <div className="relative w-48 h-24">
-      {/* 1. THE SPEEDOMETER GAUGE AREA (Scaled down to match Picture 2) */}
-      <div className="relative w-48 h-24 overflow-hidden">
-        
-        {/* Background Track (Green Base) */}
-        <div className="absolute top-0 left-0 w-48 h-48 rounded-full border-[12px] border-green-500" />
-        
-        {/* Yellow Layer (Covers 0.31 to 0.6) */}
-        <div 
-          className="absolute top-0 left-0 w-48 h-48 rounded-full border-[12px] border-transparent border-l-yellow-500 border-t-yellow-500 rotate-[20deg]" 
-          style={{ clipPath: 'polygon(0% 0, 100% 0, 100% 50%, 30% 50%)' }} 
-        />
-
-        {/* Red Layer (Covers 0.61 to 1.0) */}
-        <div 
-          className="absolute top-0 left-0 w-48 h-48 rounded-full border-[12px] border-transparent border-l-red-500 border-t-red-500 rotate-[45deg]" 
-          style={{ clipPath: 'polygon(30% 0, 100% 0, 100% 50%, 60% 50%)' }}
-        />
-
-        {/* THE DYNAMIC NEEDLE (Scaled) */}
-      <div 
-        className="absolute bottom-0 left-1/2 w-0.5 h-16 bg-white origin-bottom -translate-x-1/2 rounded-full transition-transform duration-1000 ease-out z-10 shadow-[0_0_8px_rgba(255,255,255,0.4)]" 
-        style={{ transform: `translateX(-50%) rotate(${needleRotation}deg)` }}
-      />
-      {/* Needle Base Dot */}
-      <div className="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-3 h-3 bg-white rounded-full z-20 shadow-lg border-2 border-gray-900" />
-      </div>
-
-      {/* 2. LARGE VISIBLE MARKERS (Fixed positioning to sit outside the arc) */}
-      <div className="absolute bottom-[-2px] -left-5 text-sm font-black text-gray-500 opacity-60">0</div>
-      <div className="absolute bottom-[-2px] -right-5 text-sm font-black text-gray-500 opacity-60">1</div>
-    </div>
-
-    {/* 3. SCORE TEXT & DATA STATEMENT */}
-    <div className="flex-1 text-center md:text-left space-y-2">
-      <h3 className="text-2xl font-black uppercase tracking-tight">
-        Score: <span className={status.color}>{currentScore.toFixed(2)}</span>
-      </h3>
-      
-      {/* NEW DATA STATEMENT */}
-      <p className="text-[11px] text-gray-300 font-medium leading-relaxed max-w-sm">
-        {activeTab === 'victim' 
-          ? `Found ${stats.toxicCount} cyberbullying comments across ${stats.comments} interactions on your posts.`
-          : `You have published ${stats.toxicCount} cyberbullying comments out of your ${stats.comments} total interactions.`
-        }
-      </p>
-      
-      <p className="text-[10px] text-gray-500 leading-relaxed italic">
-        {status.desc}
-      </p>
-    </div>
-  </div>
-</section>
-
-<div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-  {/* RADAR ANALYSIS */}
-  <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
-    <div className="flex justify-between items-center mb-6">
-      <h3 className="text-sm font-bold uppercase tracking-widest text-gray-400">
-        {activeTab === 'victim' ? 'Attack Vectors' : 'Aggression Types'}
-      </h3>
-      <span className={`text-[10px] px-2 py-1 rounded-md ${activeTab === 'victim' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'}`}>
-        {activeTab === 'victim' ? 'INCOMING' : 'OUTGOING'}
-      </span>
-    </div>
-    <div className="h-[250px] w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <RadarChart cx="50%" cy="50%" outerRadius="80%" data={activeTab === 'victim' ? stats.victimRadar : stats.bullyRadar}>
-          <PolarGrid stroke="#374151" />
-          <PolarAngleAxis dataKey="subject" tick={{ fill: '#9ca3af', fontSize: 9 }} />
-          <Radar
-            name="Score"
-            dataKey="A"
-            stroke={activeTab === 'victim' ? '#3b82f6' : '#B620C4'}
-            fill={activeTab === 'victim' ? '#3b82f6' : '#B620C4'}
-            fillOpacity={0.5}
-          />
-        </RadarChart>
-      </ResponsiveContainer>
-    </div>
-  </section>
-
-  {/* CONTEXTUAL LIST */}
-  <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
-    <h3 className="text-sm font-bold mb-4">
-      {activeTab === 'victim' ? 'Top Harassment Sources' : 'Highest Conflict Threads'}
-    </h3>
-    <div className="space-y-3">
-      {/* Mocking data for now, you can eventually fetch Top Sources from Supabase */}
-      {[1, 2, 3].map((i) => (
-        <div key={i} className="p-3 bg-white/5 rounded-xl border border-white/5 flex justify-between items-center">
-          <div className="flex flex-col">
-            <span className="text-[10px] text-gray-500 font-bold uppercase">
-              {activeTab === 'victim' ? 'Offending User' : 'Target Thread'}
-            </span>
-            <span className="text-xs text-gray-300">
-              {activeTab === 'victim' ? `@user_id_0${i*2}` : `Discussion_ID_${i*7}`}
-            </span>
-          </div>
-          <span className={`text-[10px] font-black ${activeTab === 'victim' ? 'text-blue-400' : 'text-purple-400'}`}>
-            {10 - i} FLAGGED
-          </span>
-        </div>
-      ))}
-      <p className="text-[9px] text-gray-600 italic mt-4 text-center">
-        Analyzing behavioral patterns based on KindNet NLP clusters.
-      </p>
-    </div>
-  </section>
-</div>
-
-            {/* ORIGINAL BELOW */}
-
-            {/* TENDENCY SECTION */}
-            <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
-              <div className="flex gap-2 mb-8 bg-black/40 p-1 rounded-xl w-fit border border-white/5">
-                <button 
-                  onClick={() => setActiveTab('victim')}
-                  className={`px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${activeTab === 'victim' ? 'bg-[#B620C4] text-white shadow-lg' : 'text-gray-500 hover:text-white'}`}
-                >
-                  Victim Tendency
-                </button>
-                <button 
-                  onClick={() => setActiveTab('bully')}
-                  className={`px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${activeTab === 'bully' ? 'bg-[#B620C4] text-white shadow-lg' : 'text-gray-500 hover:text-white'}`}
-                >
-                  Bully Tendency
-                </button>
               </div>
+            )}
 
-              <div className="flex flex-col md:flex-row items-center gap-8">
-                {/* SPEEDOMETER GAUGE */}
-                <div className="relative w-48 h-24 overflow-hidden">
-                  <div className="absolute top-0 left-0 w-48 h-48 rounded-full border-[12px] border-gray-800" />
-                  <div 
-                    className="absolute top-0 left-0 w-48 h-48 rounded-full border-[12px] border-transparent border-l-green-500 border-t-yellow-500 rotate-[45deg]" 
-                    style={{ clipPath: 'polygon(0 0, 100% 0, 100% 50%, 0 50%)' }}
-                  />
-                  {/* Gauge Needle could be dynamic based on toxicCount */}
-                  <div 
-                    className="absolute bottom-0 left-1/2 w-0.5 h-16 bg-white origin-bottom -translate-x-1/2 rounded-full transition-transform duration-1000" 
-                    style={{ transform: `translateX(-50%) rotate(${stats.toxicCount > 10 ? '45deg' : '-50deg'})` }}
-                  />
-                </div>
+            {/* --- TENDENCY TAB CONTENT --- */}
+            {activeTab === 'tendency' && (
+              <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
+                
+                {/* TENDENCY SECTION BOX */}
+                <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
+                  
+                  {/* THE SUB-SWITCHER (FIXED LOGIC HERE) */}
+                  <div className="flex gap-2 mb-8 bg-black/40 p-1 rounded-xl w-fit border border-white/5">
+                    {['victim', 'bully'].map((view) => (
+                      <button 
+                        key={view}
+                        // FIX: Change setActiveTab(tab) to setTendencyView(view)
+                        onClick={() => setTendencyView(view)} 
+                        className={`px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all 
+                          ${tendencyView === view ? 'bg-[#B620C4] text-white shadow-lg' : 'text-gray-500 hover:text-white'}`}
+                      >
+                        {view} Tendency
+                      </button>
+                    ))}
+                  </div>
 
-                <div className="flex-1 text-center md:text-left">
-                  <h3 className="text-lg font-bold">Your Score is <span className={stats.toxicCount < 10 ? "text-green-400" : "text-red-400"}>
-                    {stats.toxicCount < 10 ? 'Low' : 'High'}
-                  </span></h3>
-                  <p className="text-xs text-gray-400 leading-relaxed mt-2">
-                    {stats.toxicCount < 10 
-                      ? "Most interactions on your posts are supportive. Your community health is excellent."
-                      : "We've noticed an increase in flagged interactions. Consider reviewing community guidelines."}
-                  </p>
+                  {/* THE SPEEDOMETER DISPLAY */}
+                  <div className="flex flex-col md:flex-row items-center gap-8 lg:pl-5 transition-all duration-300">
+                    <div className="relative w-48 h-24 shrink-0">
+                      <div className="relative w-48 h-24 overflow-hidden">
+                        <div className="absolute top-0 left-0 w-48 h-48 rounded-full border-[12px] border-green-500" />
+                        <div className="absolute top-0 left-0 w-48 h-48 rounded-full border-[12px] border-transparent border-l-yellow-500 border-t-yellow-500 rotate-[20deg]" style={{ clipPath: 'polygon(0% 0, 100% 0, 100% 50%, 30% 50%)' }} />
+                        <div className="absolute top-0 left-0 w-48 h-48 rounded-full border-[12px] border-transparent border-l-red-500 border-t-red-500 rotate-[45deg]" style={{ clipPath: 'polygon(30% 0, 100% 0, 100% 50%, 60% 50%)' }} />
+                        <div className="absolute bottom-0 left-1/2 w-0.5 h-16 bg-white origin-bottom -translate-x-1/2 rounded-full transition-transform duration-1000" style={{ transform: `translateX(-50%) rotate(${needleRotation}deg)` }} />
+                        <div className="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-3 h-3 bg-white rounded-full z-20 border-2 border-gray-900" />
+                      </div>
+                      <div className="absolute bottom-[-2px] -left-5 text-sm font-black text-gray-500 opacity-60">0</div>
+                      <div className="absolute bottom-[-2px] -right-5 text-sm font-black text-gray-500 opacity-60">1</div>
+                    </div>
+
+                    <div className="flex-1 text-center md:text-left space-y-2">
+                      <h3 className="text-2xl font-black uppercase tracking-tight">
+                        Score: <span className={status.color}>{currentScore.toFixed(2)}</span>
+                      </h3>
+                      <p className="text-[11px] text-gray-300 font-medium leading-relaxed max-w-sm mx-auto md:mx-0">
+                        {tendencyView === 'victim' 
+                          ? `Found ${stats.toxicCount} cyberbullying comments across ${stats.comments} interactions on your posts.`
+                          : `You have published ${stats.toxicCount} cyberbullying comments out of your ${stats.comments} total interactions.`
+                        }
+                      </p>
+                      <p className="text-[10px] text-gray-500 italic">{status.desc}</p>
+                    </div>
+                  </div>
+                </section>
+
+                {/* RADAR & LIST SECTION */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
+                    <div className="flex justify-between items-center mb-6">
+                      <h3 className="text-sm font-bold uppercase tracking-widest text-gray-400">
+                        {tendencyView === 'victim' ? 'Attack Vectors' : 'Aggression Types'}
+                      </h3>
+                      <span className={`text-[10px] px-2 py-1 rounded-md ${tendencyView === 'victim' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'}`}>
+                        {tendencyView === 'victim' ? 'INCOMING' : 'OUTGOING'}
+                      </span>
+                    </div>
+                    <div className="h-[250px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <RadarChart cx="50%" cy="50%" outerRadius="80%" data={currentRadar}>
+                          <PolarGrid stroke="#374151" />
+                          <PolarAngleAxis dataKey="subject" tick={{ fill: '#9ca3af', fontSize: 9 }} />
+                          <Radar name="Score" dataKey="A" stroke={tendencyView === 'victim' ? '#3b82f6' : '#B620C4'} fill={tendencyView === 'victim' ? '#3b82f6' : '#B620C4'} fillOpacity={0.5} />
+                        </RadarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </section>
+
+                  <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
+                    <h3 className="text-sm font-bold mb-4">
+                      {tendencyView === 'victim' ? 'Top Harassment Sources' : 'Highest Conflict Threads'}
+                    </h3>
+                    <div className="space-y-3">
+                      {/* Use the currentPosts mapping here */}
+                      {currentPosts.length > 0 ? currentPosts.slice(0, 3).map((post: any, i: number) => (
+                        <div key={i} className="p-3 bg-white/5 rounded-xl border border-white/5 flex justify-between items-center">
+                          <div className="flex flex-col">
+                            <span className="text-[10px] text-gray-500 font-bold uppercase">
+                              {tendencyView === 'victim' ? 'Offending Source' : 'Target Thread'}
+                            </span>
+                            <span className="text-xs text-gray-300 line-clamp-1">{post.title}</span>
+                          </div>
+                          <span className={`text-[10px] font-black ${tendencyView === 'victim' ? 'text-blue-400' : 'text-purple-400'}`}>
+                            {post.comments.length} FLAGGED
+                          </span>
+                        </div>
+                      )) : <div className="text-xs text-gray-600 italic py-10 text-center">No data available</div>}
+                    </div>
+                  </section>
                 </div>
               </div>
-            </section>
-
-            {/* 2-Column Layout for Tendencies */}
-<div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-  {/* Bully Tendency Radar */}
-  <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6 shadow-[0_0_20px_rgba(182,32,196,0.05)]">
-    <div className="flex justify-between items-center mb-6">
-      <h3 className="text-sm font-bold uppercase tracking-widest text-gray-400">Bully Tendency</h3>
-      <span className="text-[10px] bg-purple-500/20 text-purple-400 px-2 py-1 rounded-md">OUTGOING</span>
-    </div>
-    <div className="h-[250px] w-full flex items-center justify-center">
-       {/* Radar Chart implementation here */}
-       <p className="text-xs text-gray-600 italic">Behavioral Pattern Visualizer</p>
-    </div>
-  </section>
-
-  {/* Victim Tendency Radar */}
-  <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6 shadow-[0_0_20px_rgba(59,130,246,0.05)]">
-    <div className="flex justify-between items-center mb-6">
-      <h3 className="text-sm font-bold uppercase tracking-widest text-gray-400">Victim Tendency</h3>
-      <span className="text-[10px] bg-blue-500/20 text-blue-400 px-2 py-1 rounded-md">INCOMING</span>
-    </div>
-    <div className="h-[250px] w-full flex items-center justify-center">
-       <p className="text-xs text-gray-600 italic">Community Impact Visualizer</p>
-    </div>
-  </section>
-</div>
-
-{/* TOP FLAGGED POSTS - Fills the bare horizontal space */}
-<section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
-  <h3 className="text-sm font-bold mb-4">Toxicity Sources (Top Flagged Posts)</h3>
-  <div className="space-y-3">
-    {[1, 2, 3].map((item) => (
-      <div key={item} className="flex items-center justify-between p-3 bg-white/5 rounded-xl border border-white/5 hover:border-purple-500/30 transition-colors cursor-pointer">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-gray-800 flex items-center justify-center text-[10px] font-bold">#{item}</div>
-          <span className="text-xs text-gray-300">"Discussion on Campus Rules..."</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="h-1.5 w-24 bg-gray-800 rounded-full overflow-hidden">
-            <div className="h-full bg-purple-500" style={{ width: '60%' }} />
-          </div>
-          <span className="text-[10px] font-black text-purple-400">12 Flags</span>
-        </div>
-      </div>
-    ))}
-  </div>
-</section>
+            )}
           </main>
 
           {/* RIGHT COLUMN: RECENT ALERTS / LOGS */}
