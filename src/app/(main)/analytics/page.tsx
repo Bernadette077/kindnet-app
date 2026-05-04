@@ -133,6 +133,9 @@ const getDateRangeLabel = () => {
         return `${firstEntry.date} - ${lastEntry.date}`;
     }
 
+    // For 7D (Last Week) or 1M (Last Month), we want to show the full date including the day
+    // Labels look like "Tue 28 Apr" or "01 Apr 2026"
+    // We just return the full string but maybe strip the weekday for the Weekly view if you prefer
     const formatLabel = (dateStr: string) => {
         const parts = dateStr.split(' ');
         // If it starts with a weekday (e.g., "Tue 28 Apr"), remove the weekday
