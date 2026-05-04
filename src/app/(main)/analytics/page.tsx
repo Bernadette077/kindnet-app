@@ -6,7 +6,28 @@ import {
   ChevronDown, Calendar, ArrowUpRight, BarChart2  
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, 
-  ResponsiveContainer, BarChart, Bar, Legend } from 'recharts';
+  ResponsiveContainer, BarChart, Bar, Legend, Cell } from 'recharts';
+
+  const CustomBarTooltip = ({ active, payload }: any) => {
+  if (active && payload && payload.length) {
+    const category = payload[0].payload.category;
+    const isNeutral = category === 'Neutral';
+
+    return (
+      <div className="bg-[#1a1a1a] border border-gray-700 p-4 rounded-2xl shadow-2xl">
+        <p className="text-sm font-bold text-white mb-2">
+          {category}
+        </p>
+        <div className="space-y-1">
+          <p className={`text-[11px] font-bold ${isNeutral ? 'text-[#10b981]' : 'text-[#B620C4]'}`}>
+            {category} Comments : {payload[0].value}
+          </p>
+        </div>
+      </div>
+    );
+  }
+  return null;
+};
 
 export default function ReimaginedAnalyticsPage() {
   const [activeTab, setActiveTab] = useState('victim');
@@ -100,6 +121,18 @@ export default function ReimaginedAnalyticsPage() {
   );
 };
 
+const getDateRangeLabel = () => {
+    if (!stats.lineChartData || stats.lineChartData.length === 0) return '---';
+    
+    const firstEntry = stats.lineChartData[0] as any;
+    const lastEntry = stats.lineChartData[stats.lineChartData.length - 1] as any;
+    
+    // Returns something like "28 Apr - 04 May"
+    // .split(' ') turns "Tue 28 Apr" into ["Tue", "28", "Apr"]
+    // .slice(1) takes only ["28", "Apr"]
+    return `${firstEntry.date.split(' ').slice(1).join(' ')} - ${lastEntry.date.split(' ').slice(1).join(' ')}`;
+  };
+
   return (
     <div className="min-h-screen bg-[#050505] text-white font-sans relative overflow-x-hidden">
       
@@ -152,38 +185,42 @@ export default function ReimaginedAnalyticsPage() {
                 </div>
                 
                 {/* --- MASTER FILTER DROPDOWN --- */}
-                <div className="relative" ref={dropdownRef}>
-                <button 
-                  onClick={() => setIsOpen(!isOpen)}
-                  className="flex items-center gap-2 px-4 py-2 bg-[#121212] border border-gray-800 rounded-xl text-[11px] font-bold hover:border-purple-500/50 transition-all min-w-[145px]"
-                >
-                  <Calendar size={14} className="text-purple-400 shrink-0" />
-                  <span className="flex-1 text-left">
-                    {timeframe === '7D' ? 'Last Week' : 
-                    timeframe === '1M' ? 'Last Month' : 
-                    timeframe === '1Y' ? 'Last Year' : 'Current Week'}
-                  </span>
-                  <ChevronDown size={14} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-                </button>
+<div className="relative" ref={dropdownRef}>
+  <button 
+    onClick={() => setIsOpen(!isOpen)}
+    className="flex items-center gap-2 px-4 py-2 bg-[#121212] border border-gray-800 rounded-xl text-[11px] font-bold hover:border-purple-500/50 transition-all min-w-[145px]"
+  >
+    <Calendar size={14} className="text-purple-400 shrink-0" />
+    <span className="flex-1 text-left">
+      {/* Logic mapping IDs to User-Friendly Labels */}
+      {timeframe === '7D' ? 'Last Week' : 
+       timeframe === '1M' ? 'Last Month' : 
+       timeframe === '1Y' ? 'Last Year' : 'Current Week'}
+    </span>
+    <ChevronDown size={14} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+  </button>
 
-                {isOpen && (
-                  <div className="absolute right-0 mt-2 w-full bg-[#121212] border border-gray-800 rounded-xl ovWWerflow-hidden shadow-2xl z-50">
-                    {['Current', '7D', '1M', '1Y'].map((period) => (
-                      <button
-                        key={period}
-                        onClick={() => { setTimeframe(period); setIsOpen(false); }}
-                        className={`w-full px-4 py-2.5 text-left text-[11px] font-bold transition-colors hover:bg-white/5 
-                          ${timeframe === period ? 'text-purple-400 bg-purple-500/5' : 'text-gray-400'}`}
-                      >
-                        {period === 'Current' ? 'Current Week' : 
-                        period === '7D' ? 'Last Week' : 
-                        period === '1M' ? 'Last Month' : 'Last Year'}
-                      </button>
-                    ))}
-                  </div>
-                )}
+  {isOpen && (
+    <div className="absolute right-0 mt-2 w-full bg-[#121212] border border-gray-800 rounded-xl overflow-hidden shadow-2xl z-50">
+      {[
+        { id: 'Current', label: 'Current Week' },
+        { id: '7D', label: 'Last Week' },
+        { id: '1M', label: 'Last Month' },
+        { id: '1Y', label: 'Last Year' }
+      ].map((item) => (
+        <button
+          key={item.id}
+          onClick={() => { setTimeframe(item.id); setIsOpen(false); }}
+          className={`w-full px-4 py-2.5 text-left text-[11px] font-bold transition-colors hover:bg-white/5 
+            ${timeframe === item.id ? 'text-purple-400 bg-purple-500/5' : 'text-gray-400'}`}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
+  )}
+</div>
               </div>
-            </div>
 
             {/* 3. STAT GRID - Connected to dynamic stats */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -204,7 +241,7 @@ export default function ReimaginedAnalyticsPage() {
               />
               <StatCard 
                 icon={<AlertTriangle size={18} className="text-[#B620C4]" />} 
-                label="Toxic Comments" 
+                label="Cyberbullying Comments" 
                 value={(stats?.toxicCount ?? 0).toString()} 
               />
             </div>
@@ -213,7 +250,11 @@ export default function ReimaginedAnalyticsPage() {
             <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
               <h3 className="text-sm font-bold flex items-center gap-2 mb-6 text-gray-300">
                 <BarChart2 size={0} className="text-[#B620C4]" /> 
-                Trend of Safe and Toxic Comments ({timeframe === 'ALL' ? 'Current Week' : timeframe})
+                Safe and Cyberbullying Comments ({
+                  timeframe === '7D' ? 'Last Week' : 
+                  timeframe === '1M' ? 'Last Month' : 
+                  timeframe === '1Y' ? 'Last Year' : 'Current Week'
+                })
               </h3>
               <div className="h-[300px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -296,7 +337,7 @@ export default function ReimaginedAnalyticsPage() {
                         strokeOpacity={focusedLine === 'safe' ? 0.2 : 1}
                         fillOpacity={focusedLine === 'safe' ? 0.1 : 1}
                         dot={{ r: 3, fill: '#B620C4', opacity: focusedLine === 'safe' ? 0.2 : 1 }} 
-                        name="Toxic Comments" 
+                        name="Cyberbullying Comments" 
                       />
                     )}
 
@@ -320,7 +361,7 @@ export default function ReimaginedAnalyticsPage() {
                         fill="url(#colorToxic)" 
                         strokeWidth={5} 
                         dot={{ r: 4, fill: '#B620C4' }} 
-                        name="Toxic Comments" 
+                        name="Cyberbullying Comments" 
                       />
                     )}
 
@@ -331,14 +372,29 @@ export default function ReimaginedAnalyticsPage() {
 
             {/* CHART 2: BAR CHART */}
             <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
-              <h3 className="text-sm font-bold mb-6 text-gray-300">Toxicity Distribution by Category</h3>
+              <div className="mb-6">
+                <h3 className="text-sm font-bold text-gray-300">
+                  Comments by Cyberbullying Category
+                </h3>
+                <p className="text-[10px] text-gray-500 font-medium mt-1">
+  {timeframe === '7D' ? 'Last Week' : 
+   timeframe === '1M' ? 'Last Month' : 
+   timeframe === '1Y' ? 'Last Year' : 'Current Week'}: {getDateRangeLabel()}
+</p>
+              </div>
               <div className="h-[300px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={stats.barChartData} margin={{ top: 20, right: 20, bottom: 40, left: -20 }}>
                     <defs>
+                      {/* TOXIC */}
                       <linearGradient id="barGrad" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="0%" stopColor="#D436EF" />
                         <stop offset="100%" stopColor="#B620C4" />
+                      </linearGradient>
+                      {/* NEUTRAL */}
+                      <linearGradient id="neutralGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#10b981" />
+                        <stop offset="100%" stopColor="#10b981" />
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke="#ffffff" strokeOpacity={0.1} vertical={false} />
@@ -350,8 +406,18 @@ export default function ReimaginedAnalyticsPage() {
                       label={{ value: 'Category Type', position: 'insideBottom', offset: -10, fill: '#4b5563', fontSize: 10, fontWeight: 'bold' }}
                     />
                     <YAxis stroke="#4b5563" fontSize={10} axisLine={false} tickLine={false} allowDecimals={false} />
-                    <Tooltip cursor={{ fill: 'rgba(255,255,255,0.03)' }} contentStyle={{ backgroundColor: '#1a1a1a', border: 'none' }} />
-                    <Bar dataKey="count" fill="url(#barGrad)" barSize={28} radius={[4, 4, 0, 0]} />
+                    <Tooltip 
+                      cursor={{ fill: 'rgba(255,255,255,0.03)' }} 
+                      content={<CustomBarTooltip />} 
+                    />
+                    <Bar dataKey="count" barSize={28} radius={[4, 4, 0, 0]}>
+                      {stats.barChartData.map((entry: any, index: number) => (
+                        <Cell 
+                          key={`cell-${index}`} 
+                          fill={entry.category === 'Neutral' ? 'url(#neutralGrad)' : 'url(#barGrad)'} 
+                        />
+                      ))}
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </div>

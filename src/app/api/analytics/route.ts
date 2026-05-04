@@ -23,24 +23,20 @@ export async function GET(req: NextRequest) {
 
     const userId = user.id;
 
-    // --- FIXED DATE LOGIC ---
+    // --- DATE LOGIC ---
     const now = new Date(); 
     let startDate = new Date(now);
     let endDate = new Date(now);
 
     if (period === '7D') {
-      // PREVIOUS WEEK
       startDate.setDate(now.getDate() - 13); 
       endDate.setDate(now.getDate() - 7);
     } else if (period === '1M') {
-      // PREVIOUS MONTH
       startDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
       endDate = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
     } else if (period === '1Y') {
-      // PREVIOUS YEAR
       startDate.setFullYear(now.getFullYear() - 1);
     } else {
-      // CURRENT WEEK (Default)
       startDate.setDate(now.getDate() - 6);
     }
 
@@ -57,7 +53,7 @@ export async function GET(req: NextRequest) {
       .select('*', { count: 'exact', head: true })
       .eq('author_id', userId);
 
-    // 2. Trend Logic (Updated for Dual-Line: Safe vs Toxic)
+    // 2. Trend Logic (Updated to 0.31 Threshold)
     const lineChartData = [];
 
     if (period === '1M') {
@@ -66,7 +62,9 @@ export async function GET(req: NextRequest) {
         const d = new Date(startDate.getFullYear(), startDate.getMonth(), i);
         const label = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 
-        const toxic = commentsData?.filter(c => new Date(c.created_at).toDateString() === d.toDateString() && Number(c.toxicity_score) >= 0.61).length || 0;
+        // TOXIC: Everything >= 0.31
+        const toxic = commentsData?.filter(c => new Date(c.created_at).toDateString() === d.toDateString() && Number(c.toxicity_score) >= 0.31).length || 0;
+        // SAFE: Everything <= 0.30
         const safe = commentsData?.filter(c => new Date(c.created_at).toDateString() === d.toDateString() && Number(c.toxicity_score) <= 0.30).length || 0;
 
         lineChartData.push({ date: label, toxic, safe });
@@ -78,7 +76,7 @@ export async function GET(req: NextRequest) {
 
         const toxic = commentsData?.filter(c => {
           const cDate = new Date(c.created_at);
-          return cDate.getMonth() === d.getMonth() && cDate.getFullYear() === d.getFullYear() && Number(c.toxicity_score) >= 0.61;
+          return cDate.getMonth() === d.getMonth() && cDate.getFullYear() === d.getFullYear() && Number(c.toxicity_score) >= 0.31;
         }).length || 0;
 
         const safe = commentsData?.filter(c => {
@@ -94,28 +92,46 @@ export async function GET(req: NextRequest) {
         d.setDate(endDate.getDate() - i);
         const label = d.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' });
 
-        const toxic = commentsData?.filter(c => new Date(c.created_at).toDateString() === d.toDateString() && Number(c.toxicity_score) >= 0.61).length || 0;
+        const toxic = commentsData?.filter(c => new Date(c.created_at).toDateString() === d.toDateString() && Number(c.toxicity_score) >= 0.31).length || 0;
         const safe = commentsData?.filter(c => new Date(c.created_at).toDateString() === d.toDateString() && Number(c.toxicity_score) <= 0.30).length || 0;
 
         lineChartData.push({ date: label, toxic, safe });
       }
     }
 
-    // 3. Categories & Metrics
-    const categoryDefinition = [
-      { label: "Threat", dbKey: "THREAT" }, { label: "Insult", dbKey: "INSULT" },
-      { label: "Curse", dbKey: "CURSE" }, { label: "Exclusion", dbKey: "EXCLUSION" },
-      { label: "Defamation", dbKey: "DEFAMATION" }, { label: "Sexual", dbKey: "SEXUAL" },
-      { label: "Racist", dbKey: "RACIST" }
-    ];
+    // 3. Categories & Metrics (FIXED Logic)
+const categoryDefinition = [
+  { label: "Neutral", dbKey: "NEUTRAL" },
+  { label: "Threat", dbKey: "THREAT" }, 
+  { label: "Insult", dbKey: "INSULT" },
+  { label: "Curse", dbKey: "CURSE" }, 
+  { label: "Exclusion", dbKey: "EXCLUSION" },
+  { label: "Defamation", dbKey: "DEFAMATION" }, 
+  { label: "Sexual", dbKey: "SEXUAL" },
+  { label: "Racist", dbKey: "RACIST" }
+];
 
-    const barChartData = categoryDefinition.map(cat => ({
-      category: cat.label,
-      count: commentsData?.filter(c => c.toxicity_category?.toUpperCase() === cat.dbKey).length || 0
-    }));
+const barChartData = categoryDefinition.map(cat => ({
+  category: cat.label,
+  count: commentsData?.filter(c => {
+    const score = Number(c.toxicity_score);
+    const categoryFromDB = c.toxicity_category?.toUpperCase();
 
-    const totalSafe = commentsData?.filter(c => c.toxicity_score !== null && Number(c.toxicity_score) <= 0.30).length || 0;
-    const totalToxic = commentsData?.filter(c => c.toxicity_score !== null && Number(c.toxicity_score) >= 0.61).length || 0;
+    // FIXED: If it's the Neutral bar, count EVERYTHING <= 0.30
+    if (cat.dbKey === "NEUTRAL") {
+      return score <= 0.30; 
+    }
+
+    // For all other bars, count if the category matches AND score is >= 0.31
+    return categoryFromDB === cat.dbKey && score >= 0.31;
+  }).length || 0
+}));
+
+// Source of Truth for KPIs (Matches Line Chart exactly)
+const totalSafe = commentsData?.filter(c => Number(c.toxicity_score) <= 0.30).length || 0;
+const totalToxic = commentsData?.filter(c => Number(c.toxicity_score) >= 0.31).length || 0;
+    
+    // Constructive remains the "Middle" range for your progress bars if you still want to show it
     const totalConstructive = commentsData?.filter(c => Number(c.toxicity_score) > 0.30 && Number(c.toxicity_score) < 0.61).length || 0;
 
     return NextResponse.json({
