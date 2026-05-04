@@ -6,7 +6,7 @@ import {
   ChevronDown, Calendar, ArrowUpRight, BarChart2  
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, 
-  ResponsiveContainer, BarChart, Bar, Legend, Cell } from 'recharts';
+  ResponsiveContainer, BarChart, Bar, Legend, Cell, Radar, RadarChart, PolarGrid, PolarAngleAxis } from 'recharts';
 
   const CustomBarTooltip = ({ active, payload }: any) => {
   if (active && payload && payload.length) {
@@ -46,20 +46,57 @@ export default function ReimaginedAnalyticsPage() {
     supportive: 0,
     constructive: 0,
     lineChartData: [],
-    barChartData: []
+    barChartData: [],
+    bullyScore: 0,
+    victimScore: 0,
+    bullyRadar: [],
+    victimRadar: [],
+    bullyPosts: [], // Add this
+    victimPosts: []  // Add this
   });
+
+  const [expandedPost, setExpandedPost] = useState<string | null>(null);
+  const currentPosts = activeTab === 'victim' ? stats.victimPosts : stats.bullyPosts;
+
+  // --- DYNAMIC NEEDLE LOGIC ---
+  // We map the 0.0 - 1.0 ratio to -90deg (Safe) to +90deg (Toxic)
+  const scoreToRotate = (score: number) => {
+    const normalized = Math.min(Math.max(score, 0), 1); // Clamp between 0 and 1
+    return (normalized * 180) - 90;
+  };
+
+  const currentScore = activeTab === 'victim' ? stats.victimScore : stats.bullyScore;
+  const needleRotation = scoreToRotate(currentScore);
+
+  // Dynamic Text for the Gauge
+  const getStatusText = () => {
+    if (currentScore < 0.1) return { label: 'Healthy', color: 'text-green-400', desc: activeTab === 'victim' ? "Incoming toxicity is negligible." : "Your interactions are exemplary." };
+    if (currentScore < 0.3) return { label: 'Low', color: 'text-teal-400', desc: activeTab === 'victim' ? "Occasional negative comments detected." : "Occasional flagged comments." };
+    if (currentScore < 0.6) return { label: 'Medium', color: 'text-yellow-500', desc: activeTab === 'victim' ? "You are receiving significant bullying." : "You have frequent flagged interactions." };
+    return { label: 'High', color: 'text-red-500', desc: activeTab === 'victim' ? "Urgent: High volume of attacks detected." : "Alert: Aggressive behavior detected." };
+  };
+
+  const status = getStatusText();
 
   // 1. Data Fetching Effect
   useEffect(() => {
     async function loadStats() {
       try {
         const res = await fetch(`/api/analytics?period=${timeframe}`);
+        
+        // Check if the server returned a valid response
+        if (!res.ok) {
+          const errorText = await res.text();
+          console.error("API returned an error:", res.status, errorText);
+          return;
+        }
+
         const data = await res.json();
         if (!data.error) {
           setStats(data);
         }
       } catch (err) {
-        console.error("Failed to load dashboard stats", err);
+        console.error("Failed to parse JSON or network error:", err);
       }
     }
     loadStats();
@@ -200,41 +237,41 @@ const getDateRangeLabel = () => {
                 </div>
                 
                 {/* --- MASTER FILTER DROPDOWN --- */}
-<div className="relative" ref={dropdownRef}>
-  <button 
-    onClick={() => setIsOpen(!isOpen)}
-    className="flex items-center gap-2 px-4 py-2 bg-[#121212] border border-gray-800 rounded-xl text-[11px] font-bold hover:border-purple-500/50 transition-all min-w-[145px]"
-  >
-    <Calendar size={14} className="text-purple-400 shrink-0" />
-    <span className="flex-1 text-left">
-      {/* Logic mapping IDs to User-Friendly Labels */}
-      {timeframe === '7D' ? 'Last Week' : 
-       timeframe === '1M' ? 'Last Month' : 
-       timeframe === '1Y' ? 'Last Year' : 'Current Week'}
-    </span>
-    <ChevronDown size={14} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-  </button>
+                <div className="relative" ref={dropdownRef}>
+                  <button 
+                    onClick={() => setIsOpen(!isOpen)}
+                    className="flex items-center gap-2 px-4 py-2 bg-[#121212] border border-gray-800 rounded-xl text-[11px] font-bold hover:border-purple-500/50 transition-all min-w-[145px]"
+                  >
+                    <Calendar size={14} className="text-purple-400 shrink-0" />
+                    <span className="flex-1 text-left">
+                      {/* Logic mapping IDs to User-Friendly Labels */}
+                      {timeframe === '7D' ? 'Last Week' : 
+                      timeframe === '1M' ? 'Last Month' : 
+                      timeframe === '1Y' ? 'Last Year' : 'Current Week'}
+                    </span>
+                    <ChevronDown size={14} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                  </button>
 
-  {isOpen && (
-    <div className="absolute right-0 mt-2 w-full bg-[#121212] border border-gray-800 rounded-xl overflow-hidden shadow-2xl z-50">
-      {[
-        { id: 'Current', label: 'Current Week' },
-        { id: '7D', label: 'Last Week' },
-        { id: '1M', label: 'Last Month' },
-        { id: '1Y', label: 'Last Year' }
-      ].map((item) => (
-        <button
-          key={item.id}
-          onClick={() => { setTimeframe(item.id); setIsOpen(false); }}
-          className={`w-full px-4 py-2.5 text-left text-[11px] font-bold transition-colors hover:bg-white/5 
-            ${timeframe === item.id ? 'text-purple-400 bg-purple-500/5' : 'text-gray-400'}`}
-        >
-          {item.label}
-        </button>
-      ))}
-    </div>
-  )}
-</div>
+                  {isOpen && (
+                    <div className="absolute right-0 mt-2 w-full bg-[#121212] border border-gray-800 rounded-xl overflow-hidden shadow-2xl z-50">
+                      {[
+                        { id: 'Current', label: 'Current Week' },
+                        { id: '7D', label: 'Last Week' },
+                        { id: '1M', label: 'Last Month' },
+                        { id: '1Y', label: 'Last Year' }
+                      ].map((item) => (
+                        <button
+                          key={item.id}
+                          onClick={() => { setTimeframe(item.id); setIsOpen(false); }}
+                          className={`w-full px-4 py-2.5 text-left text-[11px] font-bold transition-colors hover:bg-white/5 
+                            ${timeframe === item.id ? 'text-purple-400 bg-purple-500/5' : 'text-gray-400'}`}
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
 
             {/* 3. STAT GRID - Connected to dynamic stats */}
@@ -473,6 +510,135 @@ const getDateRangeLabel = () => {
                 />
               </div>
             </section>
+
+            {/* TENDENCY SECTION */}
+<section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
+  <div className="flex gap-2 mb-8 bg-black/40 p-1 rounded-xl w-fit border border-white/5">
+    {['victim', 'bully'].map((tab) => (
+      <button 
+        key={tab}
+        onClick={() => setActiveTab(tab)}
+        className={`px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all 
+          ${activeTab === tab ? 'bg-[#B620C4] text-white shadow-lg' : 'text-gray-500 hover:text-white'}`}
+      >
+        {tab} Tendency
+      </button>
+    ))}
+  </div>
+
+  <div className="flex flex-col md:flex-row items-center gap-8 lg:pl-5 transition-all duration-300">
+    <div className="relative w-48 h-24">
+      {/* 1. THE SPEEDOMETER GAUGE AREA (Scaled down to match Picture 2) */}
+      <div className="relative w-48 h-24 overflow-hidden">
+        
+        {/* Background Track (Green Base) */}
+        <div className="absolute top-0 left-0 w-48 h-48 rounded-full border-[12px] border-green-500" />
+        
+        {/* Yellow Layer (Covers 0.31 to 0.6) */}
+        <div 
+          className="absolute top-0 left-0 w-48 h-48 rounded-full border-[12px] border-transparent border-l-yellow-500 border-t-yellow-500 rotate-[20deg]" 
+          style={{ clipPath: 'polygon(0% 0, 100% 0, 100% 50%, 30% 50%)' }} 
+        />
+
+        {/* Red Layer (Covers 0.61 to 1.0) */}
+        <div 
+          className="absolute top-0 left-0 w-48 h-48 rounded-full border-[12px] border-transparent border-l-red-500 border-t-red-500 rotate-[45deg]" 
+          style={{ clipPath: 'polygon(30% 0, 100% 0, 100% 50%, 60% 50%)' }}
+        />
+
+        {/* THE DYNAMIC NEEDLE (Scaled) */}
+      <div 
+        className="absolute bottom-0 left-1/2 w-0.5 h-16 bg-white origin-bottom -translate-x-1/2 rounded-full transition-transform duration-1000 ease-out z-10 shadow-[0_0_8px_rgba(255,255,255,0.4)]" 
+        style={{ transform: `translateX(-50%) rotate(${needleRotation}deg)` }}
+      />
+      {/* Needle Base Dot */}
+      <div className="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-3 h-3 bg-white rounded-full z-20 shadow-lg border-2 border-gray-900" />
+      </div>
+
+      {/* 2. LARGE VISIBLE MARKERS (Fixed positioning to sit outside the arc) */}
+      <div className="absolute bottom-[-2px] -left-5 text-sm font-black text-gray-500 opacity-60">0</div>
+      <div className="absolute bottom-[-2px] -right-5 text-sm font-black text-gray-500 opacity-60">1</div>
+    </div>
+
+    {/* 3. SCORE TEXT & DATA STATEMENT */}
+    <div className="flex-1 text-center md:text-left space-y-2">
+      <h3 className="text-2xl font-black uppercase tracking-tight">
+        Score: <span className={status.color}>{currentScore.toFixed(2)}</span>
+      </h3>
+      
+      {/* NEW DATA STATEMENT */}
+      <p className="text-[11px] text-gray-300 font-medium leading-relaxed max-w-sm">
+        {activeTab === 'victim' 
+          ? `Found ${stats.toxicCount} cyberbullying comments across ${stats.comments} interactions on your posts.`
+          : `You have published ${stats.toxicCount} cyberbullying comments out of your ${stats.comments} total interactions.`
+        }
+      </p>
+      
+      <p className="text-[10px] text-gray-500 leading-relaxed italic">
+        {status.desc}
+      </p>
+    </div>
+  </div>
+</section>
+
+<div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+  {/* RADAR ANALYSIS */}
+  <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
+    <div className="flex justify-between items-center mb-6">
+      <h3 className="text-sm font-bold uppercase tracking-widest text-gray-400">
+        {activeTab === 'victim' ? 'Attack Vectors' : 'Aggression Types'}
+      </h3>
+      <span className={`text-[10px] px-2 py-1 rounded-md ${activeTab === 'victim' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'}`}>
+        {activeTab === 'victim' ? 'INCOMING' : 'OUTGOING'}
+      </span>
+    </div>
+    <div className="h-[250px] w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <RadarChart cx="50%" cy="50%" outerRadius="80%" data={activeTab === 'victim' ? stats.victimRadar : stats.bullyRadar}>
+          <PolarGrid stroke="#374151" />
+          <PolarAngleAxis dataKey="subject" tick={{ fill: '#9ca3af', fontSize: 9 }} />
+          <Radar
+            name="Score"
+            dataKey="A"
+            stroke={activeTab === 'victim' ? '#3b82f6' : '#B620C4'}
+            fill={activeTab === 'victim' ? '#3b82f6' : '#B620C4'}
+            fillOpacity={0.5}
+          />
+        </RadarChart>
+      </ResponsiveContainer>
+    </div>
+  </section>
+
+  {/* CONTEXTUAL LIST */}
+  <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
+    <h3 className="text-sm font-bold mb-4">
+      {activeTab === 'victim' ? 'Top Harassment Sources' : 'Highest Conflict Threads'}
+    </h3>
+    <div className="space-y-3">
+      {/* Mocking data for now, you can eventually fetch Top Sources from Supabase */}
+      {[1, 2, 3].map((i) => (
+        <div key={i} className="p-3 bg-white/5 rounded-xl border border-white/5 flex justify-between items-center">
+          <div className="flex flex-col">
+            <span className="text-[10px] text-gray-500 font-bold uppercase">
+              {activeTab === 'victim' ? 'Offending User' : 'Target Thread'}
+            </span>
+            <span className="text-xs text-gray-300">
+              {activeTab === 'victim' ? `@user_id_0${i*2}` : `Discussion_ID_${i*7}`}
+            </span>
+          </div>
+          <span className={`text-[10px] font-black ${activeTab === 'victim' ? 'text-blue-400' : 'text-purple-400'}`}>
+            {10 - i} FLAGGED
+          </span>
+        </div>
+      ))}
+      <p className="text-[9px] text-gray-600 italic mt-4 text-center">
+        Analyzing behavioral patterns based on KindNet NLP clusters.
+      </p>
+    </div>
+  </section>
+</div>
+
+            {/* ORIGINAL BELOW */}
 
             {/* TENDENCY SECTION */}
             <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
