@@ -127,11 +127,23 @@ const getDateRangeLabel = () => {
     const firstEntry = stats.lineChartData[0] as any;
     const lastEntry = stats.lineChartData[stats.lineChartData.length - 1] as any;
     
-    // Returns something like "28 Apr - 04 May"
-    // .split(' ') turns "Tue 28 Apr" into ["Tue", "28", "Apr"]
-    // .slice(1) takes only ["28", "Apr"]
-    return `${firstEntry.date.split(' ').slice(1).join(' ')} - ${lastEntry.date.split(' ').slice(1).join(' ')}`;
-  };
+    // Check if the timeframe is '1Y' (Last Year)
+    // If it's yearly, we keep the Month Year format (e.g., Jun 2025 - May 2026)
+    if (timeframe === '1Y') {
+        return `${firstEntry.date} - ${lastEntry.date}`;
+    }
+
+    const formatLabel = (dateStr: string) => {
+        const parts = dateStr.split(' ');
+        // If it starts with a weekday (e.g., "Tue 28 Apr"), remove the weekday
+        if (isNaN(Number(parts[0])) && parts.length === 3) {
+            return parts.slice(1).join(' ');
+        }
+        return dateStr;
+    };
+
+    return `${formatLabel(firstEntry.date)} - ${formatLabel(lastEntry.date)}`;
+};
 
   return (
     <div className="min-h-screen bg-[#050505] text-white font-sans relative overflow-x-hidden">
@@ -248,14 +260,25 @@ const getDateRangeLabel = () => {
 
             {/* CHART 1: INTERACTIVE LINE CHART */}
             <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
-              <h3 className="text-sm font-bold flex items-center gap-2 mb-6 text-gray-300">
+            <div className="mb-6">
+              <h3 className="text-sm font-bold flex items-center gap-2 text-gray-300">
+                
+                Safe and Cyberbullying Comments
+              </h3>
+              <p className="text-[10px] text-gray-500 font-medium mt-1">
+                {timeframe === '7D' ? 'Last Week' : 
+                timeframe === '1M' ? 'Last Month' : 
+                timeframe === '1Y' ? 'Last Year' : 'Current Week'}: {getDateRangeLabel()}
+              </p>
+            </div>
+              {/* <h3 className="text-sm font-bold flex items-center gap-2 mb-6 text-gray-300">
                 <BarChart2 size={0} className="text-[#B620C4]" /> 
                 Safe and Cyberbullying Comments ({
                   timeframe === '7D' ? 'Last Week' : 
                   timeframe === '1M' ? 'Last Month' : 
                   timeframe === '1Y' ? 'Last Year' : 'Current Week'
                 })
-              </h3>
+              </h3> */}
               <div className="h-[300px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={stats.lineChartData} margin={{ left: -20, right: 10 }}>
@@ -377,14 +400,14 @@ const getDateRangeLabel = () => {
                   Comments by Cyberbullying Category
                 </h3>
                 <p className="text-[10px] text-gray-500 font-medium mt-1">
-  {timeframe === '7D' ? 'Last Week' : 
-   timeframe === '1M' ? 'Last Month' : 
-   timeframe === '1Y' ? 'Last Year' : 'Current Week'}: {getDateRangeLabel()}
-</p>
+                  {timeframe === '7D' ? 'Last Week' : 
+                  timeframe === '1M' ? 'Last Month' : 
+                  timeframe === '1Y' ? 'Last Year' : 'Current Week'}: {getDateRangeLabel()}
+                </p>
               </div>
               <div className="h-[300px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={stats.barChartData} margin={{ top: 20, right: 20, bottom: 40, left: -20 }}>
+                  <BarChart data={stats.barChartData} margin={{ top: 20, right: 20, bottom: 10, left: -20 }}>
                     <defs>
                       {/* TOXIC */}
                       <linearGradient id="barGrad" x1="0" y1="0" x2="0" y2="1">
@@ -403,7 +426,7 @@ const getDateRangeLabel = () => {
                       fontSize={10} 
                       axisLine={false}
                       tickLine={false}
-                      label={{ value: 'Category Type', position: 'insideBottom', offset: -10, fill: '#4b5563', fontSize: 10, fontWeight: 'bold' }}
+                      // label={{ value: 'Category Type', position: 'insideBottom', offset: -10, fill: '#4b5563', fontSize: 10, fontWeight: 'bold' }}
                     />
                     <YAxis stroke="#4b5563" fontSize={10} axisLine={false} tickLine={false} allowDecimals={false} />
                     <Tooltip 
