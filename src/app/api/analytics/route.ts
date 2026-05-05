@@ -116,76 +116,91 @@ export async function GET(req: NextRequest) {
       }).length || 0
     }));
 
-    // --- 5. BULLY & VICTIM TENDENCY RATIOS & DETAILED POSTS ---
+    // --- 5. VICTIM & BULLY TENDENCY RATIOS ---
 
-    // Bully (Outgoing): User's comments on ALL posts + include content and post titles
-    const { data: allUserComments } = await supabase
+    // A. VICTIM TENDENCY: Others commenting on MY posts
+    const { data: victimData } = await supabase
       .from('comments')
-      .select('toxicity_score, toxicity_category, content, post_id, posts(caption)')
-      .eq('author_id', userId);
-
-    // Victim (Incoming): Others' comments on User's posts + include content and post titles
-    const { data: allIncomingComments } = await supabase
-      .from('comments')
-      .select('toxicity_score, toxicity_category, content, post_id, posts!inner(caption, author_id)')
+      .select('toxicity_score, post_id, posts!inner(author_id)')
       .eq('posts.author_id', userId)
       .not('author_id', 'eq', userId);
 
-    const outComments = allUserComments || [];
-    const inComments = allIncomingComments || [];
+    const vData = victimData || [];
+    const vToxic = vData.filter(c => Number(c.toxicity_score) >= 0.31);
 
-    const outBully = outComments.filter(c => Number(c.toxicity_score) >= 0.31);
-    const inBully = inComments.filter(c => Number(c.toxicity_score) >= 0.31);
+    // Logic: Sum of toxic / Total comments on posts where those toxic comments are located
+    const toxicPostIds = Array.from(new Set(vToxic.map(c => c.post_id)));
+    const totalCommentsOnAffectedPosts = vData.filter(c => toxicPostIds.includes(c.post_id)).length;
+    const victimScore = totalCommentsOnAffectedPosts > 0 ? vToxic.length / totalCommentsOnAffectedPosts : 0;
 
-    // 0-1 Ratios
-    const bullyScore = outComments.length > 0 ? outBully.length / outComments.length : 0;
-    const victimScore = inComments.length > 0 ? inBully.length / inComments.length : 0;
+    // B. BULLY TENDENCY: Me commenting on OTHERS' posts
+    const { data: bullyData } = await supabase
+      .from('comments')
+      .select('toxicity_score, post_id, posts!inner(author_id)')
+      .eq('author_id', userId)
+      .not('posts.author_id', 'eq', userId);
 
-    // Helper to group comments by post for the drill-down list
-    const formatPostList = (data: any[]) => {
-      const grouped = data.reduce((acc: any, curr: any) => {
-        const pid = curr.post_id;
-        if (!acc[pid]) {
-          acc[pid] = { 
-            id: pid, 
-            title: curr.posts?.caption || "Thread Discussion", 
-            comments: [] 
-          };
-        }
-        acc[pid].comments.push({ 
-          content: curr.content, 
-          score: curr.toxicity_score, 
-          cat: curr.toxicity_category 
-        });
-        return acc;
-      }, {});
-      return Object.values(grouped);
+    const bData = bullyData || [];
+    const bToxic = bData.filter(c => Number(c.toxicity_score) >= 0.31);
+
+    // Logic: Sum of toxic I wrote / Total comments in all their posts that I wrote on
+    const bulliedPostIds = Array.from(new Set(bToxic.map(c => c.post_id)));
+    const totalCommentsOnBulliedPosts = bData.filter(c => bulliedPostIds.includes(c.post_id)).length;
+    const bullyScore = totalCommentsOnBulliedPosts > 0 ? bToxic.length / totalCommentsOnBulliedPosts : 0;
+
+    // --- RADAR DATA GENERATOR HELPER ---
+    const generateRadarData = (comments: any[]) => {
+      const categories = ["Threat", "Insult", "Curse", "Exclusion", "Defamation", "Sexual", "Racist"];
+      return categories.map(cat => ({
+        subject: cat,
+        A: comments.filter(c => c.toxicity_category?.toUpperCase() === cat.toUpperCase()).length,
+        fullMark: 15,
+      }));
     };
 
-    const radarCategories = ["THREAT", "INSULT", "CURSE", "EXCLUSION", "DEFAMATION", "SEXUAL", "RACIST"];
-    const formatRadarData = (dataset: any[]) => radarCategories.map(cat => ({
-      subject: cat.charAt(0) + cat.slice(1).toLowerCase(),
-      A: dataset.filter(c => c.toxicity_category?.toUpperCase() === cat).length || 0,
-      fullMark: 5 
-    }));
+    // --- TOP SOURCES GENERATOR HELPER ---
+    const getTopSources = (comments: any[]) => {
+      // Group comments by post_id
+      const grouped = comments.reduce((acc: any, comment: any) => {
+        const postId = comment.post_id;
+        if (!acc[postId]) {
+          acc[postId] = { 
+            title: comment.posts?.caption || "Untitled Post", 
+            count: 0,
+            id: postId 
+          };
+        }
+        acc[postId].count++;
+        return acc;
+      }, {});
 
-    // --- FINAL SINGLE RETURN ---
+      return Object.values(grouped)
+        .sort((a: any, b: any) => b.count - a.count)
+        .slice(0, 3); // Return top 3
+    };
+
+    // --- FINAL RESPONSE ---
     return NextResponse.json({
-      posts: postCount || 0,
+      posts: postCount,
       comments: commentsData?.length || 0,
-      safePercent: (commentsData && commentsData.length > 0) ? Math.round((totalSafe / commentsData.length) * 100) : 100,
-      safeCount: totalSafe,
+      safePercent: Math.round((totalSafe / (commentsData?.length || 1)) * 100),
       toxicCount: totalToxic,
-      supportive: totalSafe,
+      safeCount: totalSafe,
+      supportive: totalSafe, 
       constructive: totalConstructive,
       lineChartData,
       barChartData,
       bullyScore,
       victimScore,
-      bullyRadar: formatRadarData(outBully),
-      victimRadar: formatRadarData(inBully),
-      bullyPosts: formatPostList(outBully), // Added for the drill-down list
-      victimPosts: formatPostList(inBully)  // Added for the drill-down list
+      // These keys must match the frontend exactly
+      victimToxicCount: vToxic.length,
+      victimTotalInteractions: totalCommentsOnAffectedPosts,
+      bullyToxicCount: bToxic.length,
+      bullyTotalInteractions: totalCommentsOnBulliedPosts,
+      victimRadar: generateRadarData(vToxic),
+      bullyRadar: generateRadarData(bToxic),
+      victimPosts: getTopSources(vToxic),
+      bullyPosts: getTopSources(bToxic),
     });
 
   } catch (error) {

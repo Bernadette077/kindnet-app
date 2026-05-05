@@ -7,9 +7,10 @@ import {
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, 
   ResponsiveContainer, BarChart, Bar, Legend, Cell, Radar, RadarChart, PolarGrid, PolarAngleAxis } from 'recharts';
+import { useRouter } from 'next/navigation';
 
   const CustomBarTooltip = ({ active, payload }: any) => {
-  if (active && payload && payload.length) {
+  if (active && payload && payload?.length) {
     const category = payload[0].payload.category;
     const isNeutral = category === 'Neutral';
 
@@ -30,6 +31,7 @@ import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
 };
 
 export default function ReimaginedAnalyticsPage() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState('overview');
   const [tendencyView, setTendencyView] = useState('victim');
   const [timeframe, setTimeframe] = useState('ALL');
@@ -53,7 +55,11 @@ export default function ReimaginedAnalyticsPage() {
     bullyRadar: [],
     victimRadar: [],
     bullyPosts: [], // Add this
-    victimPosts: []  // Add this
+    victimPosts: [],  // Add this
+    victimToxicCount: 0,        // Add this
+    victimTotalInteractions: 0, // Add this
+    bullyToxicCount: 0,         // Add this
+    bullyTotalInteractions: 0,  // Add this
   });
 
   const [expandedPost, setExpandedPost] = useState<string | null>(null);
@@ -61,7 +67,7 @@ export default function ReimaginedAnalyticsPage() {
   // --- DYNAMIC NEEDLE LOGIC ---
   // We map the 0.0 - 1.0 ratio to -90deg (Safe) to +90deg (Toxic)
   const currentScore = tendencyView === 'victim' ? stats.victimScore : stats.bullyScore;
-  const currentPosts = tendencyView === 'victim' ? stats.victimPosts : stats.bullyPosts;
+  const currentPosts = (tendencyView === 'victim' ? stats.victimPosts : stats.bullyPosts) || [];
   const currentRadar = tendencyView === 'victim' ? stats.victimRadar : stats.bullyRadar;
 
   const scoreToRotate = (score: number) => {
@@ -565,17 +571,23 @@ const getDateRangeLabel = () => {
                       <div className="absolute bottom-[-2px] -right-5 text-sm font-black text-gray-500 opacity-60">1</div>
                     </div>
 
+                    {/* 3. SCORE TEXT & DATA STATEMENT */}
                     <div className="flex-1 text-center md:text-left space-y-2">
                       <h3 className="text-2xl font-black uppercase tracking-tight">
                         Score: <span className={status.color}>{currentScore.toFixed(2)}</span>
                       </h3>
+                      
+                      {/* UPDATED DYNAMIC STATEMENT */}
                       <p className="text-[11px] text-gray-300 font-medium leading-relaxed max-w-sm mx-auto md:mx-0">
                         {tendencyView === 'victim' 
-                          ? `Found ${stats.toxicCount} cyberbullying comments across ${stats.comments} interactions on your posts.`
-                          : `You have published ${stats.toxicCount} cyberbullying comments out of your ${stats.comments} total interactions.`
+                          ? `Found ${stats.victimToxicCount} cyberbullying comments across ${stats.victimTotalInteractions} interactions on your posts.`
+                          : `You have published ${stats.bullyToxicCount} cyberbullying comments out of your ${stats.bullyTotalInteractions} total interactions on others' posts.`
                         }
                       </p>
-                      <p className="text-[10px] text-gray-500 italic">{status.desc}</p>
+                      
+                      <p className="text-[10px] text-gray-500 italic">
+                        {status.desc}
+                      </p>
                     </div>
                   </div>
                 </section>
@@ -607,20 +619,38 @@ const getDateRangeLabel = () => {
                       {tendencyView === 'victim' ? 'Top Harassment Sources' : 'Highest Conflict Threads'}
                     </h3>
                     <div className="space-y-3">
-                      {/* Use the currentPosts mapping here */}
-                      {currentPosts.length > 0 ? currentPosts.slice(0, 3).map((post: any, i: number) => (
-                        <div key={i} className="p-3 bg-white/5 rounded-xl border border-white/5 flex justify-between items-center">
-                          <div className="flex flex-col">
-                            <span className="text-[10px] text-gray-500 font-bold uppercase">
-                              {tendencyView === 'victim' ? 'Offending Source' : 'Target Thread'}
-                            </span>
-                            <span className="text-xs text-gray-300 line-clamp-1">{post.title}</span>
-                          </div>
-                          <span className={`text-[10px] font-black ${tendencyView === 'victim' ? 'text-blue-400' : 'text-purple-400'}`}>
-                            {post.comments.length} FLAGGED
-                          </span>
+                      {currentPosts && currentPosts.length > 0 ? (
+                        currentPosts.map((post: any, i: number) => (
+                          <button 
+                            key={post.id || i} 
+                            // navigation logic replaces alert
+                            onClick={() => router.push(`/post/${post.id}`)} 
+                            className="w-full text-left p-3 bg-white/5 rounded-xl border border-white/5 hover:border-[#B620C4]/40 hover:bg-[#B620C4]/5 transition-all group flex justify-between items-center"
+                          >
+                            <div className="flex flex-col overflow-hidden">
+                              <span className="text-[10px] text-gray-500 font-bold uppercase">
+                                {tendencyView === 'victim' ? 'Targeted Post' : 'Conflict Thread'}
+                              </span>
+                              <span className="text-xs text-gray-300 truncate pr-4">
+                                {post.title}
+                              </span>
+                            </div>
+                            <div className="shrink-0 flex items-center gap-2">
+                              <span className={`text-[10px] font-black ${tendencyView === 'victim' ? 'text-blue-400' : 'text-[#B620C4]'}`}>
+                                  {post.count} FLAGGED
+                              </span>
+                              <ArrowUpRight size={12} className="opacity-0 group-hover:opacity-100 transition-opacity text-gray-500" />
+                            </div>
+                          </button>
+                        ))
+                      ) : (
+                        <div className="py-10 text-center">
+                          <p className="text-xs text-gray-600 italic">No data available for this period.</p>
                         </div>
-                      )) : <div className="text-xs text-gray-600 italic py-10 text-center">No data available</div>}
+                      )}
+                      <p className="text-[9px] text-gray-600 italic mt-4 text-center">
+                        Click on a source to review the flagged interactions.
+                      </p>
                     </div>
                   </section>
                 </div>
