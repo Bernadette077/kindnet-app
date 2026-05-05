@@ -9,7 +9,7 @@ import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, BarChart, Bar, Legend, Cell, Radar, RadarChart, PolarGrid, PolarAngleAxis } from 'recharts';
 import { useRouter } from 'next/navigation';
 
-  const CustomBarTooltip = ({ active, payload }: any) => {
+const CustomBarTooltip = ({ active, payload }: any) => {
   if (active && payload && payload?.length) {
     const category = payload[0].payload.category;
     const isNeutral = category === 'Neutral';
@@ -24,6 +24,24 @@ import { useRouter } from 'next/navigation';
             {category} Comments : {payload[0].value}
           </p>
         </div>
+      </div>
+    );
+  }
+  return null;
+};
+
+const CustomRadarTooltip = ({ active, payload, activeTab }: any) => {
+  if (active && payload && payload.length) {
+    return (
+      <div className="bg-[#1a1a1a] border border-gray-700 p-3 rounded-xl shadow-2xl backdrop-blur-md">
+        <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1">
+          {payload[0].payload.subject}
+        </p>
+        <p className="text-sm font-black text-white">
+          Count: <span className={activeTab === 'victim' ? 'text-blue-400' : 'text-[#B620C4]'}>
+            {payload[0].value}
+          </span>
+        </p>
       </div>
     );
   }
@@ -409,7 +427,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                 <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
                   <div className="flex justify-between items-center mb-6">
                     <h3 className="text-sm font-bold uppercase tracking-widest text-gray-400">
-                      {activeTab === 'victim' ? 'Attack Vectors' : 'Aggression Types'}
+                      {activeTab === 'victim' ? 'Attack Types' : 'Aggression Types'}
                     </h3>
                     <span className={`text-[10px] px-2 py-1 rounded-md ${activeTab === 'victim' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'}`}>
                       {activeTab === 'victim' ? 'INCOMING' : 'OUTGOING'}
@@ -420,12 +438,27 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                       <RadarChart cx="50%" cy="50%" outerRadius="80%" data={currentRadar}>
                         <PolarGrid stroke="#374151" />
                         <PolarAngleAxis dataKey="subject" tick={{ fill: '#9ca3af', fontSize: 9 }} />
+                        
+                        {/* ADDED TOOLTIP HERE */}
+                        <Tooltip 
+                          content={<CustomRadarTooltip activeTab={activeTab} />} 
+                          cursor={{ 
+                            stroke: activeTab === 'victim' ? '#3b82f6' : '#B620C4', 
+                            strokeWidth: 2 
+                          }} 
+                        />
+
                         <Radar 
                           name="Score" 
                           dataKey="A" 
                           stroke={activeTab === 'victim' ? '#3b82f6' : '#B620C4'} 
                           fill={activeTab === 'victim' ? '#3b82f6' : '#B620C4'} 
                           fillOpacity={0.5} 
+                          dot={{ 
+                            r: 3, 
+                            fillOpacity: 1,
+                            fill: activeTab === 'victim' ? '#3b82f6' : '#B620C4' 
+                          }}
                         />
                       </RadarChart>
                     </ResponsiveContainer>
