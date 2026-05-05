@@ -32,8 +32,7 @@ import { useRouter } from 'next/navigation';
 
 export default function ReimaginedAnalyticsPage() {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState('overview');
-  const [tendencyView, setTendencyView] = useState('victim');
+  const [activeTab, setActiveTab] = useState('victim');
   const [timeframe, setTimeframe] = useState('ALL');
   const [isOpen, setIsOpen] = useState(false);
   // FIX 1: Provide the HTML element type to the Ref
@@ -66,9 +65,9 @@ export default function ReimaginedAnalyticsPage() {
 
   // --- DYNAMIC NEEDLE LOGIC ---
   // We map the 0.0 - 1.0 ratio to -90deg (Safe) to +90deg (Toxic)
-  const currentScore = tendencyView === 'victim' ? stats.victimScore : stats.bullyScore;
-  const currentPosts = (tendencyView === 'victim' ? stats.victimPosts : stats.bullyPosts) || [];
-  const currentRadar = tendencyView === 'victim' ? stats.victimRadar : stats.bullyRadar;
+  const currentScore = activeTab === 'victim' ? stats.victimScore : stats.bullyScore;
+  const currentPosts = (activeTab === 'victim' ? stats.victimPosts : stats.bullyPosts) || [];
+  const currentRadar = activeTab === 'victim' ? stats.victimRadar : stats.bullyRadar;
 
   const scoreToRotate = (score: number) => {
     const normalized = Math.min(Math.max(score, 0), 1);
@@ -78,10 +77,10 @@ export default function ReimaginedAnalyticsPage() {
 
   // Dynamic Text for the Gauge
   const getStatusText = () => {
-    if (currentScore < 0.1) return { label: 'Healthy', color: 'text-green-400', desc: tendencyView === 'victim' ? "Incoming toxicity is negligible." : "Your interactions are exemplary." };
-    if (currentScore < 0.3) return { label: 'Low', color: 'text-teal-400', desc: tendencyView === 'victim' ? "Occasional negative comments detected." : "Occasional flagged comments." };
-    if (currentScore < 0.6) return { label: 'Medium', color: 'text-yellow-500', desc: tendencyView === 'victim' ? "You are receiving significant bullying." : "You have frequent flagged interactions." };
-    return { label: 'High', color: 'text-red-500', desc: tendencyView === 'victim' ? "Urgent: High volume of attacks detected." : "Alert: Aggressive behavior detected." };
+    if (currentScore < 0.1) return { label: 'Healthy', color: 'text-green-400', desc: activeTab === 'victim' ? "Incoming toxicity is negligible." : "Your interactions are exemplary." };
+    if (currentScore < 0.3) return { label: 'Low', color: 'text-teal-400', desc: activeTab === 'victim' ? "Occasional negative comments detected." : "Occasional flagged comments." };
+    if (currentScore < 0.6) return { label: 'Medium', color: 'text-yellow-500', desc: activeTab === 'victim' ? "You are receiving significant bullying." : "You have frequent flagged interactions." };
+    return { label: 'High', color: 'text-red-500', desc: activeTab === 'victim' ? "Urgent: High volume of attacks detected." : "Alert: Aggressive behavior detected." };
   };
   const status = getStatusText();
 
@@ -187,6 +186,56 @@ const getDateRangeLabel = () => {
     return `${formatLabel(firstEntry.date)} - ${formatLabel(lastEntry.date)}`;
 };
 
+const kpiData = {
+  victim: [
+    { 
+      label: "My Posts", 
+      value: stats.posts, // Your posts receiving comments
+      icon: <FileText size={18} className="text-blue-400" /> 
+    },
+    { 
+      label: "Comments Received", 
+      value: stats.victimTotalInteractions, // Others' comments on your posts
+      icon: <MessageCircle size={18} className="text-teal-400" /> 
+    },
+    { 
+      label: "Safe Comments", 
+      value: stats.victimTotalInteractions - stats.victimToxicCount, 
+      icon: <ShieldCheck size={18} className="text-green-400" /> 
+    },
+    { 
+      label: "Toxic Comments", 
+      value: stats.victimToxicCount, 
+      icon: <AlertTriangle size={18} className="text-[#B620C4]" /> 
+    },
+  ],
+  bully: [
+    { 
+      label: "Posts Commented", 
+      value: stats.bullyPosts.length, // Number of others' posts you commented on
+      icon: <BarChart2 size={18} className="text-blue-400" /> 
+    },
+    { 
+      label: "Comments Written", 
+      value: stats.bullyTotalInteractions, // Your comments on others' posts
+      icon: <MessageCircle size={18} className="text-teal-400" /> 
+    },
+    { 
+      label: "Detected Safe Comments", 
+      value: stats.bullyTotalInteractions - stats.bullyToxicCount, 
+      icon: <ShieldCheck size={18} className="text-green-400" /> 
+    },
+    { 
+      label: "Detected Toxic Comments", 
+      value: stats.bullyToxicCount, 
+      icon: <AlertTriangle size={18} className="text-[#B620C4]" /> 
+    },
+  ]
+};
+
+// Select the data based on activeTab (victim or bully)
+const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
+
   return (
     <div className="min-h-screen bg-[#050505] text-white font-sans relative overflow-x-hidden">
       
@@ -233,53 +282,40 @@ const getDateRangeLabel = () => {
           {/* MIDDLE COLUMN: ANALYTICS CARDS & CHARTS */}
           <main className="w-full max-w-[650px] space-y-6">
 
-            <div className="flex justify-between items-end mb-2">
-                <div>
-                    <h1 className="text-2xl font-black">Bullying Analytics</h1>
-                    <p className="text-gray-500 text-sm">Real-time interaction sentiment analysis</p>
-                </div>
+            <div className="flex justify-between items-end mb-4">
+              <div>
+                {/* Dynamic Title based on activeTab */}
+                <h1 className="text-2xl font-black capitalize">
+                  {activeTab} Tendency Analysis
+                </h1>
+                {/* Dynamic Sub-heading for more context */}
+                <p className="text-gray-500 text-sm">
+                  {activeTab === 'victim' 
+                    ? "Analyzing incoming comments and harassment on your posts."
+                    : "Analyzing your comment behavioral patterns on other's content."
+                  }
+                </p>
+              </div>
 
-                {/* PILL TAB SWITCHER (OVERVIEW | TENDENCY) */}
+                {/* PILL TAB SWITCHER (Now the Main Navigation) */}
                 <div className="flex p-1 bg-[#121212]/80 backdrop-blur-md rounded-xl border border-white/5 shadow-xl">
-                  {['overview', 'tendency'].map((tab) => (
+                  {['victim', 'bully'].map((tab) => (
                     <button
                       key={tab}
                       onClick={() => setActiveTab(tab)}
-                      className={`px-4 py-1.5 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all duration-300 ${
-                        activeTab === tab ? 'bg-[#B620C4] text-white shadow-lg' : 'text-gray-500 hover:text-gray-300'
+                      className={`px-6 py-1.5 text-[10px] font-black uppercase tracking-widest rounded-lg transition-all duration-300 ${
+                        activeTab === tab 
+                          ? 'bg-[#B620C4] text-white shadow-lg shadow-[#B620C4]/20' 
+                          : 'text-gray-500 hover:text-gray-300'
                       }`}
                     >
                       {tab}
-                    </button>
+                    </button> 
                   ))}
                 </div>
               </div>
 
-            {/* 3. STAT GRID - Connected to dynamic stats */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <StatCard 
-                icon={<FileText size={18} className="text-blue-400" />} 
-                label="Total Posts" 
-                value={(stats?.posts ?? 0).toString()} 
-              />
-              <StatCard 
-                icon={<MessageCircle size={18} className="text-teal-400" />} 
-                label="Total Comments" 
-                value={(stats?.comments ?? 0).toString()} 
-              />
-              <StatCard 
-                icon={<ShieldCheck size={18} className="text-green-400" />} 
-                label="Safe Comments" 
-                value={(stats?.safeCount ?? 0).toString()} 
-              />
-              <StatCard 
-                icon={<AlertTriangle size={18} className="text-[#B620C4]" />} 
-                label="Cyberbullying Comments" 
-                value={(stats?.toxicCount ?? 0).toString()} 
-              />
-            </div>
-
-            {/* --- MASTER FILTER DROPDOWN --- */}
+              {/* --- MASTER FILTER DROPDOWN --- */}
                 <div className="relative" ref={dropdownRef}>
                   <button 
                     onClick={() => setIsOpen(!isOpen)}
@@ -316,8 +352,131 @@ const getDateRangeLabel = () => {
                   )}
                 </div>
 
-            {/* --- OVERVIEW TAB --- */}
-            {activeTab === 'overview' && (
+          
+
+            {/* 3. STAT GRID - Dynamically changes based on Victim/Bully Tab */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              {currentKPIs.map((kpi, index) => (
+                <StatCard 
+                  key={index}
+                  icon={kpi.icon} 
+                  label={kpi.label} 
+                  value={kpi.value.toString()} 
+                />
+              ))}
+            </div>
+
+                {/* --- UNIFIED ANALYTICS CONTENT --- */}
+            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
+              
+              {/* 1. THE SPEEDOMETER SECTION */}
+              <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
+                <div className="flex flex-col md:flex-row items-center gap-8 lg:pl-5 transition-all duration-300">
+                  <div className="relative w-48 h-24 shrink-0">
+                    <div className="relative w-48 h-24 overflow-hidden">
+                      <div className="absolute top-0 left-0 w-48 h-48 rounded-full border-[12px] border-green-500" />
+                      <div className="absolute top-0 left-0 w-48 h-48 rounded-full border-[12px] border-transparent border-l-yellow-500 border-t-yellow-500 rotate-[20deg]" style={{ clipPath: 'polygon(0% 0, 100% 0, 100% 50%, 30% 50%)' }} />
+                      <div className="absolute top-0 left-0 w-48 h-48 rounded-full border-[12px] border-transparent border-l-red-500 border-t-red-500 rotate-[45deg]" style={{ clipPath: 'polygon(30% 0, 100% 0, 100% 50%, 60% 50%)' }} />
+                      <div className="absolute bottom-0 left-1/2 w-0.5 h-16 bg-white origin-bottom -translate-x-1/2 rounded-full transition-transform duration-1000" style={{ transform: `translateX(-50%) rotate(${needleRotation}deg)` }} />
+                      <div className="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-3 h-3 bg-white rounded-full z-20 border-2 border-gray-900" />
+                    </div>
+                    <div className="absolute bottom-[-2px] -left-5 text-sm font-black text-gray-500 opacity-60">0</div>
+                    <div className="absolute bottom-[-2px] -right-5 text-sm font-black text-gray-500 opacity-60">1</div>
+                  </div>
+
+                  <div className="flex-1 text-center md:text-left space-y-2">
+                    <h3 className="text-2xl font-black uppercase tracking-tight">
+                      Score: <span className={status.color}>{currentScore.toFixed(2)}</span>
+                    </h3>
+                    
+                    <p className="text-[11px] text-gray-300 font-medium leading-relaxed max-w-sm mx-auto md:mx-0">
+                      {activeTab === 'victim' 
+                        ? `Found ${stats.victimToxicCount} cyberbullying comments across ${stats.victimTotalInteractions} interactions on your posts.`
+                        : `You have published ${stats.bullyToxicCount} cyberbullying comments out of your ${stats.bullyTotalInteractions} total interactions on others' posts.`
+                      }
+                    </p>
+                    
+                    <p className="text-[10px] text-gray-500 italic">
+                      {status.desc}
+                    </p>
+                  </div>
+                </div>
+              </section>
+
+              {/* 2. RADAR & LIST SECTION */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                
+                {/* DYNAMIC RADAR CHART */}
+                <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
+                  <div className="flex justify-between items-center mb-6">
+                    <h3 className="text-sm font-bold uppercase tracking-widest text-gray-400">
+                      {activeTab === 'victim' ? 'Attack Vectors' : 'Aggression Types'}
+                    </h3>
+                    <span className={`text-[10px] px-2 py-1 rounded-md ${activeTab === 'victim' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'}`}>
+                      {activeTab === 'victim' ? 'INCOMING' : 'OUTGOING'}
+                    </span>
+                  </div>
+                  <div className="h-[250px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <RadarChart cx="50%" cy="50%" outerRadius="80%" data={currentRadar}>
+                        <PolarGrid stroke="#374151" />
+                        <PolarAngleAxis dataKey="subject" tick={{ fill: '#9ca3af', fontSize: 9 }} />
+                        <Radar 
+                          name="Score" 
+                          dataKey="A" 
+                          stroke={activeTab === 'victim' ? '#3b82f6' : '#B620C4'} 
+                          fill={activeTab === 'victim' ? '#3b82f6' : '#B620C4'} 
+                          fillOpacity={0.5} 
+                        />
+                      </RadarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </section>
+
+                {/* DYNAMIC CLICKABLE LIST */}
+                <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
+                  <h3 className="text-sm font-bold mb-4">
+                    {activeTab === 'victim' ? 'Top Harassment Sources' : 'Highest Conflict Threads'}
+                  </h3>
+                  <div className="space-y-3">
+                    {currentPosts.length > 0 ? (
+                      currentPosts.map((post: any, i: number) => (
+                        <button 
+                          key={post.id || i} 
+                          onClick={() => router.push(`/post/${post.id}`)} 
+                          className="w-full text-left p-3 bg-white/5 rounded-xl border border-white/5 hover:border-[#B620C4]/40 hover:bg-[#B620C4]/5 transition-all group flex justify-between items-center"
+                        >
+                          <div className="flex flex-col overflow-hidden">
+                            <span className="text-[10px] text-gray-500 font-bold uppercase">
+                              {activeTab === 'victim' ? 'Targeted Post' : 'Conflict Thread'}
+                            </span>
+                            <span className="text-xs text-gray-300 truncate pr-4">
+                              {post.title}
+                            </span>
+                          </div>
+                          <div className="shrink-0 flex items-center gap-2">
+                            <span className={`text-[10px] font-black ${activeTab === 'victim' ? 'text-blue-400' : 'text-[#B620C4]'}`}>
+                                {post.count} FLAGGED
+                            </span>
+                            <ArrowUpRight size={12} className="opacity-0 group-hover:opacity-100 transition-opacity text-gray-500" />
+                          </div>
+                        </button>
+                      ))
+                    ) : (
+                      <div className="py-10 text-center">
+                        <p className="text-xs text-gray-600 italic">No data available for this period.</p>
+                      </div>
+                    )}
+                    <p className="text-[9px] text-gray-600 italic mt-4 text-center">
+                      Click on a source to review the flagged interactions.
+                    </p>
+                  </div>
+                </section>
+              </div>
+            </div>
+
+            {/* --- MAIN ANALYTICS DISPLAY --- */}
+            {activeTab === 'victim' && (
               <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
                 {/* CHART 1: INTERACTIVE LINE CHART */}
                 <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
@@ -332,14 +491,6 @@ const getDateRangeLabel = () => {
                     timeframe === '1Y' ? 'Last Year' : 'Current Week'}: {getDateRangeLabel()}
                   </p>
                 </div>
-                  {/* <h3 className="text-sm font-bold flex items-center gap-2 mb-6 text-gray-300">
-                    <BarChart2 size={0} className="text-[#B620C4]" /> 
-                    Safe and Cyberbullying Comments ({
-                      timeframe === '7D' ? 'Last Week' : 
-                      timeframe === '1M' ? 'Last Month' : 
-                      timeframe === '1Y' ? 'Last Year' : 'Current Week'
-                    })
-                  </h3> */}
                   <div className="h-[300px] w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <AreaChart data={stats.lineChartData} margin={{ left: -20, right: 10 }}>
