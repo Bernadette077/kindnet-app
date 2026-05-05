@@ -121,7 +121,7 @@ export async function GET(req: NextRequest) {
     // A. VICTIM TENDENCY: Others commenting on MY posts
     const { data: victimData } = await supabase
       .from('comments')
-      .select('toxicity_score, post_id, posts!inner(author_id)')
+      .select('toxicity_score, toxicity_category, post_id, posts!inner(author_id)')
       .eq('posts.author_id', userId)
       .not('author_id', 'eq', userId);
 
@@ -136,12 +136,14 @@ export async function GET(req: NextRequest) {
     // B. BULLY TENDENCY: Me commenting on OTHERS' posts
     const { data: bullyData } = await supabase
       .from('comments')
-      .select('toxicity_score, post_id, posts!inner(author_id)')
+      .select('toxicity_score, toxicity_category, post_id, posts!inner(author_id)')
       .eq('author_id', userId)
       .not('posts.author_id', 'eq', userId);
 
     const bData = bullyData || [];
     const bToxic = bData.filter(c => Number(c.toxicity_score) >= 0.31);
+
+    const uniquePostsCommentedOn = Array.from(new Set(bData.map(c => c.post_id))).length;
 
     // Logic: Sum of toxic I wrote / Total comments in all their posts that I wrote on
     const bulliedPostIds = Array.from(new Set(bToxic.map(c => c.post_id)));
@@ -151,10 +153,17 @@ export async function GET(req: NextRequest) {
     // --- RADAR DATA GENERATOR HELPER ---
     const generateRadarData = (comments: any[]) => {
       const categories = ["Threat", "Insult", "Curse", "Exclusion", "Defamation", "Sexual", "Racist"];
-      return categories.map(cat => ({
+      
+      // Calculate the max value to scale the radar (minimum 5 for better visibility)
+      const counts = categories.map(cat => 
+        comments.filter(c => c.toxicity_category?.toUpperCase() === cat.toUpperCase()).length
+      );
+      const maxVal = Math.max(...counts, 5);
+
+      return categories.map((cat, index) => ({
         subject: cat,
-        A: comments.filter(c => c.toxicity_category?.toUpperCase() === cat.toUpperCase()).length,
-        fullMark: 15,
+        A: counts[index],
+        fullMark: maxVal + 2,
       }));
     };
 
@@ -197,8 +206,9 @@ export async function GET(req: NextRequest) {
       victimTotalInteractions: totalCommentsOnAffectedPosts,
       bullyToxicCount: bToxic.length,
       bullyTotalInteractions: totalCommentsOnBulliedPosts,
-      victimRadar: generateRadarData(vToxic),
-      bullyRadar: generateRadarData(bToxic),
+      bullyPostsCount: uniquePostsCommentedOn,
+      victimRadar: generateRadarData(vData),
+      bullyRadar: generateRadarData(bData),
       victimPosts: getTopSources(vToxic),
       bullyPosts: getTopSources(bToxic),
     });

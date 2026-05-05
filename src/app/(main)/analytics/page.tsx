@@ -55,6 +55,7 @@ export default function ReimaginedAnalyticsPage() {
     victimRadar: [],
     bullyPosts: [], // Add this
     victimPosts: [],  // Add this
+    bullyPostsCount: 0,
     victimToxicCount: 0,        // Add this
     victimTotalInteractions: 0, // Add this
     bullyToxicCount: 0,         // Add this
@@ -212,7 +213,7 @@ const kpiData = {
   bully: [
     { 
       label: "Posts Commented", 
-      value: stats.bullyPosts.length, // Number of others' posts you commented on
+      value: stats.bullyPostsCount || 0, // Number of others' posts you commented on
       icon: <BarChart2 size={18} className="text-blue-400" /> 
     },
     { 
@@ -316,43 +317,41 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
               </div>
 
               {/* --- MASTER FILTER DROPDOWN --- */}
-                <div className="relative" ref={dropdownRef}>
-                  <button 
-                    onClick={() => setIsOpen(!isOpen)}
+              <div className="relative" ref={dropdownRef}>
+                <button 
+                  onClick={() => setIsOpen(!isOpen)}
                     className="flex items-center gap-2 px-4 py-2 bg-[#121212] border border-gray-800 rounded-xl text-[11px] font-bold hover:border-purple-500/50 transition-all min-w-[145px]"
-                  >
-                    <Calendar size={14} className="text-purple-400 shrink-0" />
-                    <span className="flex-1 text-left">
-                      {/* Logic mapping IDs to User-Friendly Labels */}
-                      {timeframe === '7D' ? 'Last Week' : 
-                      timeframe === '1M' ? 'Last Month' : 
-                      timeframe === '1Y' ? 'Last Year' : 'Current Week'}
-                    </span>
-                    <ChevronDown size={14} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-                  </button>
+                >
+                  <Calendar size={14} className="text-purple-400 shrink-0" />
+                  <span className="flex-1 text-left">
+                    {/* Logic mapping IDs to User-Friendly Labels */}
+                    {timeframe === '7D' ? 'Last Week' : 
+                    timeframe === '1M' ? 'Last Month' : 
+                    timeframe === '1Y' ? 'Last Year' : 'Current Week'}
+                  </span>
+                  <ChevronDown size={14} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                </button>
 
-                  {isOpen && (
-                    <div className="absolute right-0 mt-2 w-full bg-[#121212] border border-gray-800 rounded-xl overflow-hidden shadow-2xl z-50">
-                      {[
-                        { id: 'Current', label: 'Current Week' },
-                        { id: '7D', label: 'Last Week' },
-                        { id: '1M', label: 'Last Month' },
-                        { id: '1Y', label: 'Last Year' }
-                      ].map((item) => (
-                        <button
-                          key={item.id}
-                          onClick={() => { setTimeframe(item.id); setIsOpen(false); }}
-                          className={`w-full px-4 py-2.5 text-left text-[11px] font-bold transition-colors hover:bg-white/5 
-                            ${timeframe === item.id ? 'text-purple-400 bg-purple-500/5' : 'text-gray-400'}`}
-                        >
-                          {item.label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-          
+                {isOpen && (
+                  <div className="absolute right-0 mt-2 w-full bg-[#121212] border border-gray-800 rounded-xl overflow-hidden shadow-2xl z-50">
+                    {[
+                      { id: 'Current', label: 'Current Week' },
+                      { id: '7D', label: 'Last Week' },
+                      { id: '1M', label: 'Last Month' },
+                      { id: '1Y', label: 'Last Year' }
+                    ].map((item) => (
+                      <button
+                        key={item.id}
+                        onClick={() => { setTimeframe(item.id); setIsOpen(false); }}
+                        className={`w-full px-4 py-2.5 text-left text-[11px] font-bold transition-colors hover:bg-white/5 
+                          ${timeframe === item.id ? 'text-purple-400 bg-purple-500/5' : 'text-gray-400'}`}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
 
             {/* 3. STAT GRID - Dynamically changes based on Victim/Bully Tab */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -366,7 +365,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
               ))}
             </div>
 
-                {/* --- UNIFIED ANALYTICS CONTENT --- */}
+            {/* --- ANALYTICS - VICTIM & BULLY --- */}
             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
               
               {/* 1. THE SPEEDOMETER SECTION */}
@@ -473,12 +472,8 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                   </div>
                 </section>
               </div>
-            </div>
 
-            {/* --- MAIN ANALYTICS DISPLAY --- */}
-            {activeTab === 'victim' && (
-              <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
-                {/* CHART 1: INTERACTIVE LINE CHART */}
+              {/* CHART 1: INTERACTIVE LINE CHART */}
                 <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
                 <div className="mb-6">
                   <h3 className="text-sm font-bold flex items-center gap-2 text-gray-300">
@@ -659,154 +654,30 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                 </section>
 
                 {/* 4. INTERACTION STATISTICS */}
-            <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
-              <h3 className="text-sm font-bold mb-6">Interaction Quality</h3>
-              <div className="space-y-6">
-                <ProgressBar 
-                    label="Supportive" 
-                    value={stats.comments > 0 ? Math.round((stats.supportive / stats.comments) * 100) : 0} 
-                    total={stats.supportive.toString()} 
-                    color="bg-green-500" 
-                />
-                <ProgressBar 
-                    label="Constructive" 
-                    value={stats.comments > 0 ? Math.round((stats.constructive / stats.comments) * 100) : 0} 
-                    total={stats.constructive.toString()} 
-                    color="bg-blue-500" 
-                />
-                <ProgressBar 
-                    label="Flagged Content" 
-                    value={stats.comments > 0 ? Math.round((stats.toxicCount / stats.comments) * 100) : 0} 
-                    total={stats.toxicCount.toString()} 
-                    color="bg-[#B620C4]" 
-                />
-              </div>
-            </section>
-
-              </div>
-            )}
-
-            {/* --- TENDENCY TAB CONTENT --- */}
-            {activeTab === 'tendency' && (
-              <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
-                
-                {/* TENDENCY SECTION BOX */}
                 <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
-                  
-                  {/* THE SUB-SWITCHER (FIXED LOGIC HERE) */}
-                  <div className="flex gap-2 mb-8 bg-black/40 p-1 rounded-xl w-fit border border-white/5">
-                    {['victim', 'bully'].map((view) => (
-                      <button 
-                        key={view}
-                        // FIX: Change setActiveTab(tab) to setTendencyView(view)
-                        onClick={() => setTendencyView(view)} 
-                        className={`px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all 
-                          ${tendencyView === view ? 'bg-[#B620C4] text-white shadow-lg' : 'text-gray-500 hover:text-white'}`}
-                      >
-                        {view} Tendency
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* THE SPEEDOMETER DISPLAY */}
-                  <div className="flex flex-col md:flex-row items-center gap-8 lg:pl-5 transition-all duration-300">
-                    <div className="relative w-48 h-24 shrink-0">
-                      <div className="relative w-48 h-24 overflow-hidden">
-                        <div className="absolute top-0 left-0 w-48 h-48 rounded-full border-[12px] border-green-500" />
-                        <div className="absolute top-0 left-0 w-48 h-48 rounded-full border-[12px] border-transparent border-l-yellow-500 border-t-yellow-500 rotate-[20deg]" style={{ clipPath: 'polygon(0% 0, 100% 0, 100% 50%, 30% 50%)' }} />
-                        <div className="absolute top-0 left-0 w-48 h-48 rounded-full border-[12px] border-transparent border-l-red-500 border-t-red-500 rotate-[45deg]" style={{ clipPath: 'polygon(30% 0, 100% 0, 100% 50%, 60% 50%)' }} />
-                        <div className="absolute bottom-0 left-1/2 w-0.5 h-16 bg-white origin-bottom -translate-x-1/2 rounded-full transition-transform duration-1000" style={{ transform: `translateX(-50%) rotate(${needleRotation}deg)` }} />
-                        <div className="absolute bottom-[-4px] left-1/2 -translate-x-1/2 w-3 h-3 bg-white rounded-full z-20 border-2 border-gray-900" />
-                      </div>
-                      <div className="absolute bottom-[-2px] -left-5 text-sm font-black text-gray-500 opacity-60">0</div>
-                      <div className="absolute bottom-[-2px] -right-5 text-sm font-black text-gray-500 opacity-60">1</div>
-                    </div>
-
-                    {/* 3. SCORE TEXT & DATA STATEMENT */}
-                    <div className="flex-1 text-center md:text-left space-y-2">
-                      <h3 className="text-2xl font-black uppercase tracking-tight">
-                        Score: <span className={status.color}>{currentScore.toFixed(2)}</span>
-                      </h3>
-                      
-                      {/* UPDATED DYNAMIC STATEMENT */}
-                      <p className="text-[11px] text-gray-300 font-medium leading-relaxed max-w-sm mx-auto md:mx-0">
-                        {tendencyView === 'victim' 
-                          ? `Found ${stats.victimToxicCount} cyberbullying comments across ${stats.victimTotalInteractions} interactions on your posts.`
-                          : `You have published ${stats.bullyToxicCount} cyberbullying comments out of your ${stats.bullyTotalInteractions} total interactions on others' posts.`
-                        }
-                      </p>
-                      
-                      <p className="text-[10px] text-gray-500 italic">
-                        {status.desc}
-                      </p>
-                    </div>
+                  <h3 className="text-sm font-bold mb-6">Interaction Quality</h3>
+                  <div className="space-y-6">
+                    <ProgressBar 
+                        label="Supportive" 
+                        value={stats.comments > 0 ? Math.round((stats.supportive / stats.comments) * 100) : 0} 
+                        total={stats.supportive.toString()} 
+                        color="bg-green-500" 
+                    />
+                    <ProgressBar 
+                        label="Constructive" 
+                        value={stats.comments > 0 ? Math.round((stats.constructive / stats.comments) * 100) : 0} 
+                        total={stats.constructive.toString()} 
+                        color="bg-blue-500" 
+                    />
+                    <ProgressBar 
+                        label="Flagged Content" 
+                        value={stats.comments > 0 ? Math.round((stats.toxicCount / stats.comments) * 100) : 0} 
+                        total={stats.toxicCount.toString()} 
+                        color="bg-[#B620C4]" 
+                    />
                   </div>
                 </section>
-
-                {/* RADAR & LIST SECTION */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
-                    <div className="flex justify-between items-center mb-6">
-                      <h3 className="text-sm font-bold uppercase tracking-widest text-gray-400">
-                        {tendencyView === 'victim' ? 'Attack Vectors' : 'Aggression Types'}
-                      </h3>
-                      <span className={`text-[10px] px-2 py-1 rounded-md ${tendencyView === 'victim' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'}`}>
-                        {tendencyView === 'victim' ? 'INCOMING' : 'OUTGOING'}
-                      </span>
-                    </div>
-                    <div className="h-[250px]">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <RadarChart cx="50%" cy="50%" outerRadius="80%" data={currentRadar}>
-                          <PolarGrid stroke="#374151" />
-                          <PolarAngleAxis dataKey="subject" tick={{ fill: '#9ca3af', fontSize: 9 }} />
-                          <Radar name="Score" dataKey="A" stroke={tendencyView === 'victim' ? '#3b82f6' : '#B620C4'} fill={tendencyView === 'victim' ? '#3b82f6' : '#B620C4'} fillOpacity={0.5} />
-                        </RadarChart>
-                      </ResponsiveContainer>
-                    </div>
-                  </section>
-
-                  <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
-                    <h3 className="text-sm font-bold mb-4">
-                      {tendencyView === 'victim' ? 'Top Harassment Sources' : 'Highest Conflict Threads'}
-                    </h3>
-                    <div className="space-y-3">
-                      {currentPosts && currentPosts.length > 0 ? (
-                        currentPosts.map((post: any, i: number) => (
-                          <button 
-                            key={post.id || i} 
-                            // navigation logic replaces alert
-                            onClick={() => router.push(`/post/${post.id}`)} 
-                            className="w-full text-left p-3 bg-white/5 rounded-xl border border-white/5 hover:border-[#B620C4]/40 hover:bg-[#B620C4]/5 transition-all group flex justify-between items-center"
-                          >
-                            <div className="flex flex-col overflow-hidden">
-                              <span className="text-[10px] text-gray-500 font-bold uppercase">
-                                {tendencyView === 'victim' ? 'Targeted Post' : 'Conflict Thread'}
-                              </span>
-                              <span className="text-xs text-gray-300 truncate pr-4">
-                                {post.title}
-                              </span>
-                            </div>
-                            <div className="shrink-0 flex items-center gap-2">
-                              <span className={`text-[10px] font-black ${tendencyView === 'victim' ? 'text-blue-400' : 'text-[#B620C4]'}`}>
-                                  {post.count} FLAGGED
-                              </span>
-                              <ArrowUpRight size={12} className="opacity-0 group-hover:opacity-100 transition-opacity text-gray-500" />
-                            </div>
-                          </button>
-                        ))
-                      ) : (
-                        <div className="py-10 text-center">
-                          <p className="text-xs text-gray-600 italic">No data available for this period.</p>
-                        </div>
-                      )}
-                      <p className="text-[9px] text-gray-600 italic mt-4 text-center">
-                        Click on a source to review the flagged interactions.
-                      </p>
-                    </div>
-                  </section>
-                </div>
-              </div>
-            )}
+            </div>
           </main>
 
           {/* RIGHT COLUMN: RECENT ALERTS / LOGS */}
