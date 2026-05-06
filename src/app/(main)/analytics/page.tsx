@@ -468,7 +468,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                 {/* DYNAMIC CLICKABLE LIST */}
                 <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
                   <h3 className="text-sm font-bold mb-4">
-                    {activeTab === 'victim' ? 'Top Harassment Sources' : 'Highest Conflict Threads'}
+                    {activeTab === 'victim' ? 'Top Harassment Sources' : 'Highest Conflict Posts'}
                   </h3>
                   <div className="space-y-3">
                     {currentPosts.length > 0 ? (
