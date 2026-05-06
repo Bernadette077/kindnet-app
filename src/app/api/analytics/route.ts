@@ -168,7 +168,7 @@ export async function GET(req: NextRequest) {
     };
 
     // --- TOP SOURCES GENERATOR HELPER ---
-    const getTopSources = (comments: any[]) => {
+    const getTopSources = (comments: any[], limit: number | null = null) => {
       // Group comments by post_id
       const grouped = comments.reduce((acc: any, comment: any) => {
         const postId = comment.post_id;
@@ -184,9 +184,10 @@ export async function GET(req: NextRequest) {
         return acc;
       }, {});
 
-      return Object.values(grouped)
+      const sorted = Object.values(grouped)
         .sort((a: any, b: any) => b.count - a.count)
-        .slice(0, 3); // Return top 3
+
+      return limit ? sorted.slice(0, limit) : sorted;
     };
 
     // --- FINAL RESPONSE ---
@@ -210,8 +211,12 @@ export async function GET(req: NextRequest) {
       bullyPostsCount: uniquePostsCommentedOn,
       victimRadar: generateRadarData(vData),
       bullyRadar: generateRadarData(bData),
-      victimPosts: getTopSources(vToxic),
-      bullyPosts: getTopSources(bToxic),
+      // Dashboard view (Top 3)
+      victimPosts: getTopSources(vToxic, 3), 
+      bullyPosts: getTopSources(bToxic, 3),
+      // Drawer view (Full List)
+      victimPostsFull: getTopSources(vToxic), 
+      bullyPostsFull: getTopSources(bToxic),
     });
 
   } catch (error) {

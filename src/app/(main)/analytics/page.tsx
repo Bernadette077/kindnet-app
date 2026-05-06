@@ -81,6 +81,8 @@ export default function ReimaginedAnalyticsPage() {
     victimTotalInteractions: 0, // Add this
     bullyToxicCount: 0,         // Add this
     bullyTotalInteractions: 0,  // Add this
+    bullyPostsFull: [], // New
+    victimPostsFull: [], // New
   });
 
   const [expandedPost, setExpandedPost] = useState<string | null>(null);
@@ -279,6 +281,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
         />
       )}
 
+      {/* RIGHT SIDE DRAWER */}
       <div 
         ref={drawerRef}
         className={`fixed top-0 right-0 h-full w-full max-w-[400px] bg-[#0a0a0a] border-l border-gray-800 z-[70] shadow-2xl transform transition-transform duration-300 ease-in-out ${isDrawerOpen ? 'translate-x-0' : 'translate-x-full'}`}
@@ -300,12 +303,11 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
           </div>
 
           <div className="flex-1 overflow-y-auto space-y-3 pr-2 no-scrollbar">
-            {currentPosts.map((post: any, i: number) => (
-              /* REFACTORED: Entire box is now the button, matching main page style */
+            {(activeTab === 'victim' ? stats.victimPostsFull : stats.bullyPostsFull).map((post: any, i: number) => (
               <button 
                 key={post.id || i}
                 onClick={() => router.push(`/post/${post.id}`)}
-                className="w-full text-left p-4 bg-[#121212] border border-gray-800 rounded-2xl flex items-center justify-between hover:bg-[#181818] hover:border-gray-700 transition-all group"
+                className="w-full text-left p-4 bg-[#121212]/80 border border-gray-800 rounded-2xl flex items-center justify-between hover:bg-[#181818] transition-all group"
               >
                 <div className="flex items-center gap-4 overflow-hidden">
                   <div className="w-12 h-12 rounded-xl bg-zinc-800 shrink-0 overflow-hidden border border-white/5">
@@ -541,7 +543,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                   {/* Flex container to push title and button to opposite ends */}
                   <div className="flex justify-between items-center mb-4">
                     <h3 className="text-sm font-bold">
-                      {activeTab === 'victim' ? 'Top 3 Harassment Posts' : 'Top 3 Conflict Posts'}
+                      {activeTab === 'victim' ? 'Top 3 Harassment Posts' : 'Top 3 Bullying Posts'}
                     </h3>
                     
                     {/* TRIGGER BUTTON FOR DRAWER */}
