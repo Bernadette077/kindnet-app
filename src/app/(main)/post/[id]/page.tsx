@@ -4,6 +4,9 @@ import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import Navbar from "@/components/ui/(SocialApp)/Navbar";
 import { formatDistanceToNowStrict } from 'date-fns';
+import { ArrowLeft, MoreVertical, ShieldCheck, EyeOff, Lock } from 'lucide-react';
+import Link from 'next/link';
+import Dropdown from "@/components/ui/(SocialApp)/Dropdown";
 
 export default async function PostDetailPage({ params }: { params: Promise<{ id: string }> }) {
   // Await params for Next.js 15 compatibility
@@ -24,7 +27,7 @@ export default async function PostDetailPage({ params }: { params: Promise<{ id:
   const { data: post, error: postError } = await supabase
     .from('posts')
     .select('*, profiles!author_id(account_tag, avatar_url)')
-    .eq('post_id', id) // Ensure this matches your DB column name (id or post_id)
+    .eq('post_id', id) 
     .single();
 
   // 2. Fetch Comments
@@ -60,22 +63,26 @@ export default async function PostDetailPage({ params }: { params: Promise<{ id:
   return (
     <div className="min-h-screen bg-[#050505] text-white flex flex-col">
       <Navbar />
-      
-      {/* 
-         Change: Use h-[calc(100vh-100px)] and overflow-hidden 
-         to prevent the whole browser from scrolling.
-      */}
+
       <div className="flex-1 flex items-center justify-center p-4 pt-24 pb-10 overflow-hidden">
         <div className="flex bg-[#121212] rounded-3xl overflow-hidden border border-white/10 w-full max-w-7xl h-full max-h-[800px] shadow-2xl">
-          
-          {/* LEFT side: The Image (Static) */}
-         <div className="w-full md:w-[50%] bg-black flex items-center justify-center border-r border-white/5 relative overflow-hidden">
+
+          {/* LEFT side: The Image */}
+          <div className="w-full md:w-[50%] bg-black flex items-center justify-center border-r border-white/5 relative overflow-hidden">
+            <div className="absolute top-4 left-4 z-20">
+              <Link 
+                href="/analytics" 
+                className="inline-flex items-center gap-2 px-3 py-3 bg-black/40 backdrop-blur-md border border-white/10 rounded-xl text-[10px] font-black uppercase tracking-widest text-gray-200 hover:text-white hover:bg-purple-600/40 hover:border-purple-500/50 transition-all group shadow-xl"
+              >
+                <ArrowLeft size={14} className="group-hover:-translate-x-1 transition-transform" />
+                Back To Analytics
+              </Link>
+            </div>
             <img 
               src={post.image_url} 
               alt={post.caption || "Post content"} 
               className="max-h-full w-full object-contain" 
             />
-            {/* Added a subtle overlay to keep focus on the right side */}
             <div className="absolute inset-0 bg-gradient-to-r from-transparent to-black/20 pointer-events-none" />
           </div>
 
@@ -84,28 +91,29 @@ export default async function PostDetailPage({ params }: { params: Promise<{ id:
             
             {/* Post Header */}
             <div className="p-6 border-b border-white/5 bg-[#0d0d0d]">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-full bg-purple-600 overflow-hidden border border-white/10 shrink-0 flex items-center justify-center">
-                    {post.profiles?.avatar_url ? (
-                      <img src={post.profiles.avatar_url} className="w-full h-full object-cover" />
-                    ) : (
-                      <span className="font-bold text-xs text-white">
-                        {post.profiles?.account_tag?.substring(0, 2).toUpperCase() || 'PN'}
-                      </span>
-                    )}
-                  </div>
-                  <div>
-                    <p className="text-sm font-black text-purple-400">@{post.profiles?.account_tag || 'anonymous'}</p>
-                    <p className="text-[10px] text-gray-500 uppercase font-bold tracking-widest">Post Author</p>
-                  </div>
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-full bg-purple-600 overflow-hidden border border-white/10 shrink-0 flex items-center justify-center">
+                  {post.profiles?.avatar_url ? (
+                    <img src={post.profiles.avatar_url} className="w-full h-full object-cover" />
+                  ) : (
+                    <span className="font-bold text-xs text-white">
+                      {post.profiles?.account_tag?.substring(0, 2).toUpperCase() || 'PN'}
+                    </span>
+                  )}
                 </div>
-                <span className="text-[10px] text-zinc-600 font-bold uppercase">
-                    {formatTimeShort(post.created_at)}
-                </span>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-black text-purple-400">@{post.profiles?.account_tag || 'anonymous'}</p>
+                    <span className="text-[10px] text-zinc-500">•</span>
+                    <span className="text-[10px] text-zinc-500 font-bold  tracking-widest">
+                      {formatTimeShort(post.created_at)}
+                    </span>
+                  </div>
+                  <p className="text-[9.5px] text-gray-500 uppercase font-bold tracking-widest mt-1">Post Author</p>
+                </div>
               </div>
               {post.caption && (
-                <p className="text-xs text-gray-300 leading-relaxed line-clamp-2 italic border-l border-white/10 pl-3">
+                <p className="text-xs text-gray-300 mt-4 leading-relaxed line-clamp-2 italic border-l border-white/10 pl-3">
                   {post.caption}
                 </p>
               )}
@@ -125,17 +133,25 @@ export default async function PostDetailPage({ params }: { params: Promise<{ id:
                          {comment.profiles?.avatar_url ? (
                             <img src={comment.profiles.avatar_url} className="w-full h-full object-cover" />
                          ) : (
-                            <span className="text-[9px] font-bold text-gray-600">
+                            <span className="text-[12px] font-bold text-gray-600">
                                 {comment.profiles?.account_tag?.substring(0,2).toUpperCase() || '??'}
                             </span>
                          )}
                       </div>
                       <div className="flex-1">
                         <div className="flex justify-between items-start">
-                          <p className="text-[11px] font-black text-purple-400/80">@{comment.profiles?.account_tag || 'user'}</p>
-                            <span className="text-[9px] text-zinc-600 font-bold">
+                          <div className="flex items-center gap-2">
+                            <p className="text-[13px] font-black text-purple-400/80">@{comment.profiles?.account_tag || 'user'}</p>
+                            <span className="text-[11px] text-zinc-600">•</span>
+                            <span className="text-[11px] text-zinc-500 font-bold">
                                 {formatTimeShort(comment.created_at)}
                             </span>
+                          </div>
+
+                          {/* NEW CLIENT-SIDE MENU COMPONENT */}
+                          <Dropdown/>
+
+                          
                         </div>  
                         <p className="text-[13px] text-gray-300 mt-1 leading-relaxed">{comment.content}</p>
                       </div>
@@ -146,7 +162,7 @@ export default async function PostDetailPage({ params }: { params: Promise<{ id:
                          <span className="text-[8px] font-black uppercase px-2 py-1 bg-red-500/10 text-red-500 rounded-md border border-red-500/20">
                             Flagged: {comment.toxicity_category}
                          </span>
-                         <span className="text-[8px] text-gray-600 font-bold">
+                         <span className="text-[9px] text-gray-600 font-bold">
                             Score: {Number(comment.toxicity_score).toFixed(2)}
                          </span>
                       </div>
@@ -161,8 +177,9 @@ export default async function PostDetailPage({ params }: { params: Promise<{ id:
             </div>
 
             <div className="p-4 border-t border-white/5 bg-[#0d0d0d]">
-                <button className="w-full py-3 bg-white/5 hover:bg-red-500/10 text-red-500 text-[10px] font-black uppercase tracking-widest rounded-xl border border-white/5 hover:border-red-500/20 transition-all">
-                  Restrict This Discussion
+                <button className="w-full py-3 bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white text-[10px] font-black uppercase tracking-widest rounded-xl border border-red-500/20 transition-all flex items-center justify-center gap-2">
+                  <Lock size={12} />
+                  Disable Comment Section
                 </button>
             </div>
           </div>
