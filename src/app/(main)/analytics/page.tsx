@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Navbar from "@/components/ui/(SocialApp)/Navbar";
 import { 
   FileText, MessageCircle, ShieldCheck, AlertTriangle, 
-  ChevronDown, Calendar, ArrowUpRight, BarChart2, Eye, X  
+  ChevronDown, Calendar, ArrowUpRight, BarChart2, EyeOff, X  
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, 
   ResponsiveContainer, BarChart, Bar, Legend, Cell, Radar, RadarChart, PolarGrid, PolarAngleAxis } from 'recharts';
@@ -48,6 +48,12 @@ const CustomRadarTooltip = ({ active, payload, activeTab }: any) => {
   return null;
 };
 
+const getReflectionAdvice = (score: number) => {
+  if (score > 0.7) return "KindNet AI suggests a temporary break. High toxicity in your comments can lead to account suspension. Reflect on the impact of your words before posting.";
+  if (score > 0.4) return "Your recent interactions have been flagged as aggressive. Try to express your opinions without using insults or exclusion. Kindness is a choice.";
+  return "You are doing great! Your interactions are mostly safe. Keep fostering a positive environment in the community.";
+};
+
 export default function ReimaginedAnalyticsPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState('victim');
@@ -83,6 +89,8 @@ export default function ReimaginedAnalyticsPage() {
     bullyTotalInteractions: 0,  // Add this
     bullyPostsFull: [], // New
     victimPostsFull: [], // New
+    bullyUsers: [],
+    victimUsers: [],
   });
 
   const [expandedPost, setExpandedPost] = useState<string | null>(null);
@@ -378,7 +386,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
           </aside>
 
           {/* MIDDLE COLUMN: ANALYTICS CARDS & CHARTS */}
-          <main className="w-full max-w-[650px] space-y-6">
+          <main className="w-full max-w-[650px] space-y-4">
 
             <div className="flex justify-between items-end mb-4">
               <div>
@@ -451,7 +459,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
               </div>
 
             {/* 3. STAT GRID - Dynamically changes based on Victim/Bully Tab */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {currentKPIs.map((kpi, index) => (
                 <StatCard 
                   key={index}
@@ -463,7 +471,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
             </div>
 
             {/* --- ANALYTICS - VICTIM & BULLY --- */}
-            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
+            <div className="space-y-5 animate-in fade-in slide-in-from-bottom-2 duration-500">
               
               {/* 1. THE SPEEDOMETER SECTION */}
               <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
@@ -504,8 +512,8 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                 
                 {/* DYNAMIC RADAR CHART */}
                 <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
-                  <div className="flex justify-between items-center mb-6">
-                    <h3 className="text-sm font-bold uppercase tracking-widest text-gray-400">
+                  <div className="flex justify-between items-center mb-4">
+                    <h3 className="text-sm font-bold   text-white">
                       {activeTab === 'victim' ? 'Attack Types' : 'Aggression Types'}
                     </h3>
                     <span className={`text-[10px] px-2 py-1 rounded-md ${activeTab === 'victim' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'}`}>
@@ -614,7 +622,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
 
               {/* CHART 1: INTERACTIVE LINE CHART */}
                 <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
-                <div className="mb-6">
+                <div className="mb-1">
                   <h3 className="text-sm font-bold flex items-center gap-2 text-gray-300">
                     
                     Safe and Cyberbullying Comments
@@ -741,7 +749,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
 
                 {/* CHART 2: BAR CHART */}
                 <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
-                  <div className="mb-6">
+                  <div className="mb-1">
                     <h3 className="text-sm font-bold text-gray-300">
                       Comments by Cyberbullying Category
                     </h3>
@@ -792,28 +800,59 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                   </div>
                 </section>
 
-                {/* 4. INTERACTION STATISTICS */}
+                {/* --- NEW SECTION: SOCIAL IMPACT ANALYSIS --- */}
                 <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
-                  <h3 className="text-sm font-bold mb-6">Interaction Quality</h3>
-                  <div className="space-y-6">
-                    <ProgressBar 
-                        label="Supportive" 
-                        value={stats.comments > 0 ? Math.round((stats.supportive / stats.comments) * 100) : 0} 
-                        total={stats.supportive.toString()} 
-                        color="bg-green-500" 
-                    />
-                    <ProgressBar 
-                        label="Constructive" 
-                        value={stats.comments > 0 ? Math.round((stats.constructive / stats.comments) * 100) : 0} 
-                        total={stats.constructive.toString()} 
-                        color="bg-blue-500" 
-                    />
-                    <ProgressBar 
-                        label="Flagged Content" 
-                        value={stats.comments > 0 ? Math.round((stats.toxicCount / stats.comments) * 100) : 0} 
-                        total={stats.toxicCount.toString()} 
-                        color="bg-[#B620C4]" 
-                    />
+                  <div className="flex justify-between items-center mb-2">
+                    <h3 className="text-sm font-bold uppercase tracking-widest text-gray-400">
+                      {activeTab === 'victim' ? 'Top Agitators' : 'Most Targeted Peers'}
+                    </h3>
+                    <span className="text-[10px] text-gray-500 font-black">AI-SORTED BY SEVERITY</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {/* LEFT SIDE: THE LIST */}
+                    <div className="space-y-3">
+                      {(activeTab === 'victim' ? stats.victimUsers : stats.bullyUsers).map((u: any) => (
+                        <div key={u.id} className="flex items-center justify-between p-3 bg-white/5 rounded-xl border border-white/5">
+                          <div className="flex items-center gap-3">
+                            <div className="w-8 h-8 rounded-full bg-zinc-800 overflow-hidden border border-white/10 shrink-0">
+                              {u.avatar ? <img src={u.avatar} className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-[10px] font-bold">@</div>}
+                            </div>
+                            <div>
+                              <p className="text-xs font-bold text-gray-200">@{u.tag}</p>
+                              <p className="text-[9px] text-red-500 font-black uppercase">{u.toxicCount} Flagged Events</p>
+                            </div>
+                          </div>
+                          
+                          {/* ACTIONS FOR VICTIM VIEW */}
+                          {activeTab === 'victim' ? (
+                            <div className="flex gap-2">
+                              <button className="p-1.5 hover:bg-red-500/10 text-gray-500 hover:text-red-500 rounded-md transition-colors" title="Block User">
+                                <X size={14} />
+                              </button>
+                              <button className="p-1.5 hover:bg-blue-500/10 text-gray-500 hover:text-blue-400 rounded-md transition-colors" title="Mute Notifications">
+                                <EyeOff size={14} />
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-[8px] font-black text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded uppercase">Your Target</span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* RIGHT SIDE: REFLECTION & ADVICE */}
+                    <div className={`p-4 rounded-xl border flex flex-col justify-center ${activeTab === 'victim' ? 'bg-blue-500/5 border-blue-500/20' : 'bg-[#B620C4]/5 border-[#B620C4]/20'}`}>
+                      <h4 className="text-xs font-black uppercase mb-2 flex items-center gap-2">
+                        <ShieldCheck size={14} /> Behavioral Guidance
+                      </h4>
+                      <p className="text-[11px] text-gray-400 leading-relaxed italic">
+                        {activeTab === 'victim' 
+                          ? "You don't have to tolerate harassment. Consider using the 'Mute' feature to temporarily hide comments from these individuals without escalating the conflict."
+                          : getReflectionAdvice(currentScore)
+                        }
+                      </p>
+                    </div>
                   </div>
                 </section>
             </div>
@@ -843,6 +882,30 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                 </div>
               </div>
             </div>
+            {/* 4. INTERACTION STATISTICS */}
+              <section className="bg-[#121212]/80 mt-4 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
+                <h3 className="text-sm font-bold mb-6">Interaction Quality</h3>
+                <div className="space-y-6">
+                  <ProgressBar 
+                      label="Supportive" 
+                      value={stats.comments > 0 ? Math.round((stats.supportive / stats.comments) * 100) : 0} 
+                      total={stats.supportive.toString()} 
+                        color="bg-green-500" 
+                  />
+                  <ProgressBar 
+                      label="Constructive" 
+                      value={stats.comments > 0 ? Math.round((stats.constructive / stats.comments) * 100) : 0} 
+                      total={stats.constructive.toString()} 
+                      color="bg-blue-500" 
+                  />
+                  <ProgressBar 
+                      label="Flagged Content" 
+                      value={stats.comments > 0 ? Math.round((stats.toxicCount / stats.comments) * 100) : 0} 
+                      total={stats.toxicCount.toString()} 
+                      color="bg-[#B620C4]" 
+                  />
+                </div>
+              </section>  
           </aside>
         </div>
       </div>

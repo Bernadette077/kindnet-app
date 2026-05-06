@@ -167,7 +167,7 @@ export async function GET(req: NextRequest) {
       }));
     };
 
-    // --- TOP SOURCES GENERATOR HELPER ---
+    // --- HELPER 1: Group by POST (Original) ---
     const getTopSources = (comments: any[], limit: number | null = null) => {
       // Group comments by post_id
       const grouped = comments.reduce((acc: any, comment: any) => {
@@ -188,6 +188,34 @@ export async function GET(req: NextRequest) {
         .sort((a: any, b: any) => b.count - a.count)
 
       return limit ? sorted.slice(0, limit) : sorted;
+    };
+
+    // --- HELPER 2: Group by USER (New) ---
+    const getTopInteractants = (comments: any[], isBullyView: boolean) => {
+      const grouped = comments.reduce((acc: any, c: any) => {
+        // Bully View: Target is the owner of the post you commented on
+        // Victim View: Target is the person who commented on your post
+        const otherUser = isBullyView ? c.posts?.profiles : c.profiles;
+        const userId = otherUser?.id;
+        
+        if (!userId) return acc;
+
+        if (!acc[userId]) {
+          acc[userId] = { 
+            id: userId, 
+            tag: otherUser.account_tag, 
+            avatar: otherUser.avatar_url, 
+            toxicCount: 0 
+          };
+        }
+        // Only count if KindNet AI flags the toxicity score >= 0.31
+        if (Number(c.toxicity_score) >= 0.31) acc[userId].toxicCount++;
+        return acc;
+      }, {});
+
+      return Object.values(grouped)
+        .sort((a: any, b: any) => b.toxicCount - a.toxicCount)
+        .slice(0, 5); 
     };
 
     // --- FINAL RESPONSE ---
@@ -217,6 +245,9 @@ export async function GET(req: NextRequest) {
       // Drawer view (Full List)
       victimPostsFull: getTopSources(vToxic), 
       bullyPostsFull: getTopSources(bToxic),
+      // USER-BASED LISTS (For the new Social Impact Section)
+      bullyUsers: getTopInteractants(bData, true),  // People you target
+      victimUsers: getTopInteractants(vData, false), // People targeting you
     });
 
   } catch (error) {
