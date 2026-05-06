@@ -327,7 +327,13 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                 </div>
 
                 <div className="shrink-0 flex flex-col items-end gap-1">
-                  <span className={`text-[10px] font-black px-2 py-0.5 rounded-md bg-red-500/10 text-red-500`}>
+                  <span 
+                    className={`text-[10px] font-black px-2 py-0.5 rounded-md transition-colors ${
+                      activeTab === 'victim' 
+                        ? 'bg-blue-500/10 text-blue-400' 
+                        : 'bg-[#B620C4]/10 text-[#B620C4]/90'
+                    }`}
+                  >
                     {post.count} FLAGS
                   </span>
                 </div>

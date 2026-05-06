@@ -9,7 +9,6 @@ import Link from 'next/link';
 import Dropdown from "@/components/ui/(SocialApp)/Dropdown";
 
 export default async function PostDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  // Await params for Next.js 15 compatibility
   const { id } = await params; 
   const cookieStore = await cookies();
   
@@ -23,23 +22,19 @@ export default async function PostDetailPage({ params }: { params: Promise<{ id:
     }
   );
 
-  // 1. Fetch Post Data with Profile info for the avatar
   const { data: post, error: postError } = await supabase
     .from('posts')
     .select('*, profiles!author_id(account_tag, avatar_url)')
     .eq('post_id', id) 
     .single();
 
-  // 2. Fetch Comments
-  const { data: commentData, error: commentError } = await supabase
+  const { data: commentData } = await supabase
     .from('comments')
     .select('comment_id, content, created_at, toxicity_score, toxicity_category, author_id, profiles!author_id(account_tag, avatar_url)')
     .eq('post_id', id)
     .order('created_at', { ascending: true });
 
   const comments = commentData as any[] || [];
-
-  // --- CALCULATION LOGIC ---
   const totalCount = comments.length;
   const flaggedCount = comments.filter(c => Number(c.toxicity_score) >= 0.31).length;
 
@@ -47,7 +42,6 @@ export default async function PostDetailPage({ params }: { params: Promise<{ id:
     return notFound();
   }
 
-  // HELPER FUNCTION FOR THE SHORT DATE
   const formatTimeShort = (dateString: string) => {
     if (!dateString) return "";
     try {
@@ -65,11 +59,17 @@ export default async function PostDetailPage({ params }: { params: Promise<{ id:
   };
 
   return (
-    <div className="min-h-screen bg-[#050505] text-white flex flex-col">
+    <div className="min-h-screen bg-[#050505] text-white flex flex-col relative overflow-hidden">
       <Navbar />
 
-      <div className="flex-1 flex items-center justify-center p-4 pt-23 pb-10 overflow-hidden">
-        <div className="flex bg-[#121212] rounded-3xl overflow-hidden border border-white/10 w-full max-w-6xl h-full max-h-[570px] shadow-2xl">
+       {/* --- AMBIENT BACKGROUND ORBS --- */}
+      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
+        <div className="absolute top-[-40%] left-[-10%] w-[600px] h-[600px] bg-[#B620C4] opacity-[0.5] blur-[120px] rounded-full" />
+        <div className="absolute bottom-[-40%] right-[-10%] w-[500px] h-[500px] bg-purple-900 opacity-[0.5] blur-[100px] rounded-full" />
+      </div>
+
+      <div className="flex-1 flex items-center justify-center p-4 pt-23 pb-10 z-10">
+        <div className="flex bg-[#121212] rounded-3xl overflow-hidden border border-white/10 w-full max-w-5xl h-full max-h-[570px] shadow-2xl">
 
           {/* LEFT side: The Image */}
           <div className="w-full md:w-[50%] bg-black flex items-center justify-center border-r border-white/5 relative overflow-hidden">
@@ -109,7 +109,7 @@ export default async function PostDetailPage({ params }: { params: Promise<{ id:
                   <div className="flex items-center gap-2">
                     <p className="text-sm font-black text-purple-400">@{post.profiles?.account_tag || 'anonymous'}</p>
                     <span className="text-[10px] text-zinc-500">•</span>
-                    <span className="text-[10px] text-zinc-500 font-bold  tracking-widest">
+                    <span className="text-[10px] text-zinc-500 font-bold  tracking-widest">
                       {formatTimeShort(post.created_at)}
                     </span>
                   </div>
@@ -123,8 +123,8 @@ export default async function PostDetailPage({ params }: { params: Promise<{ id:
               )}
             </div>
 
-            {/* Comments Area */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-4 no-scrollbar bg-black/20 !text-left flex flex-col !items-start">
+            {/* Comments Area - CHANGED bg-black/20 to bg-[#0a0a0a] for solid background */}
+            <div className="flex-1 overflow-y-auto p-6 space-y-4 no-scrollbar bg-[#0a0a0a] !text-left flex flex-col !items-start">
 
               {/* Header Container */}
               <div className="flex items-center w-full mb-4 gap-x-3">
@@ -132,7 +132,6 @@ export default async function PostDetailPage({ params }: { params: Promise<{ id:
                   Behavioral Analysis
                 </h2>
                 
-                {/* STATS BADGE */}
                 <div className="px-2 h-6 flex items-center bg-white/[0.03] border border-white/5 rounded-lg shrink-0 ">
                   <span className="text-[9px] font-black uppercase text-zinc-500">
                     <span className="text-red-500">{flaggedCount} Flagged</span> / {totalCount} Total
@@ -172,7 +171,6 @@ export default async function PostDetailPage({ params }: { params: Promise<{ id:
                         </div>
                       </div>
 
-                      {/* BERT Analysis Tag */}
                       {Number(comment.toxicity_score) >= 0.31 && (
                         <div className="mt-3 flex items-center gap-2 !justify-start">
                           <span className="text-[9px] font-black uppercase px-2 py-1 bg-red-500/10 text-red-500 rounded-md border border-red-500/20">
