@@ -306,7 +306,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
             {(activeTab === 'victim' ? stats.victimPostsFull : stats.bullyPostsFull).map((post: any, i: number) => (
               <button 
                 key={post.id || i}
-                onClick={() => router.push(`/post/${post.id}`)}
+                onClick={() => router.push(`/post/${post.id}?type=${activeTab}`)}
                 className="w-full text-left p-4 bg-[#121212]/80 border border-gray-800 rounded-2xl flex items-center justify-between hover:bg-[#181818] transition-all group"
               >
                 <div className="flex items-center gap-4 overflow-hidden">
