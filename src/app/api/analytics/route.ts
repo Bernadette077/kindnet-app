@@ -121,7 +121,7 @@ export async function GET(req: NextRequest) {
     // A. VICTIM TENDENCY: Others commenting on MY posts
     const { data: victimData } = await supabase
       .from('comments')
-      .select('toxicity_score, toxicity_category, post_id, posts!inner(author_id)')
+      .select('toxicity_score, toxicity_category, post_id, posts!inner(author_id, caption, image_url)')
       .eq('posts.author_id', userId)
       .not('author_id', 'eq', userId);
 
@@ -136,7 +136,7 @@ export async function GET(req: NextRequest) {
     // B. BULLY TENDENCY: Me commenting on OTHERS' posts
     const { data: bullyData } = await supabase
       .from('comments')
-      .select('toxicity_score, toxicity_category, post_id, posts!inner(author_id)')
+      .select('toxicity_score, toxicity_category, post_id, posts!inner(author_id, caption, image_url)')
       .eq('author_id', userId)
       .not('posts.author_id', 'eq', userId);
 
@@ -175,6 +175,7 @@ export async function GET(req: NextRequest) {
         if (!acc[postId]) {
           acc[postId] = { 
             title: comment.posts?.caption || "Untitled Post", 
+            image_url: comment.posts?.image_url || null,
             count: 0,
             id: postId 
           };

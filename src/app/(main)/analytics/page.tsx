@@ -476,16 +476,29 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                         <button 
                           key={post.id || i} 
                           onClick={() => router.push(`/post/${post.id}`)} 
-                          className="w-full text-left p-3 bg-white/5 rounded-xl border border-white/5 hover:border-[#B620C4]/40 hover:bg-[#B620C4]/5 transition-all group flex justify-between items-center"
+                          className="w-full text-left p-3 bg-white/5 rounded-xl border border-white/5 hover:border-[#B620C4]/40 hover:bg-[#B620C4]/5 transition-all group flex justify-between items-center gap-4"
                         >
-                          <div className="flex flex-col overflow-hidden">
+                          {/* POST THUMBNAIL */}
+                          <div className="w-12 h-12 rounded-lg bg-zinc-800 shrink-0 overflow-hidden border border-white/10">
+                            {post.image_url ? (
+                              <img src={post.image_url} alt="" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center">
+                                <FileText size={14} className="text-gray-600" />
+                              </div>
+                            )}
+                          </div>
+
+                          {/* POST DETAILS */}
+                          <div className="flex flex-col overflow-hidden gap-x-3">
                             <span className="text-[10px] text-gray-500 font-bold uppercase">
                               {activeTab === 'victim' ? 'Targeted Post' : 'Conflict Thread'}
                             </span>
                             <span className="text-xs text-gray-300 truncate pr-4">
-                              {post.title}
+                              {post.title || "Untitled Post"}
                             </span>
                           </div>
+
                           <div className="shrink-0 flex items-center gap-2">
                             <span className={`text-[10px] font-black ${activeTab === 'victim' ? 'text-blue-400' : 'text-[#B620C4]'}`}>
                                 {post.count} FLAGGED
