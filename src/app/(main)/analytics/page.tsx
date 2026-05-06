@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Navbar from "@/components/ui/(SocialApp)/Navbar";
 import { 
   FileText, MessageCircle, ShieldCheck, AlertTriangle, 
-  ChevronDown, Calendar, ArrowUpRight, BarChart2  
+  ChevronDown, Calendar, ArrowUpRight, BarChart2, Eye, X  
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, 
   ResponsiveContainer, BarChart, Bar, Legend, Cell, Radar, RadarChart, PolarGrid, PolarAngleAxis } from 'recharts';
@@ -55,7 +55,10 @@ export default function ReimaginedAnalyticsPage() {
   const [isOpen, setIsOpen] = useState(false);
   // FIX 1: Provide the HTML element type to the Ref
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null)
   const [focusedLine, setFocusedLine] = useState<any>('none');
+
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   
   const [stats, setStats] = useState({
     posts: 0,
@@ -130,14 +133,18 @@ export default function ReimaginedAnalyticsPage() {
   // 2. Click Outside Effect to close dropdown
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      // TypeScript now knows dropdownRef.current is an HTMLDivElement
+      // Close timeframe dropdown
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsOpen(false);
+      }
+      // NEW: Close drawer if open and click is outside the drawer element
+      if (isDrawerOpen && drawerRef.current && !drawerRef.current.contains(event.target as Node)) {
+        setIsDrawerOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  }, [isDrawerOpen]);
 
   // 3. Dynamic Labels Helper
   // Update helper to handle the 'ALL' case for chart labels
@@ -262,6 +269,70 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
       <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
         <div className="absolute top-[-40%] left-[-10%] w-[600px] h-[600px] bg-[#B620C4] opacity-[0.5] blur-[120px] rounded-full" />
         <div className="absolute bottom-[-40%] right-[-10%] w-[500px] h-[500px] bg-purple-900 opacity-[0.5] blur-[100px] rounded-full" />
+      </div>
+
+      {/* Drawer Overlay */}
+      {isDrawerOpen && (
+        <div 
+          className="fixed inset-0  transition-opacity"
+          onClick={() => setIsDrawerOpen(false)}
+        />
+      )}
+
+      <div 
+        ref={drawerRef}
+        className={`fixed top-0 right-0 h-full w-full max-w-[400px] bg-[#0a0a0a] border-l border-gray-800 z-[70] shadow-2xl transform transition-transform duration-300 ease-in-out ${isDrawerOpen ? 'translate-x-0' : 'translate-x-full'}`}
+      >
+        <div className="p-6 flex flex-col h-full">
+          <div className="flex items-center justify-between mb-8">
+            <div>
+              <h2 className="text-xl font-black uppercase tracking-tight">
+                {activeTab === 'victim' ? 'Harassment List' : 'Bullying List'}
+              </h2>
+              <p className="text-gray-500 text-[10px] font-bold uppercase tracking-widest mt-1">Click to view detailed comment analysis</p>
+            </div>
+            <button 
+              onClick={() => setIsDrawerOpen(false)}
+              className="p-2 hover:bg-white/5 rounded-full transition-colors text-gray-400 hover:text-white"
+            >
+              <X size={20} />
+            </button>
+          </div>
+
+          <div className="flex-1 overflow-y-auto space-y-3 pr-2 no-scrollbar">
+            {currentPosts.map((post: any, i: number) => (
+              /* REFACTORED: Entire box is now the button, matching main page style */
+              <button 
+                key={post.id || i}
+                onClick={() => router.push(`/post/${post.id}`)}
+                className="w-full text-left p-4 bg-[#121212] border border-gray-800 rounded-2xl flex items-center justify-between hover:bg-[#181818] hover:border-gray-700 transition-all group"
+              >
+                <div className="flex items-center gap-4 overflow-hidden">
+                  <div className="w-12 h-12 rounded-xl bg-zinc-800 shrink-0 overflow-hidden border border-white/5">
+                    {post.image_url ? (
+                      <img src={post.image_url} alt="" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-gray-600"><FileText size={18}/></div>
+                    )}
+                  </div>
+                  <div className="overflow-hidden">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="text-[9px] font-black text-gray-500 uppercase tracking-widest">Targeted Post</span>
+                      <ArrowUpRight size={10} className="text-gray-600 group-hover:text-white group-hover:translate-x-0.5 transition-all" />
+                    </div>
+                    <p className="text-xs font-bold text-gray-200 truncate pr-2">{post.title || "Untitled Discussion"}</p>
+                  </div>
+                </div>
+
+                <div className="shrink-0 flex flex-col items-end gap-1">
+                  <span className={`text-[10px] font-black px-2 py-0.5 rounded-md bg-red-500/10 text-red-500`}>
+                    {post.count} FLAGS
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       <div className="relative z-10">
@@ -467,9 +538,23 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
 
                 {/* DYNAMIC CLICKABLE LIST */}
                 <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
-                  <h3 className="text-sm font-bold mb-4">
-                    {activeTab === 'victim' ? 'Top Harassment Sources' : 'Highest Conflict Posts'}
-                  </h3>
+                  {/* Flex container to push title and button to opposite ends */}
+                  <div className="flex justify-between items-center mb-4">
+                    <h3 className="text-sm font-bold">
+                      {activeTab === 'victim' ? 'Top 3 Harassment Posts' : 'Top 3 Conflict Posts'}
+                    </h3>
+                    
+                    {/* TRIGGER BUTTON FOR DRAWER */}
+                    <button 
+                      onClick={() => setIsDrawerOpen(true)}
+                      className={`text-[9px] font-black uppercase tracking-widest hover:underline transition-colors ${
+                        activeTab === 'victim' ? 'text-blue-400' : 'text-[#B620C4]'
+                      }`}
+                    >
+                      View All
+                    </button>
+                  </div>
+
                   <div className="space-y-3">
                     {currentPosts.length > 0 ? (
                       currentPosts.map((post: any, i: number) => (
@@ -490,9 +575,9 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                           </div>
 
                           {/* POST DETAILS */}
-                          <div className="flex flex-col overflow-hidden gap-x-3">
-                            <span className="text-[10px] text-gray-500 font-bold uppercase">
-                              {activeTab === 'victim' ? 'Targeted Post' : 'Conflict Thread'}
+                          <div className="flex flex-col overflow-hidden flex-1">
+                            <span className="text-[10px] text-gray-500 font-bold uppercase tracking-widest ">
+                              {activeTab === 'victim' ? 'Targeted Post' : 'Targeted Post'}
                             </span>
                             <span className="text-xs text-gray-300 truncate pr-4">
                               {post.title || "Untitled Post"}
@@ -501,7 +586,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
 
                           <div className="shrink-0 flex items-center gap-2">
                             <span className={`text-[10px] font-black ${activeTab === 'victim' ? 'text-blue-400' : 'text-[#B620C4]'}`}>
-                                {post.count} FLAGGED
+                                {post.count} FLAGS
                             </span>
                             <ArrowUpRight size={12} className="opacity-0 group-hover:opacity-100 transition-opacity text-gray-500" />
                           </div>

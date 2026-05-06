@@ -28,6 +28,22 @@ export default function CommentMenu() {
     }
   };
 
+  const handleMouseEnter = () => {
+    // Cancel the exit timer if user re-enters
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
+    setIsVisible(true);
+  };
+
+  const handleMouseLeave = () => {
+    // Start 3-second countdown before hiding
+    timeoutRef.current = setTimeout(() => {
+      setIsVisible(false);
+    }, 3000);
+  };
+
   // Cleanup timer if component unmounts
   useEffect(() => {
     return () => {
@@ -36,12 +52,15 @@ export default function CommentMenu() {
   }, []);
 
   return (
-    <div className="relative">
+    <div 
+      className="relative" 
+      onMouseEnter={handleMouseEnter} 
+      onMouseLeave={handleMouseLeave}
+    >
       <button 
-        onClick={handleButtonClick}
-        className={`p-1 transition-all duration-200 rounded-lg hover:bg-white/5 ${
+        className={`p-1 transition-all duration-200 ${
           isVisible 
-            ? 'opacity-100 text-white bg-white/10' 
+            ? 'opacity-100 text-white' 
             : 'opacity-0 group-hover:opacity-100 text-gray-600 hover:text-white'
         }`}
       >
@@ -50,27 +69,12 @@ export default function CommentMenu() {
 
       {isVisible && (
         <div 
-          className="absolute right-0 top-full mt-1 w-32 bg-zinc-900 border border-white/10 rounded-xl shadow-2xl z-30 py-1 overflow-hidden animate-in fade-in zoom-in duration-150"
-          onMouseEnter={() => {
-            // Optional: stop the timer if they are actually interacting with the menu
-            if (timeoutRef.current) clearTimeout(timeoutRef.current);
-          }}
-          onMouseLeave={() => {
-            // Restart timer if they leave the menu area
-            timeoutRef.current = setTimeout(closeMenu, 1000);
-          }}
-        >
-          <button 
-            onClick={() => { alert("Comment Hidden"); closeMenu(); }}
-            className="w-full text-left px-4 py-2 text-[10px] text-zinc-400 hover:text-white hover:bg-white/5 font-bold flex items-center gap-2 transition-colors"
-          >
-            <EyeOff size={12}/> Hide
+          className="absolute right-0 top-full mt-1 w-32 bg-zinc-900 border border-white/10 rounded-xl shadow-2xl z-30 py-1 overflow-hidden animate-in fade-in zoom-in duration-150">
+          <button className="w-full text-left px-4 py-2 text-[10px] text-zinc-400 hover:text-white hover:bg-white/5 font-bold flex items-center gap-2 transition-colors">
+            <EyeOff size={12}/> Hide Comment
           </button>
-          <button 
-            onClick={() => { alert("Marked as Safe"); closeMenu(); }}
-            className="w-full text-left px-4 py-2 text-[10px] text-zinc-400 hover:text-green-500 hover:bg-green-500/5 font-bold flex items-center gap-2 border-t border-white/5 transition-colors"
-          >
-            <ShieldCheck size={12}/> Safe
+          <button className="w-full text-left px-4 py-2 text-[10px] text-zinc-400 hover:text-green-500 hover:bg-green-500/5 font-bold flex items-center gap-2 border-t border-white/5 transition-colors">
+            <ShieldCheck size={12}/> Marked as Safe
           </button>
         </div>
       )}

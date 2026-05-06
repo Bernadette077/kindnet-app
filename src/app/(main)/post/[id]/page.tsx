@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import Navbar from "@/components/ui/(SocialApp)/Navbar";
 import { formatDistanceToNowStrict } from 'date-fns';
-import { ArrowLeft, MoreVertical, ShieldCheck, EyeOff, Lock } from 'lucide-react';
+import { ArrowLeft, Lock } from 'lucide-react';
 import Link from 'next/link';
 import Dropdown from "@/components/ui/(SocialApp)/Dropdown";
 
@@ -47,10 +47,6 @@ export default async function PostDetailPage({ params }: { params: Promise<{ id:
     return notFound();
   }
 
-  if (postError || !post) {
-    return notFound();
-  }
-
   // HELPER FUNCTION FOR THE SHORT DATE
   const formatTimeShort = (dateString: string) => {
     if (!dateString) return "";
@@ -73,7 +69,7 @@ export default async function PostDetailPage({ params }: { params: Promise<{ id:
       <Navbar />
 
       <div className="flex-1 flex items-center justify-center p-4 pt-23 pb-10 overflow-hidden">
-        <div className="flex bg-[#121212] rounded-3xl overflow-hidden border border-white/10 w-full max-w-7xl h-full max-h-[570px] shadow-2xl">
+        <div className="flex bg-[#121212] rounded-3xl overflow-hidden border border-white/10 w-full max-w-6xl h-full max-h-[570px] shadow-2xl">
 
           {/* LEFT side: The Image */}
           <div className="w-full md:w-[50%] bg-black flex items-center justify-center border-r border-white/5 relative overflow-hidden">
@@ -198,8 +194,8 @@ export default async function PostDetailPage({ params }: { params: Promise<{ id:
             </div>
 
             <div className="p-4 border-t border-white/5 bg-[#0d0d0d]">
-                <button className="w-full py-3 bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white text-[10px] font-black uppercase tracking-widest rounded-xl border border-red-500/20 transition-all flex items-center justify-center gap-2">
-                  <Lock size={12} />
+                <button className="w-full py-3 bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white text-[9px] font-black uppercase tracking-widest rounded-xl border border-red-500/20 transition-all flex items-center justify-center gap-2">
+                  <Lock size={10} />
                   Disable Comment Section
                 </button>
             </div>
