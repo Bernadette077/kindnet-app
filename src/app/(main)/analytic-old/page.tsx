@@ -737,3 +737,128 @@ function AlertItem({ title, time, desc, type }: any) {
     </div>
   );
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+{/* 2. RADAR & LIST SECTION */}
+              // <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                
+              //   {/* DYNAMIC RADAR CHART */}
+              //   <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
+              //     <div className="flex justify-between items-center mb-4">
+              //       <h3 className="text-sm font-bold   text-white">
+              //         {activeTab === 'victim' ? 'Attack Types' : 'Aggression Types'}
+              //       </h3>
+              //       <span className={`text-[10px] px-2 py-1 rounded-md ${activeTab === 'victim' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'}`}>
+              //         {activeTab === 'victim' ? 'INCOMING' : 'OUTGOING'}
+              //       </span>
+              //     </div>
+              //     <div className="h-[250px]">
+              //       <ResponsiveContainer width="100%" height="100%">
+              //         <RadarChart cx="50%" cy="50%" outerRadius="80%" data={currentRadar}>
+              //           <PolarGrid stroke="#374151" />
+              //           <PolarAngleAxis dataKey="subject" tick={{ fill: '#9ca3af', fontSize: 9 }} />
+                        
+              //           {/* ADDED TOOLTIP HERE */}
+              //           <Tooltip 
+              //             content={<CustomRadarTooltip activeTab={activeTab} />} 
+              //             cursor={{ 
+              //               stroke: activeTab === 'victim' ? '#3b82f6' : '#B620C4', 
+              //               strokeWidth: 2 
+              //             }} 
+              //           />
+
+              //           <Radar 
+              //             name="Score" 
+              //             dataKey="A" 
+              //             stroke={activeTab === 'victim' ? '#3b82f6' : '#B620C4'} 
+              //             fill={activeTab === 'victim' ? '#3b82f6' : '#B620C4'} 
+              //             fillOpacity={0.5} 
+              //             dot={{ 
+              //               r: 3, 
+              //               fillOpacity: 1,
+              //               fill: activeTab === 'victim' ? '#3b82f6' : '#B620C4' 
+              //             }}
+              //           />
+              //         </RadarChart>
+              //       </ResponsiveContainer>
+              //     </div>
+              //   </section>
+
+              //   {/* DYNAMIC CLICKABLE LIST */}
+              //   <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
+              //     {/* Flex container to push title and button to opposite ends */}
+              //     <div className="flex justify-between items-center mb-4">
+              //       <h3 className="text-sm font-bold">
+              //         {activeTab === 'victim' ? 'Top 3 Harassment Posts' : 'Top 3 Bullying Posts'}
+              //       </h3>
+                    
+              //       {/* TRIGGER BUTTON FOR DRAWER */}
+              //       <button 
+              //         onClick={() => setIsDrawerOpen(true)}
+              //         className={`text-[9px] font-black uppercase tracking-widest hover:underline transition-colors ${
+              //           activeTab === 'victim' ? 'text-blue-400' : 'text-[#B620C4]'
+              //         }`}
+              //       >
+              //         View All
+              //       </button>
+              //     </div>
+
+              //     <div className="space-y-3">
+              //       {currentPosts.length > 0 ? (
+              //         currentPosts.map((post: any, i: number) => (
+              //           <button 
+              //             key={post.id || i} 
+              //             onClick={() => router.push(`/post/${post.id}`)} 
+              //             className="w-full text-left p-3 bg-white/5 rounded-xl border border-white/5 hover:border-[#B620C4]/40 hover:bg-[#B620C4]/5 transition-all group flex justify-between items-center gap-4"
+              //           >
+              //             {/* POST THUMBNAIL */}
+              //             <div className="w-12 h-12 rounded-lg bg-zinc-800 shrink-0 overflow-hidden border border-white/10">
+              //               {post.image_url ? (
+              //                 <img src={post.image_url} alt="" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
+              //               ) : (
+              //                 <div className="w-full h-full flex items-center justify-center">
+              //                   <FileText size={14} className="text-gray-600" />
+              //                 </div>
+              //               )}
+              //             </div>
+
+              //             {/* POST DETAILS */}
+              //             <div className="flex flex-col overflow-hidden flex-1">
+              //               <span className="text-[10px] text-gray-500 font-bold uppercase tracking-widest ">
+              //                 {activeTab === 'victim' ? 'Targeted Post' : 'Targeted Post'}
+              //               </span>
+              //               <span className="text-xs text-gray-300 truncate pr-4">
+              //                 {post.title || "Untitled Post"}
+              //               </span>
+              //             </div>
+
+              //             <div className="shrink-0 flex items-center gap-2">
+              //               <span className={`text-[10px] font-black ${activeTab === 'victim' ? 'text-blue-400' : 'text-[#B620C4]'}`}>
+              //                   {post.count} FLAGS
+              //               </span>
+              //               <ArrowUpRight size={12} className="opacity-0 group-hover:opacity-100 transition-opacity text-gray-500" />
+              //             </div>
+              //           </button>
+              //         ))
+              //       ) : (
+              //         <div className="py-10 text-center">
+              //           <p className="text-xs text-gray-600 italic">No data available for this period.</p>
+              //         </div>
+              //       )}
+              //       <p className="text-[9px] text-gray-600 italic mt-4 text-center">
+              //         Click on a source to review the flagged interactions.
+              //       </p>
+              //     </div>
+              //   </section>
+              // </div>

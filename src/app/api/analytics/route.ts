@@ -121,7 +121,14 @@ export async function GET(req: NextRequest) {
     // A. VICTIM TENDENCY: Others commenting on MY posts
     const { data: victimData } = await supabase
       .from('comments')
-      .select('toxicity_score, toxicity_category, post_id, posts!inner(author_id, caption, image_url)')
+      .select(`
+        toxicity_score, 
+        toxicity_category, 
+        post_id, 
+        author_id,
+        profiles(id, account_tag, avatar_url), 
+        posts!inner(author_id, caption, image_url)
+      `)
       .eq('posts.author_id', userId)
       .not('author_id', 'eq', userId);
 
@@ -136,7 +143,18 @@ export async function GET(req: NextRequest) {
     // B. BULLY TENDENCY: Me commenting on OTHERS' posts
     const { data: bullyData } = await supabase
       .from('comments')
-      .select('toxicity_score, toxicity_category, post_id, posts!inner(author_id, caption, image_url)')
+      .select(`
+        toxicity_score, 
+        toxicity_category, 
+        post_id, 
+        author_id, 
+        posts!inner(
+          author_id, 
+          caption, 
+          image_url, 
+          profiles(id, account_tag, avatar_url)
+        )
+      `)
       .eq('author_id', userId)
       .not('posts.author_id', 'eq', userId);
 
@@ -190,33 +208,37 @@ export async function GET(req: NextRequest) {
       return limit ? sorted.slice(0, limit) : sorted;
     };
 
-    // --- HELPER 2: Group by USER (New) ---
-    const getTopInteractants = (comments: any[], isBullyView: boolean) => {
-      const grouped = comments.reduce((acc: any, c: any) => {
-        // Bully View: Target is the owner of the post you commented on
-        // Victim View: Target is the person who commented on your post
-        const otherUser = isBullyView ? c.posts?.profiles : c.profiles;
-        const userId = otherUser?.id;
-        
-        if (!userId) return acc;
+    // --- HELPER 2: Group by USER (Updated to remove 0 counts) ---
+const getTopInteractants = (comments: any[], isBullyView: boolean) => {
+  const grouped = comments.reduce((acc: any, c: any) => {
+    // 1. FIRST check if this specific comment is actually toxic (>= 0.31)
+    // If it's safe, we ignore it entirely for this specific "Agitator/Victim" list
+    if (Number(c.toxicity_score) < 0.31) return acc;
 
-        if (!acc[userId]) {
-          acc[userId] = { 
-            id: userId, 
-            tag: otherUser.account_tag, 
-            avatar: otherUser.avatar_url, 
-            toxicCount: 0 
-          };
-        }
-        // Only count if KindNet AI flags the toxicity score >= 0.31
-        if (Number(c.toxicity_score) >= 0.31) acc[userId].toxicCount++;
-        return acc;
-      }, {});
+    const otherUser = isBullyView ? c.posts?.profiles : c.profiles;
+    const targetUserId = otherUser?.id;
+    
+    if (!targetUserId) return acc;
 
-      return Object.values(grouped)
-        .sort((a: any, b: any) => b.toxicCount - a.toxicCount)
-        .slice(0, 5); 
-    };
+    if (!acc[targetUserId]) {
+      acc[targetUserId] = { 
+        id: targetUserId, 
+        tag: otherUser.account_tag, 
+        avatar: otherUser.avatar_url, 
+        toxicCount: 0 
+      };
+    }
+    
+    acc[targetUserId].toxicCount++;
+    return acc;
+  }, {});
+
+  // 2. Final filter to ensure no 0-count users sneak through
+  return Object.values(grouped)
+    .filter((u: any) => u.toxicCount > 0) 
+    .sort((a: any, b: any) => b.toxicCount - a.toxicCount)
+    .slice(0, 5); 
+};
 
     // --- FINAL RESPONSE ---
     return NextResponse.json({

@@ -57,13 +57,13 @@ const getReflectionAdvice = (score: number) => {
 export default function ReimaginedAnalyticsPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState('victim');
+  const [isMounted, setIsMounted] = useState(false);
   const [timeframe, setTimeframe] = useState('ALL');
   const [isOpen, setIsOpen] = useState(false);
-  // FIX 1: Provide the HTML element type to the Ref
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const drawerRef = useRef<HTMLDivElement>(null)
+  const drawerRef = useRef<HTMLDivElement>(null);
   const [focusedLine, setFocusedLine] = useState<any>('none');
-
+  const [BehaviorMessage, setBehaviorMessage] = useState("");
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   
   const [stats, setStats] = useState({
@@ -89,32 +89,47 @@ export default function ReimaginedAnalyticsPage() {
     bullyTotalInteractions: 0,  // Add this
     bullyPostsFull: [], // New
     victimPostsFull: [], // New
+    //Top list Bully/Victim
     bullyUsers: [],
     victimUsers: [],
+    //Differenciate between Victim/Bully line chart
+    victimLineData: [],
+    bullyLineData: [],
+    victimBarData: [],
+    bullyBarData: [],
   });
 
-  const [expandedPost, setExpandedPost] = useState<string | null>(null);
+  // 2. THE MEMORY LOGIC (Single Effect)
+  useEffect(() => {
+    const savedTab = localStorage.getItem('kindnet_analytics_tab');
+    const referrer = document.referrer;
+    const resetPages = ['/feeds', '/profile', '/friends', '/kindness'];
+    const shouldReset = resetPages.some(page => referrer.endsWith(page));
 
-  // --- DYNAMIC NEEDLE LOGIC ---
-  // We map the 0.0 - 1.0 ratio to -90deg (Safe) to +90deg (Toxic)
-  const currentScore = activeTab === 'victim' ? stats.victimScore : stats.bullyScore;
-  const currentPosts = (activeTab === 'victim' ? stats.victimPosts : stats.bullyPosts) || [];
-  const currentRadar = activeTab === 'victim' ? stats.victimRadar : stats.bullyRadar;
+    if (shouldReset) {
+      setActiveTab('victim');
+      localStorage.setItem('kindnet_analytics_tab', 'victim');
+    } else if (savedTab) {
+      setActiveTab(savedTab);
+    }
+    
+    setIsMounted(true);
+  }, []);
 
-  const scoreToRotate = (score: number) => {
-    const normalized = Math.min(Math.max(score, 0), 1);
-    return (normalized * 180) - 90;
-  };
-  const needleRotation = scoreToRotate(currentScore);
+  // 3. PERSISTENCE LOGIC (Save every time tab changes)
+  useEffect(() => {
+    if (isMounted) {
+      localStorage.setItem('kindnet_analytics_tab', activeTab);
+    }
+  }, [activeTab, isMounted]);
 
-  // Dynamic Text for the Gauge
-  const getStatusText = () => {
-    if (currentScore < 0.1) return { label: 'Healthy', color: 'text-green-400', desc: activeTab === 'victim' ? "Incoming toxicity is negligible." : "Your interactions are exemplary." };
-    if (currentScore < 0.3) return { label: 'Low', color: 'text-teal-400', desc: activeTab === 'victim' ? "Occasional negative comments detected." : "Occasional flagged comments." };
-    if (currentScore < 0.6) return { label: 'Medium', color: 'text-yellow-500', desc: activeTab === 'victim' ? "You are receiving significant bullying." : "You have frequent flagged interactions." };
-    return { label: 'High', color: 'text-red-500', desc: activeTab === 'victim' ? "Urgent: High volume of attacks detected." : "Alert: Aggressive behavior detected." };
-  };
-  const status = getStatusText();
+  // 4. BEHAVIOR MESSAGE LOGIC
+  useEffect(() => {
+    if (!isMounted) return;
+    const messages = activeTab === 'victim' ? BEHAVIORAL_ADVICE.victim : BEHAVIORAL_ADVICE.bully;
+    const randomMessage = messages[Math.floor(Math.random() * messages.length)];
+    setBehaviorMessage(randomMessage);
+  }, [activeTab, timeframe, isMounted]);
 
   // 1. Data Fetching Effect
   useEffect(() => {
@@ -122,7 +137,6 @@ export default function ReimaginedAnalyticsPage() {
       try {
         const res = await fetch(`/api/analytics?period=${timeframe}`);
         
-        // Check if the server returned a valid response
         if (!res.ok) {
           const errorText = await res.text();
           console.error("API returned an error:", res.status, errorText);
@@ -131,7 +145,18 @@ export default function ReimaginedAnalyticsPage() {
 
         const data = await res.json();
         if (!data.error) {
-          setStats(data);
+          setStats({
+            ...data,
+            // We map the main lineChartData to both so they are not empty
+            victimLineData: data.lineChartData || [],
+            bullyLineData: data.lineChartData || [],
+            // Do the same for the bars
+            victimBarData: data.barChartData || [],
+            bullyBarData: data.barChartData || [],
+            // Ensure these are also mapped from your new API helper
+            bullyUsers: data.bullyUsers || [],
+            victimUsers: data.victimUsers || [],
+          });
         }
       } catch (err) {
         console.error("Failed to parse JSON or network error:", err);
@@ -155,6 +180,27 @@ export default function ReimaginedAnalyticsPage() {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [isDrawerOpen]);
+
+  // --- DYNAMIC NEEDLE LOGIC ---
+  // We map the 0.0 - 1.0 ratio to -90deg (Safe) to +90deg (Toxic)
+  const currentScore = activeTab === 'victim' ? stats.victimScore : stats.bullyScore;
+  const currentPosts = (activeTab === 'victim' ? stats.victimPosts : stats.bullyPosts) || [];
+  const currentRadar = activeTab === 'victim' ? stats.victimRadar : stats.bullyRadar;
+
+  const scoreToRotate = (score: number) => {
+    const normalized = Math.min(Math.max(score, 0), 1);
+    return (normalized * 180) - 90;
+  };
+  const needleRotation = scoreToRotate(currentScore);
+
+  // Dynamic Text for the Gauge
+  const getStatusText = () => {
+    if (currentScore < 0.1) return { label: 'Healthy', color: 'text-green-400', desc: activeTab === 'victim' ? "Incoming toxicity is negligible." : "Your interactions are exemplary." };
+    if (currentScore < 0.3) return { label: 'Low', color: 'text-teal-400', desc: activeTab === 'victim' ? "Occasional negative comments detected." : "Occasional flagged comments." };
+    if (currentScore < 0.6) return { label: 'Medium', color: 'text-yellow-500', desc: activeTab === 'victim' ? "You are receiving significant bullying." : "You have frequent flagged interactions." };
+    return { label: 'High', color: 'text-red-500', desc: activeTab === 'victim' ? "Urgent: High volume of attacks detected." : "Alert: Aggressive behavior detected." };
+  };
+  const status = getStatusText();
 
   // 3. Dynamic Labels Helper
   // Update helper to handle the 'ALL' case for chart labels
@@ -272,6 +318,76 @@ const kpiData = {
 // Select the data based on activeTab (victim or bully)
 const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
 
+// --- HELPER FUNCTIONS FOR DYNAMIC REORDERING ---
+  const renderSafeLine = (isDimmed: boolean) => (
+    <Area
+      key="safe-area"
+      type="monotone"
+      dataKey="safe"
+      stroke="#10b981"
+      fill="url(#colorSafe)"
+      strokeWidth={focusedLine === 'safe' ? 5 : 3}
+      strokeOpacity={isDimmed ? 0.2 : 1}
+      fillOpacity={isDimmed ? 0.05 : 0.4}
+      dot={{ 
+        r: 3, 
+        fill: '#10b981', 
+        strokeWidth: 0, 
+        opacity: isDimmed ? 0.2 : 1 
+      }}
+      activeDot={{ r: 5, strokeWidth: 0 }}
+      name="Safe Comments"
+      isAnimationActive={false}
+    />
+  );
+
+  const renderToxicLine = (isDimmed: boolean) => (
+    <Area
+      key="toxic-area"
+      type="monotone"
+      dataKey="toxic"
+      stroke={activeTab === 'victim' ? '#3b82f6' : '#B620C4'}
+      fill="url(#colorToxic)"
+      strokeWidth={focusedLine === 'toxic' ? 5 : 3}
+      strokeOpacity={isDimmed ? 0.2 : 1}
+      fillOpacity={isDimmed ? 0.05 : 0.4}
+      dot={{ 
+        r: 3, 
+        fill: activeTab === 'victim' ? '#3b82f6' : '#B620C4', 
+        strokeWidth: 0, 
+        opacity: isDimmed ? 0.2 : 1 
+      }}
+      activeDot={{ r: 5, strokeWidth: 0 }}
+      name="Cyberbullying Comments"
+      isAnimationActive={false}
+    />
+  );
+
+  const BEHAVIORAL_ADVICE = {
+  victim: [
+    "Look, you don't have to deal with toxic vibes. Muting these agitators is a quick way to keep your feed clean.",
+    "Don't let them get to you. High-volume attacks usually say more about the sender than you.",
+    "Protect your peace. KindNet suggests taking a break from the comment section of these targeted posts.",
+    "Your mental health comes first. Feel free to block any accounts that make you feel unsafe.",
+    "Don't waste your energy on the noise. Muting is a superpower—use it to keep your peace.",
+    "If the comment section is getting heavy, it's totally okay to just 'Disable the comment section' and go touch some grass.",
+    "You don't owe anyone a response. If they're being toxic, silence is actually the ultimate power move.",
+    "Friendly reminder: You're doing great. Don't let a few random comments mess with your day.",
+    "Sometimes people just want a reaction. Don't give them the satisfaction—mute and move on.",
+    "Your feed, your rules. If someone's ruining the vibe, hit that block button without a second thought.",
+    "Take a breather. No post is worth your mental battery. We're here to help keep things chill."
+  ],
+  bully: [
+    "Quick gut check: Would you actually say this to them in person? Sometimes the screen makes us braver than we should be.",
+    "Just a heads-up: One chill comment can keep the vibe positive, but one roast can totally kill it. Choose the vibe.",
+    "KindNet noticed things are getting a bit spicy. You can totally disagree without being a jerk—keep that Reliable Peer status up!",
+    "Things look a little heated. Maybe grab a water or chill for 5 minutes before hitting send? Logic > Emotions.",
+    "Keep it inclusive! The community is better when everyone feels welcome. Try to share your take without putting others down.",
+    "Just remember: what feels like a 'joke' to you might actually sting for someone else. Check your aim before you fire.",
+    "Digital integrity is simple: Just be the same decent human online that you are in the real world."
+  ]
+};
+
   return (
     <div className="min-h-screen bg-[#050505] text-white font-sans relative overflow-x-hidden">
       
@@ -360,7 +476,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
           <aside className="hidden lg:block w-[280px] shrink-0">
             <div className="sticky top-24 space-y-4">
               <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-6 text-center">
-                <div className="w-20 h-20 rounded-full mx-auto bg-gradient-to-tr from-[#B620C4] to-blue-500 p-1 mb-4">
+                <div className="w-15 h-15 rounded-full mx-auto bg-gradient-to-tr from-[#B620C4] to-blue-500 p-1 mb-4">
                   <div className="w-full h-full rounded-full bg-[#121212] flex items-center justify-center font-black text-xl">
                     {/* Real Safe Percentage */}
                     {stats.safePercent}%
@@ -376,13 +492,134 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                 </div>
               </div>
 
-              <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-4">
+        
+            </div>
+            
+            {/* 4. INTERACTION STATISTICS */}
+              <section className="bg-[#121212]/80 mt-4 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
+              <h3 className="text-sm font-bold mb-6">Interaction Quality</h3>
+                <div className="space-y-6">
+                  <ProgressBar 
+                    label="Supportive" 
+                    value={stats.comments > 0 ? Math.round((stats.supportive / stats.comments) * 100) : 0} 
+                    total={stats.supportive.toString()} 
+                    color="bg-green-500" 
+                  />
+                  <ProgressBar 
+                    label="Constructive" 
+                    value={stats.comments > 0 ? Math.round((stats.constructive / stats.comments) * 100) : 0} 
+                    total={stats.constructive.toString()} 
+                    color="bg-blue-500" 
+                  />
+                  <ProgressBar 
+                    label="Flagged Content" 
+                    value={stats.comments > 0 ? Math.round((stats.toxicCount / stats.comments) * 100) : 0} 
+                    total={stats.toxicCount.toString()} 
+                    color="bg-[#B620C4]" 
+                  />
+              </div>
+            </section>  
+
+            {/* <div className="sticky top-24 space-y-6">
+              <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-5 mt-4">
+                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-4">Sentiment Alerts</h4>
+                <div className="space-y-4">
+                  // Danger Alert appears only if toxicCount is high 
+                  {stats.toxicCount > 0 && (
+                    <AlertItem 
+                        title="High Toxicity Detected" 
+                        time="Recent" 
+                        desc={`${stats.toxicCount} recent comments were flagged by KindNet AI.`} 
+                        type="danger" 
+                    />
+                  )}
+                  <AlertItem 
+                    title="Positive Milestone" 
+                    time="Yesterday" 
+                    desc={`You've maintained a ${stats.safePercent}% safe score!`} 
+                    type="success" 
+                  />
+                </div>
+              </div>
+            </div> */}
+
+            {/* <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-4 mt-4">
                 <h4 className="text-[10px] font-bold text-gray-500 uppercase mb-3">Quick Actions</h4>
                 <button className="w-full flex items-center justify-between p-2 hover:bg-white/5 rounded-lg text-xs transition-colors">
                   Generate Report <ArrowUpRight size={14} className="text-[#B620C4]"/>
                 </button>
-              </div>
-            </div>
+              </div> */}
+
+              {/* --- SIDEBAR: USERS & ADVICE --- */}
+              <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-5 mt-4">
+                <div className="mb-5 flex justify-between items-center">
+                   <h3 className="text-sm font-bold uppercase tracking-widest text-gray-400">
+                    {activeTab === 'victim' ? 'Top Agitators' : 'Affected Peers'}
+                  </h3>
+                  <span className="text-[9px] text-zinc-600 font-bold bg-white/5 px-1.5 py-0.5 rounded">
+                    {activeTab === 'victim' ? stats.victimUsers?.length : stats.bullyUsers?.length} TOTAL
+                  </span>
+                </div>
+
+                {/* 1. THE USER LIST */}
+                <div className="space-y-1 mb-3">
+                  {((activeTab === 'victim' ? stats.victimUsers : stats.bullyUsers) || []).length > 0 ? (
+                    (activeTab === 'victim' ? stats.victimUsers : stats.bullyUsers).map((u: any, index: number) => (
+                      <div key={u.id} className="flex items-center justify-between group p-2 -mx-2 rounded-xl hover:bg-white/[0.03] transition-all">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-4 shrink-0 text-center">
+                            <span className={`text-[10px] font-black ${index === 0 ? 'text-yellow-500' : 'text-zinc-600'}`}>
+                              {index + 1}
+                            </span>
+                          </div>
+                          <div className="w-9 h-9 rounded-full bg-zinc-800 overflow-hidden border border-white/5 shrink-0 relative">
+                            {u.avatar ? (
+                              <img src={u.avatar} className="w-full h-full object-cover" alt="avatar" />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-[10px] font-bold text-zinc-500 bg-zinc-900 uppercase">
+                                {u.tag ? u.tag.substring(0, 2) : '??'}
+                              </div>
+                            )}
+                            <div className={`absolute bottom-0 right-0 w-2.5 h-2.5 border-2 border-[#121212] rounded-full ${activeTab === 'victim' ? 'bg-red-500' : 'bg-purple-500'}`} />
+                          </div>
+                          <div className="truncate">
+                            <p className="text-xs font-bold text-gray-200 truncate group-hover:text-white">@{u.tag || 'User'}</p>
+                            <p className={`text-[9px] font-black uppercase tabular-nums tracking-wider ${activeTab === 'victim' ? 'text-red-500/80' : 'text-purple-400/80'}`}>
+                              {activeTab === 'victim' ? `Bully you ${u.toxicCount} Times` : `Bullied ${u.toxicCount} times`}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center opacity-0 group-hover:opacity-100 transition-all">
+                          {activeTab === 'victim' ? (
+                            <button className="p-1.5 hover:bg-red-500/10 text-red-500 rounded-lg"><X size={14} /></button>
+                          ) : (
+                            <div className="w-1.5 h-1.5 rounded-full bg-purple-500/50" />
+                          )}
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-[10px] text-zinc-600 italic py-4 text-center">No data detected.</p>
+                  )}
+                </div>
+
+                {/* 2. THE BEHAVIOR ADVICE */}
+                <div className={`p-4 rounded-xl border transition-all duration-500 ${
+                  activeTab === 'victim' 
+                    ? 'bg-blue-500/[0.03] border-blue-500/10 shadow-[0_0_15px_rgba(59,130,246,0.01)]' 
+                    : 'bg-purple-500/[0.03] border-purple-500/10 shadow-[0_0_15px_rgba(182,32,196,0.01)]'
+                }`}>
+                  <div className="flex items-center gap-2 mb-2">
+                    <ShieldCheck size={12} className={activeTab === 'victim' ? 'text-white' : 'text-purple-400'} />
+                    <h4 className="text-[9.5px] font-black uppercase tracking-widest text-white">Behavioral Guidance</h4>
+                  </div>
+                  
+                  <p className="text-[11px] text-gray-400 leading-relaxed italic animate-in fade-in slide-in-from-bottom-1 duration-700">
+                    {BehaviorMessage}
+                  </p>
+                </div>
+              </section>
           </aside>
 
           {/* MIDDLE COLUMN: ANALYTICS CARDS & CHARTS */}
@@ -403,23 +640,31 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                 </p>
               </div>
 
-                {/* PILL TAB SWITCHER (Now the Main Navigation) */}
-                <div className="flex p-1 bg-[#121212]/80 backdrop-blur-md rounded-xl border border-white/5 shadow-xl">
-                  {['victim', 'bully'].map((tab) => (
-                    <button
-                      key={tab}
-                      onClick={() => setActiveTab(tab)}
-                      className={`px-6 py-1.5 text-[10px] font-black uppercase tracking-widest rounded-lg transition-all duration-300 ${
-                        activeTab === tab 
-                          ? 'bg-[#B620C4] text-white shadow-lg shadow-[#B620C4]/20' 
-                          : 'text-gray-500 hover:text-gray-300'
-                      }`}
-                    >
-                      {tab}
-                    </button> 
-                  ))}
-                </div>
+              {/* PILL TAB SWITCHER (Now with memory-safe logic) */}
+              <div className="flex p-1 bg-[#121212]/80 backdrop-blur-md rounded-xl border border-white/5 shadow-xl">
+                <button
+                  onClick={() => setActiveTab('victim')}
+                  className={`px-6 py-1.5 text-[10px] font-black uppercase tracking-widest rounded-lg transition-all duration-300 ${
+                    activeTab === 'victim' 
+                      ? 'bg-[#B620C4] text-white shadow-lg shadow-[#B620C4]/20' 
+                      : 'text-gray-500 hover:text-gray-300'
+                  }`}
+                >
+                  Victim
+                </button>
+                
+                <button
+                  onClick={() => setActiveTab('bully')}
+                  className={`px-6 py-1.5 text-[10px] font-black uppercase tracking-widest rounded-lg transition-all duration-300 ${
+                    activeTab === 'bully' 
+                      ? 'bg-[#B620C4] text-white shadow-lg shadow-[#B620C4]/20' 
+                      : 'text-gray-500 hover:text-gray-300'
+                  }`}
+                >
+                  Bully
+                </button>
               </div>
+            </div>
 
               {/* --- MASTER FILTER DROPDOWN --- */}
               <div className="relative" ref={dropdownRef}>
@@ -429,7 +674,6 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                 >
                   <Calendar size={14} className="text-purple-400 shrink-0" />
                   <span className="flex-1 text-left">
-                    {/* Logic mapping IDs to User-Friendly Labels */}
                     {timeframe === '7D' ? 'Last Week' : 
                     timeframe === '1M' ? 'Last Month' : 
                     timeframe === '1Y' ? 'Last Year' : 'Current Week'}
@@ -507,125 +751,11 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                 </div>
               </section>
 
-              {/* 2. RADAR & LIST SECTION */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                
-                {/* DYNAMIC RADAR CHART */}
-                <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
-                  <div className="flex justify-between items-center mb-4">
-                    <h3 className="text-sm font-bold   text-white">
-                      {activeTab === 'victim' ? 'Attack Types' : 'Aggression Types'}
-                    </h3>
-                    <span className={`text-[10px] px-2 py-1 rounded-md ${activeTab === 'victim' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'}`}>
-                      {activeTab === 'victim' ? 'INCOMING' : 'OUTGOING'}
-                    </span>
-                  </div>
-                  <div className="h-[250px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <RadarChart cx="50%" cy="50%" outerRadius="80%" data={currentRadar}>
-                        <PolarGrid stroke="#374151" />
-                        <PolarAngleAxis dataKey="subject" tick={{ fill: '#9ca3af', fontSize: 9 }} />
-                        
-                        {/* ADDED TOOLTIP HERE */}
-                        <Tooltip 
-                          content={<CustomRadarTooltip activeTab={activeTab} />} 
-                          cursor={{ 
-                            stroke: activeTab === 'victim' ? '#3b82f6' : '#B620C4', 
-                            strokeWidth: 2 
-                          }} 
-                        />
-
-                        <Radar 
-                          name="Score" 
-                          dataKey="A" 
-                          stroke={activeTab === 'victim' ? '#3b82f6' : '#B620C4'} 
-                          fill={activeTab === 'victim' ? '#3b82f6' : '#B620C4'} 
-                          fillOpacity={0.5} 
-                          dot={{ 
-                            r: 3, 
-                            fillOpacity: 1,
-                            fill: activeTab === 'victim' ? '#3b82f6' : '#B620C4' 
-                          }}
-                        />
-                      </RadarChart>
-                    </ResponsiveContainer>
-                  </div>
-                </section>
-
-                {/* DYNAMIC CLICKABLE LIST */}
-                <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
-                  {/* Flex container to push title and button to opposite ends */}
-                  <div className="flex justify-between items-center mb-4">
-                    <h3 className="text-sm font-bold">
-                      {activeTab === 'victim' ? 'Top 3 Harassment Posts' : 'Top 3 Bullying Posts'}
-                    </h3>
-                    
-                    {/* TRIGGER BUTTON FOR DRAWER */}
-                    <button 
-                      onClick={() => setIsDrawerOpen(true)}
-                      className={`text-[9px] font-black uppercase tracking-widest hover:underline transition-colors ${
-                        activeTab === 'victim' ? 'text-blue-400' : 'text-[#B620C4]'
-                      }`}
-                    >
-                      View All
-                    </button>
-                  </div>
-
-                  <div className="space-y-3">
-                    {currentPosts.length > 0 ? (
-                      currentPosts.map((post: any, i: number) => (
-                        <button 
-                          key={post.id || i} 
-                          onClick={() => router.push(`/post/${post.id}`)} 
-                          className="w-full text-left p-3 bg-white/5 rounded-xl border border-white/5 hover:border-[#B620C4]/40 hover:bg-[#B620C4]/5 transition-all group flex justify-between items-center gap-4"
-                        >
-                          {/* POST THUMBNAIL */}
-                          <div className="w-12 h-12 rounded-lg bg-zinc-800 shrink-0 overflow-hidden border border-white/10">
-                            {post.image_url ? (
-                              <img src={post.image_url} alt="" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
-                            ) : (
-                              <div className="w-full h-full flex items-center justify-center">
-                                <FileText size={14} className="text-gray-600" />
-                              </div>
-                            )}
-                          </div>
-
-                          {/* POST DETAILS */}
-                          <div className="flex flex-col overflow-hidden flex-1">
-                            <span className="text-[10px] text-gray-500 font-bold uppercase tracking-widest ">
-                              {activeTab === 'victim' ? 'Targeted Post' : 'Targeted Post'}
-                            </span>
-                            <span className="text-xs text-gray-300 truncate pr-4">
-                              {post.title || "Untitled Post"}
-                            </span>
-                          </div>
-
-                          <div className="shrink-0 flex items-center gap-2">
-                            <span className={`text-[10px] font-black ${activeTab === 'victim' ? 'text-blue-400' : 'text-[#B620C4]'}`}>
-                                {post.count} FLAGS
-                            </span>
-                            <ArrowUpRight size={12} className="opacity-0 group-hover:opacity-100 transition-opacity text-gray-500" />
-                          </div>
-                        </button>
-                      ))
-                    ) : (
-                      <div className="py-10 text-center">
-                        <p className="text-xs text-gray-600 italic">No data available for this period.</p>
-                      </div>
-                    )}
-                    <p className="text-[9px] text-gray-600 italic mt-4 text-center">
-                      Click on a source to review the flagged interactions.
-                    </p>
-                  </div>
-                </section>
-              </div>
-
               {/* CHART 1: INTERACTIVE LINE CHART */}
                 <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
                 <div className="mb-1">
                   <h3 className="text-sm font-bold flex items-center gap-2 text-gray-300">
-                    
-                    Safe and Cyberbullying Comments
+                    {activeTab === 'victim' ? 'Incoming' : 'Outgoing'} Safe and Cyberbullying Comments
                   </h3>
                   <p className="text-[10px] text-gray-500 font-medium mt-1">
                     {timeframe === '7D' ? 'Last Week' : 
@@ -635,11 +765,14 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                 </div>
                   <div className="h-[300px] w-full">
                     <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={stats.lineChartData} margin={{ left: -20, right: 10 }}>
+                      <AreaChart 
+                        data={activeTab === 'victim' ? stats.victimLineData : stats.bullyLineData} 
+                        margin={{ left: -30, right: 10 }}
+                      >
                         <defs>
                           <linearGradient id="colorToxic" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#B620C4" stopOpacity={0.3}/>
-                            <stop offset="95%" stopColor="#B620C4" stopOpacity={0}/>
+                            <stop offset="5%" stopColor={activeTab === 'victim' ? '#3b82f6' : '#B620C4'} stopOpacity={0.3}/>
+                            <stop offset="95%" stopColor={activeTab === 'victim' ? '#3b82f6' : '#B620C4'} stopOpacity={0}/>
                           </linearGradient>
                           <linearGradient id="colorSafe" x1="0" y1="0" x2="0" y2="1">
                             <stop offset="5%" stopColor="#10b981" stopOpacity={0.3}/>
@@ -658,7 +791,13 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                           tickLine={false}
                         />
                         
-                        <YAxis stroke="#4b5563" fontSize={10} axisLine={false} tickLine={false} allowDecimals={false} />
+                        <YAxis 
+                          stroke="#4b5563" 
+                          fontSize={10} 
+                          axisLine={false} 
+                          tickLine={false} 
+                          allowDecimals={false} 
+                        />
                         
                         <Tooltip 
                           contentStyle={{ backgroundColor: '#1a1a1a', border: '1px solid #374151', borderRadius: '12px' }} 
@@ -670,9 +809,8 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                           align="right" 
                           height={36} 
                           iconType="circle"
-                          // This is the interactive part:
                           onClick={(e) => {
-                            const clickedKey = e.dataKey as 'safe' | 'toxic';
+                            const clickedKey = e.dataKey === 'Safe Comments' ? 'safe' : 'toxic';
                             setFocusedLine((prev: any) => prev === clickedKey ? 'none' : clickedKey)
                           }}
                           style={{ cursor: 'pointer' }}
@@ -688,9 +826,8 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                           )}
                         />
 
-                        {/* Dynamic Rendering Order: The focused line is rendered last */}
-                        
-                        {(focusedLine === 'none' || focusedLine === 'toxic') && (
+                        {/* 1. SAFE LINE (Always Green) */}
+                        {/* {(focusedLine === 'none' || focusedLine === 'safe') && ( */}
                           <Area 
                             type="monotone" 
                             dataKey="safe" 
@@ -699,24 +836,32 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                             strokeWidth={focusedLine === 'safe' ? 5 : 3} 
                             strokeOpacity={focusedLine === 'toxic' ? 0.2 : 1}
                             fillOpacity={focusedLine === 'toxic' ? 0.1 : 1}
-                            dot={{ r: 3, fill: '#10b981', opacity: focusedLine === 'toxic' ? 0.2 : 1 }} 
                             name="Safe Comments" 
+                            dot={{ r: 3, fill: '#10b981', strokeWidth: 0, opacity: focusedLine === 'toxic' ? 0.7 : 1 }}
+                            activeDot={{ r: 5, strokeWidth: 0 }}
                           />
-                        )}
+                        {/* )} */}
 
-                        {(focusedLine === 'none' || focusedLine === 'safe') && (
+                        {/* 2. TOXIC LINE */}
+                        {/* {(focusedLine === 'none' || focusedLine === 'toxic') && ( */}
                           <Area 
                             type="monotone" 
                             dataKey="toxic" 
-                            stroke="#B620C4" 
+                            stroke={activeTab === 'victim' ? '#3b82f6' : '#B620C4'} 
                             fill="url(#colorToxic)" 
                             strokeWidth={focusedLine === 'toxic' ? 5 : 3} 
                             strokeOpacity={focusedLine === 'safe' ? 0.2 : 1}
                             fillOpacity={focusedLine === 'safe' ? 0.1 : 1}
-                            dot={{ r: 3, fill: '#B620C4', opacity: focusedLine === 'safe' ? 0.2 : 1 }} 
-                            name="Cyberbullying Comments" 
+                            name="Cyberbullying Comments"
+                            dot={{ 
+                              r: 3, 
+                              fill: activeTab === 'victim' ? '#3b82f6' : '#B620C4', 
+                              strokeWidth: 0, 
+                              opacity: focusedLine === 'safe' ? 0.7 : 1 
+                            }}
+                            activeDot={{ r: 5, strokeWidth: 0 }} 
                           />
-                        )}
+                        {/* )}  */}
 
                         {/* Finally, render the focused one last so it's on top */}
                         {focusedLine === 'safe' && (
@@ -728,17 +873,19 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                             strokeWidth={5} 
                             dot={{ r: 4, fill: '#10b981' }} 
                             name="Safe Comments" 
+                            legendType="none"
                           />
                         )}
                         {focusedLine === 'toxic' && (
                           <Area 
                             type="monotone" 
                             dataKey="toxic" 
-                            stroke="#B620C4" 
+                            stroke={activeTab === 'victim' ? '#3b82f6' : '#B620C4'} 
                             fill="url(#colorToxic)" 
                             strokeWidth={5} 
                             dot={{ r: 4, fill: '#B620C4' }} 
-                            name="Cyberbullying Comments" 
+                            name="Cyberbullying Comments"
+                            legendType="none"
                           />
                         )}
 
@@ -761,7 +908,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                   </div>
                   <div className="h-[300px] w-full">
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={stats.barChartData} margin={{ top: 20, right: 20, bottom: 10, left: -20 }}>
+                      <BarChart data={stats.barChartData} margin={{ top: 20, right: 20, bottom: 10, left: -30 }}>
                         <defs>
                           {/* TOXIC */}
                           <linearGradient id="barGrad" x1="0" y1="0" x2="0" y2="1">
@@ -860,52 +1007,116 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
 
           {/* RIGHT COLUMN: RECENT ALERTS / LOGS */}
           <aside className="hidden xl:block w-[300px] shrink-0">
-            <div className="sticky top-24 space-y-6">
-              <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-5">
-                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-4">Sentiment Alerts</h4>
-                <div className="space-y-4">
-                  {/* Danger Alert appears only if toxicCount is high */}
-                  {stats.toxicCount > 0 && (
-                    <AlertItem 
-                        title="High Toxicity Detected" 
-                        time="Recent" 
-                        desc={`${stats.toxicCount} recent comments were flagged by KindNet AI.`} 
-                        type="danger" 
-                    />
-                  )}
-                  <AlertItem 
-                    title="Positive Milestone" 
-                    time="Yesterday" 
-                    desc={`You've maintained a ${stats.safePercent}% safe score!`} 
-                    type="success" 
-                  />
-                </div>
-              </div>
-            </div>
-            {/* 4. INTERACTION STATISTICS */}
-              <section className="bg-[#121212]/80 mt-4 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
-                <h3 className="text-sm font-bold mb-6">Interaction Quality</h3>
-                <div className="space-y-6">
-                  <ProgressBar 
-                      label="Supportive" 
-                      value={stats.comments > 0 ? Math.round((stats.supportive / stats.comments) * 100) : 0} 
-                      total={stats.supportive.toString()} 
-                        color="bg-green-500" 
-                  />
-                  <ProgressBar 
-                      label="Constructive" 
-                      value={stats.comments > 0 ? Math.round((stats.constructive / stats.comments) * 100) : 0} 
-                      total={stats.constructive.toString()} 
-                      color="bg-blue-500" 
-                  />
-                  <ProgressBar 
-                      label="Flagged Content" 
-                      value={stats.comments > 0 ? Math.round((stats.toxicCount / stats.comments) * 100) : 0} 
-                      total={stats.toxicCount.toString()} 
-                      color="bg-[#B620C4]" 
-                  />
-                </div>
-              </section>  
+
+             {/* RIGHT CHART 1 - DYNAMIC RADAR CHART */}
+                <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-5">
+                  <div className="flex justify-between items-center ">
+                    <h3 className="text-sm font-bold   text-white">
+                      {activeTab === 'victim' ? 'Attack Types' : 'Aggression Types'}
+                    </h3>
+                    <span className={`text-[10px] font-bold px-2 py-1 rounded-md ${activeTab === 'victim' ? 'bg-blue-500/20 text-blue-400' : 'bg-purple-500/20 text-purple-400'}`}>
+                      {activeTab === 'victim' ? 'INCOMING' : 'OUTGOING'}
+                    </span>
+                  </div>
+                  <div className="h-[220px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <RadarChart cx="50%" cy="50%" outerRadius="80%" data={currentRadar}>
+                        <PolarGrid stroke="#374151" />
+                        <PolarAngleAxis dataKey="subject" tick={{ fill: '#9ca3af', fontSize: 9 }} />
+                        
+                        {/* ADDED TOOLTIP HERE */}
+                        <Tooltip 
+                          content={<CustomRadarTooltip activeTab={activeTab} />} 
+                          cursor={{ 
+                            stroke: activeTab === 'victim' ? '#3b82f6' : '#B620C4', 
+                            strokeWidth: 2 
+                          }} 
+                        />
+
+                        <Radar 
+                          name="Score" 
+                          dataKey="A" 
+                          stroke={activeTab === 'victim' ? '#3b82f6' : '#B620C4'} 
+                          fill={activeTab === 'victim' ? '#3b82f6' : '#B620C4'} 
+                          fillOpacity={0.5} 
+                          dot={{ 
+                            r: 3, 
+                            fillOpacity: 1,
+                            fill: activeTab === 'victim' ? '#3b82f6' : '#B620C4' 
+                          }}
+                        />
+                      </RadarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </section>
+                
+                {/* RIGHT CHART 2 - DYNAMIC CLICKABLE LIST */}
+                <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-5 mt-4">
+                  {/* Flex container to push title and button to opposite ends */}
+                  <div className="flex justify-between items-center mb-4">
+                    <h3 className="text-sm font-bold">
+                      {activeTab === 'victim' ? 'Top 3 Harassment Posts' : 'Top 3 Bullying Posts'}
+                    </h3>
+                    
+                    {/* TRIGGER BUTTON FOR DRAWER */}
+                    <button 
+                      onClick={() => setIsDrawerOpen(true)}
+                      className={`text-[9px] font-black uppercase tracking-widest hover:underline transition-colors ${
+                        activeTab === 'victim' ? 'text-blue-400' : 'text-[#B620C4]'
+                      }`}
+                    >
+                      View All
+                    </button>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {currentPosts.length > 0 ? (
+                      currentPosts.map((post: any, i: number) => (
+                        <button 
+                          key={post.id || i} 
+                          onClick={() => router.push(`/post/${post.id}`)} 
+                          className="w-full text-left p-1.5 bg-white/5 rounded-xl border border-white/5 hover:border-[#B620C4]/40 hover:bg-[#B620C4]/5 transition-all group flex justify-between items-center gap-3"
+                        >
+                          {/* POST THUMBNAIL */}
+                          <div className="w-12 h-12 rounded-lg bg-zinc-800 shrink-0 overflow-hidden border border-white/10">
+                            {post.image_url ? (
+                              <img src={post.image_url} alt="" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center">
+                                <FileText size={14} className="text-gray-600" />
+                              </div>
+                            )}
+                          </div>
+
+                          {/* POST DETAILS */}
+                          <div className="flex flex-col overflow-hidden flex-1">
+                            <span className="text-[10px] text-gray-500 font-bold uppercase tracking-widest ">
+                              {activeTab === 'victim' ? 'Targeted Post' : 'Targeted Post'}
+                            </span>
+                            <span className="text-xs text-gray-300 truncate pr-4">
+                              {post.title || "Untitled Post"}
+                            </span>
+                          </div>
+
+                          <div className="shrink-0 flex items-center gap-2">
+                            <span className={`text-[10px] font-black ${activeTab === 'victim' ? 'text-blue-400' : 'text-[#B620C4]'}`}>
+                                {post.count} FLAGS
+                            </span>
+                            <ArrowUpRight size={12} className="opacity-0 group-hover:opacity-100 transition-opacity text-gray-500" />
+                          </div>
+                        </button>
+                      ))
+                    ) : (
+                      <div className="py-10 text-center">
+                        <p className="text-xs text-gray-600 italic">No data available for this period.</p>
+                      </div>
+                    )}
+                    {/* <p className="text-[9px] text-gray-600 italic mt-4 text-center">
+                      Click on a source to review the flagged interactions.
+                    </p> */}
+                  </div>
+                </section>
+            
           </aside>
         </div>
       </div>
