@@ -474,7 +474,7 @@ export default function CommentDrawer({
                                     className="w-full text-left px-4 py-2 text-[10px] text-gray-400 hover:bg-zinc-800 font-bold flex items-center gap-2" 
                                     onClick={() => { alert("Reported to KindNet moderators."); setActiveMenuId(null); }}
                                   >
-                                    Flag
+                                    Flag Comment
                                   </button>
                                 )}
                               </div>

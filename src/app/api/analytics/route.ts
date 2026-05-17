@@ -40,61 +40,97 @@ export async function GET(req: NextRequest) {
       startDate.setDate(now.getDate() - 6);
     }
 
-    // 1. Fetch Main Data
-    const { data: commentsData } = await supabase
-      .from('comments')
-      .select('toxicity_score, toxicity_category, created_at')
-      .eq('author_id', userId)
-      .gte('created_at', startDate.toISOString())
-      .lte('created_at', endDate.toISOString());
-
+    // 1. Fetch Main Data (Bully & Victim sets)
     const { count: postCount } = await supabase
       .from('posts')
       .select('*', { count: 'exact', head: true })
       .eq('author_id', userId);
 
-    // 2. Trend Logic
-    const lineChartData = [];
-    if (period === '1M') {
-      const daysInMonth = endDate.getDate(); 
-      for (let i = 1; i <= daysInMonth; i++) {
-        const d = new Date(startDate.getFullYear(), startDate.getMonth(), i);
-        const label = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-        const toxic = commentsData?.filter(c => new Date(c.created_at).toDateString() === d.toDateString() && Number(c.toxicity_score) >= 0.31).length || 0;
-        const safe = commentsData?.filter(c => new Date(c.created_at).toDateString() === d.toDateString() && Number(c.toxicity_score) <= 0.30).length || 0;
-        lineChartData.push({ date: label, toxic, safe });
-      }
-    } else if (period === '1Y') {
-      for (let i = 11; i >= 0; i--) {
-        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-        const label = d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
-        const toxic = commentsData?.filter(c => {
-          const cDate = new Date(c.created_at);
-          return cDate.getMonth() === d.getMonth() && cDate.getFullYear() === d.getFullYear() && Number(c.toxicity_score) >= 0.31;
-        }).length || 0;
-        const safe = commentsData?.filter(c => {
-          const cDate = new Date(c.created_at);
-          return cDate.getMonth() === d.getMonth() && cDate.getFullYear() === d.getFullYear() && Number(c.toxicity_score) <= 0.30;
-        }).length || 0;
-        lineChartData.push({ date: label, toxic, safe });
-      }
-    } else {
-      for (let i = 6; i >= 0; i--) {
-        const d = new Date(endDate);
-        d.setDate(endDate.getDate() - i);
-        const label = d.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' });
-        const toxic = commentsData?.filter(c => new Date(c.created_at).toDateString() === d.toDateString() && Number(c.toxicity_score) >= 0.31).length || 0;
-        const safe = commentsData?.filter(c => new Date(c.created_at).toDateString() === d.toDateString() && Number(c.toxicity_score) <= 0.30).length || 0;
-        lineChartData.push({ date: label, toxic, safe });
-      }
+    // A. VICTIM DATA: Others commenting on MY posts
+    const { data: victimData } = await supabase
+      .from('comments')
+      .select(`
+        toxicity_score, 
+        toxicity_category, 
+        post_id, 
+        created_at,
+        author_id,
+        profiles(id, account_tag, avatar_url), 
+        posts!inner(author_id, caption, image_url)
+      `)
+      .eq('posts.author_id', userId)
+      .not('author_id', 'eq', userId);
+
+    // B. BULLY DATA: Me commenting on OTHERS' posts
+    const { data: bullyData } = await supabase
+      .from('comments')
+      .select(`
+        toxicity_score, 
+        toxicity_category, 
+        post_id, 
+        created_at,
+        author_id, 
+        posts!inner(
+          author_id, 
+          caption, 
+          image_url, 
+          profiles(id, account_tag, avatar_url)
+        )
+      `)
+      .eq('author_id', userId)
+      .not('posts.author_id', 'eq', userId);
+
+    const vData = victimData || [];
+    const bData = bullyData || [];
+
+    // 2. Trend Logic - SPLIT INTO VICTIM AND BULLY ARRAYS
+    const victimLineData = [];
+    const bullyLineData = [];
+
+    const getRange = () => {
+      if (period === '1M') return endDate.getDate();
+      if (period === '1Y') return 12;
+      return 7;
+    };
+
+    const iterations = getRange();
+
+    for (let i = iterations - 1; i >= 0; i--) {
+        let d = new Date();
+        let label = "";
+
+        if (period === '1M') {
+            d = new Date(startDate.getFullYear(), startDate.getMonth(), iterations - i);
+            label = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+        } else if (period === '1Y') {
+            d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+            label = d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+        } else {
+            d = new Date(endDate);
+            d.setDate(endDate.getDate() - i);
+            label = d.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' });
+        }
+
+        const dateStr = d.toDateString();
+
+        // A. BULLY TREND (Outgoing - My comments on others)
+        const bToxic = bData.filter(c => new Date(c.created_at).toDateString() === dateStr && Number(c.toxicity_score) >= 0.31).length;
+        const bSafe = bData.filter(c => new Date(c.created_at).toDateString() === dateStr && Number(c.toxicity_score) <= 0.30).length;
+        bullyLineData.push({ date: label, toxic: bToxic, safe: bSafe });
+
+        // B. VICTIM TREND (Incoming - Others comments on mine)
+        const vToxic = vData.filter(c => new Date(c.created_at).toDateString() === dateStr && Number(c.toxicity_score) >= 0.31).length;
+        const vSafe = vData.filter(c => new Date(c.created_at).toDateString() === dateStr && Number(c.toxicity_score) <= 0.30).length;
+        victimLineData.push({ date: label, toxic: vToxic, safe: vSafe });
     }
 
-    // 3. Centralized Metric Calculations
-    const totalSafe = commentsData?.filter(c => Number(c.toxicity_score) <= 0.30).length || 0;
-    const totalToxic = commentsData?.filter(c => Number(c.toxicity_score) >= 0.31).length || 0;
-    const totalConstructive = commentsData?.filter(c => Number(c.toxicity_score) > 0.30 && Number(c.toxicity_score) < 0.61).length || 0;
+    // 3. Centralized Metric Calculations (Using combined data or specific sets)
+    // For general safety rating, we use the user's outgoing behavior (Bully stats)
+    const totalSafe = bData.filter(c => Number(c.toxicity_score) <= 0.30).length;
+    const totalToxic = bData.filter(c => Number(c.toxicity_score) >= 0.31).length;
+    const totalConstructive = bData.filter(c => Number(c.toxicity_score) > 0.30 && Number(c.toxicity_score) < 0.61).length;
 
-    // 4. Bar Chart Category Logic
+    // 4. Bar Chart Category Logic (Uses combined comments for overall category analysis)
     const categoryDefinition = [
       { label: "Neutral", dbKey: "NEUTRAL" },
       { label: "Threat", dbKey: "THREAT" }, 
@@ -108,7 +144,7 @@ export async function GET(req: NextRequest) {
 
     const barChartData = categoryDefinition.map(cat => ({
       category: cat.label,
-      count: commentsData?.filter(c => {
+      count: [...bData, ...vData].filter(c => {
         const score = Number(c.toxicity_score);
         const categoryFromDB = c.toxicity_category?.toUpperCase();
         if (cat.dbKey === "NEUTRAL") return score <= 0.30; 
@@ -116,68 +152,25 @@ export async function GET(req: NextRequest) {
       }).length || 0
     }));
 
-    // --- 5. VICTIM & BULLY TENDENCY RATIOS ---
-
-    // A. VICTIM TENDENCY: Others commenting on MY posts
-    const { data: victimData } = await supabase
-      .from('comments')
-      .select(`
-        toxicity_score, 
-        toxicity_category, 
-        post_id, 
-        author_id,
-        profiles(id, account_tag, avatar_url), 
-        posts!inner(author_id, caption, image_url)
-      `)
-      .eq('posts.author_id', userId)
-      .not('author_id', 'eq', userId);
-
-    const vData = victimData || [];
-    const vToxic = vData.filter(c => Number(c.toxicity_score) >= 0.31);
-
-    // Logic: Sum of toxic / Total comments on posts where those toxic comments are located
-    const toxicPostIds = Array.from(new Set(vToxic.map(c => c.post_id)));
+    // 5. Ratio Logic
+    const vToxicList = vData.filter(c => Number(c.toxicity_score) >= 0.31);
+    const toxicPostIds = Array.from(new Set(vToxicList.map(c => c.post_id)));
     const totalCommentsOnAffectedPosts = vData.filter(c => toxicPostIds.includes(c.post_id)).length;
-    const victimScore = totalCommentsOnAffectedPosts > 0 ? vToxic.length / totalCommentsOnAffectedPosts : 0;
+    const victimScore = totalCommentsOnAffectedPosts > 0 ? vToxicList.length / totalCommentsOnAffectedPosts : 0;
 
-    // B. BULLY TENDENCY: Me commenting on OTHERS' posts
-    const { data: bullyData } = await supabase
-      .from('comments')
-      .select(`
-        toxicity_score, 
-        toxicity_category, 
-        post_id, 
-        author_id, 
-        posts!inner(
-          author_id, 
-          caption, 
-          image_url, 
-          profiles(id, account_tag, avatar_url)
-        )
-      `)
-      .eq('author_id', userId)
-      .not('posts.author_id', 'eq', userId);
-
-    const bData = bullyData || [];
-    const bToxic = bData.filter(c => Number(c.toxicity_score) >= 0.31);
-
+    const bToxicList = bData.filter(c => Number(c.toxicity_score) >= 0.31);
     const uniquePostsCommentedOn = Array.from(new Set(bData.map(c => c.post_id))).length;
-
-    // Logic: Sum of toxic I wrote / Total comments in all their posts that I wrote on
-    const bulliedPostIds = Array.from(new Set(bToxic.map(c => c.post_id)));
+    const bulliedPostIds = Array.from(new Set(bToxicList.map(c => c.post_id)));
     const totalCommentsOnBulliedPosts = bData.filter(c => bulliedPostIds.includes(c.post_id)).length;
-    const bullyScore = totalCommentsOnBulliedPosts > 0 ? bToxic.length / totalCommentsOnBulliedPosts : 0;
+    const bullyScore = totalCommentsOnBulliedPosts > 0 ? bToxicList.length / totalCommentsOnBulliedPosts : 0;
 
-    // --- RADAR DATA GENERATOR HELPER ---
+    // --- HELPERS ---
     const generateRadarData = (comments: any[]) => {
       const categories = ["Threat", "Insult", "Curse", "Exclusion", "Defamation", "Sexual", "Racist"];
-      
-      // Calculate the max value to scale the radar (minimum 5 for better visibility)
       const counts = categories.map(cat => 
         comments.filter(c => c.toxicity_category?.toUpperCase() === cat.toUpperCase()).length
       );
       const maxVal = Math.max(...counts, 5);
-
       return categories.map((cat, index) => ({
         subject: cat,
         A: counts[index],
@@ -185,9 +178,7 @@ export async function GET(req: NextRequest) {
       }));
     };
 
-    // --- HELPER 1: Group by POST (Original) ---
     const getTopSources = (comments: any[], limit: number | null = null) => {
-      // Group comments by post_id
       const grouped = comments.reduce((acc: any, comment: any) => {
         const postId = comment.post_id;
         if (!acc[postId]) {
@@ -201,75 +192,60 @@ export async function GET(req: NextRequest) {
         acc[postId].count++;
         return acc;
       }, {});
-
-      const sorted = Object.values(grouped)
-        .sort((a: any, b: any) => b.count - a.count)
-
+      const sorted = Object.values(grouped).sort((a: any, b: any) => b.count - a.count);
       return limit ? sorted.slice(0, limit) : sorted;
     };
 
-    // --- HELPER 2: Group by USER (Updated to remove 0 counts) ---
-const getTopInteractants = (comments: any[], isBullyView: boolean) => {
-  const grouped = comments.reduce((acc: any, c: any) => {
-    // 1. FIRST check if this specific comment is actually toxic (>= 0.31)
-    // If it's safe, we ignore it entirely for this specific "Agitator/Victim" list
-    if (Number(c.toxicity_score) < 0.31) return acc;
-
-    const otherUser = isBullyView ? c.posts?.profiles : c.profiles;
-    const targetUserId = otherUser?.id;
-    
-    if (!targetUserId) return acc;
-
-    if (!acc[targetUserId]) {
-      acc[targetUserId] = { 
-        id: targetUserId, 
-        tag: otherUser.account_tag, 
-        avatar: otherUser.avatar_url, 
-        toxicCount: 0 
-      };
-    }
-    
-    acc[targetUserId].toxicCount++;
-    return acc;
-  }, {});
-
-  // 2. Final filter to ensure no 0-count users sneak through
-  return Object.values(grouped)
-    .filter((u: any) => u.toxicCount > 0) 
-    .sort((a: any, b: any) => b.toxicCount - a.toxicCount)
-    .slice(0, 5); 
-};
+    const getTopInteractants = (comments: any[], isBullyView: boolean) => {
+        const grouped = comments.reduce((acc: any, c: any) => {
+          if (Number(c.toxicity_score) < 0.31) return acc;
+          const otherUser = isBullyView ? c.posts?.profiles : c.profiles;
+          const targetUserId = otherUser?.id;
+          if (!targetUserId) return acc;
+          if (!acc[targetUserId]) {
+            acc[targetUserId] = { 
+              id: targetUserId, 
+              tag: otherUser.account_tag, 
+              avatar: otherUser.avatar_url, 
+              toxicCount: 0 
+            };
+          }
+          acc[targetUserId].toxicCount++;
+          return acc;
+        }, {});
+        return Object.values(grouped)
+          .filter((u: any) => u.toxicCount > 0) 
+          .sort((a: any, b: any) => b.toxicCount - a.toxicCount)
+          .slice(0, 5); 
+    };
 
     // --- FINAL RESPONSE ---
     return NextResponse.json({
       posts: postCount,
-      comments: commentsData?.length || 0,
-      safePercent: Math.round((totalSafe / (commentsData?.length || 1)) * 100),
+      comments: bData.length,
+      safePercent: Math.round((totalSafe / (bData.length || 1)) * 100),
       toxicCount: totalToxic,
       safeCount: totalSafe,
       supportive: totalSafe, 
       constructive: totalConstructive,
-      lineChartData,
+      victimLineData, // Specific for Incoming
+      bullyLineData,  // Specific for Outgoing
       barChartData,
       bullyScore,
       victimScore,
-      // These keys must match the frontend exactly
-      victimToxicCount: vToxic.length,
+      victimToxicCount: vToxicList.length,
       victimTotalInteractions: totalCommentsOnAffectedPosts,
-      bullyToxicCount: bToxic.length,
+      bullyToxicCount: bToxicList.length,
       bullyTotalInteractions: totalCommentsOnBulliedPosts,
       bullyPostsCount: uniquePostsCommentedOn,
       victimRadar: generateRadarData(vData),
       bullyRadar: generateRadarData(bData),
-      // Dashboard view (Top 3)
-      victimPosts: getTopSources(vToxic, 3), 
-      bullyPosts: getTopSources(bToxic, 3),
-      // Drawer view (Full List)
-      victimPostsFull: getTopSources(vToxic), 
-      bullyPostsFull: getTopSources(bToxic),
-      // USER-BASED LISTS (For the new Social Impact Section)
-      bullyUsers: getTopInteractants(bData, true),  // People you target
-      victimUsers: getTopInteractants(vData, false), // People targeting you
+      victimPosts: getTopSources(vToxicList, 3), 
+      bullyPosts: getTopSources(bToxicList, 3),
+      victimPostsFull: getTopSources(vToxicList), 
+      bullyPostsFull: getTopSources(bToxicList),
+      bullyUsers: getTopInteractants(bData, true),
+      victimUsers: getTopInteractants(vData, false),
     });
 
   } catch (error) {

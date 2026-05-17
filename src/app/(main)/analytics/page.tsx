@@ -491,65 +491,8 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                     <span className="px-3 py-1 bg-green-500/10 text-green-500 rounded-full text-[10px] font-bold">RELIABLE PEER</span>
                 </div>
               </div>
-
-        
             </div>
             
-            {/* 4. INTERACTION STATISTICS */}
-              <section className="bg-[#121212]/80 mt-4 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
-              <h3 className="text-sm font-bold mb-6">Interaction Quality</h3>
-                <div className="space-y-6">
-                  <ProgressBar 
-                    label="Supportive" 
-                    value={stats.comments > 0 ? Math.round((stats.supportive / stats.comments) * 100) : 0} 
-                    total={stats.supportive.toString()} 
-                    color="bg-green-500" 
-                  />
-                  <ProgressBar 
-                    label="Constructive" 
-                    value={stats.comments > 0 ? Math.round((stats.constructive / stats.comments) * 100) : 0} 
-                    total={stats.constructive.toString()} 
-                    color="bg-blue-500" 
-                  />
-                  <ProgressBar 
-                    label="Flagged Content" 
-                    value={stats.comments > 0 ? Math.round((stats.toxicCount / stats.comments) * 100) : 0} 
-                    total={stats.toxicCount.toString()} 
-                    color="bg-[#B620C4]" 
-                  />
-              </div>
-            </section>  
-
-            {/* <div className="sticky top-24 space-y-6">
-              <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-5 mt-4">
-                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-4">Sentiment Alerts</h4>
-                <div className="space-y-4">
-                  // Danger Alert appears only if toxicCount is high 
-                  {stats.toxicCount > 0 && (
-                    <AlertItem 
-                        title="High Toxicity Detected" 
-                        time="Recent" 
-                        desc={`${stats.toxicCount} recent comments were flagged by KindNet AI.`} 
-                        type="danger" 
-                    />
-                  )}
-                  <AlertItem 
-                    title="Positive Milestone" 
-                    time="Yesterday" 
-                    desc={`You've maintained a ${stats.safePercent}% safe score!`} 
-                    type="success" 
-                  />
-                </div>
-              </div>
-            </div> */}
-
-            {/* <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-4 mt-4">
-                <h4 className="text-[10px] font-bold text-gray-500 uppercase mb-3">Quick Actions</h4>
-                <button className="w-full flex items-center justify-between p-2 hover:bg-white/5 rounded-lg text-xs transition-colors">
-                  Generate Report <ArrowUpRight size={14} className="text-[#B620C4]"/>
-                </button>
-              </div> */}
-
               {/* --- SIDEBAR: USERS & ADVICE --- */}
               <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-5 mt-4">
                 <div className="mb-5 flex justify-between items-center">
@@ -620,6 +563,61 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                   </p>
                 </div>
               </section>
+
+              {/* 4. INTERACTION STATISTICS */}
+              <section className="bg-[#121212]/80 mt-4 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
+              <h3 className="text-sm font-bold mb-6">Interaction Quality</h3>
+                <div className="space-y-6">
+                  <ProgressBar 
+                    label="Supportive" 
+                    value={stats.comments > 0 ? Math.round((stats.supportive / stats.comments) * 100) : 0} 
+                    total={stats.supportive.toString()} 
+                    color="bg-green-500" 
+                  />
+                  <ProgressBar 
+                    label="Constructive" 
+                    value={stats.comments > 0 ? Math.round((stats.constructive / stats.comments) * 100) : 0} 
+                    total={stats.constructive.toString()} 
+                    color="bg-blue-500" 
+                  />
+                  <ProgressBar 
+                    label="Flagged Content" 
+                    value={stats.comments > 0 ? Math.round((stats.toxicCount / stats.comments) * 100) : 0} 
+                    total={stats.toxicCount.toString()} 
+                    color="bg-[#B620C4]" 
+                  />
+              </div>
+            </section>  
+
+            {/* <div className="sticky top-24 space-y-6">
+              <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-5 mt-4">
+                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-4">Sentiment Alerts</h4>
+                <div className="space-y-4">
+                  // Danger Alert appears only if toxicCount is high 
+                  {stats.toxicCount > 0 && (
+                    <AlertItem 
+                        title="High Toxicity Detected" 
+                        time="Recent" 
+                        desc={`${stats.toxicCount} recent comments were flagged by KindNet AI.`} 
+                        type="danger" 
+                    />
+                  )}
+                  <AlertItem 
+                    title="Positive Milestone" 
+                    time="Yesterday" 
+                    desc={`You've maintained a ${stats.safePercent}% safe score!`} 
+                    type="success" 
+                  />
+                </div>
+              </div>
+            </div> */}
+
+            {/* <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-4 mt-4">
+                <h4 className="text-[10px] font-bold text-gray-500 uppercase mb-3">Quick Actions</h4>
+                <button className="w-full flex items-center justify-between p-2 hover:bg-white/5 rounded-lg text-xs transition-colors">
+                  Generate Report <ArrowUpRight size={14} className="text-[#B620C4]"/>
+                </button>
+              </div> */}
           </aside>
 
           {/* MIDDLE COLUMN: ANALYTICS CARDS & CHARTS */}
@@ -947,8 +945,8 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                   </div>
                 </section>
 
-                {/* --- NEW SECTION: SOCIAL IMPACT ANALYSIS --- */}
-                <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
+                 {/* --- NEW SECTION: SOCIAL IMPACT ANALYSIS --- */}
+                {/* <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
                   <div className="flex justify-between items-center mb-2">
                     <h3 className="text-sm font-bold uppercase tracking-widest text-gray-400">
                       {activeTab === 'victim' ? 'Top Agitators' : 'Most Targeted Peers'}
@@ -957,7 +955,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {/* LEFT SIDE: THE LIST */}
+                     LEFT SIDE: THE LIST 
                     <div className="space-y-3">
                       {(activeTab === 'victim' ? stats.victimUsers : stats.bullyUsers).map((u: any) => (
                         <div key={u.id} className="flex items-center justify-between p-3 bg-white/5 rounded-xl border border-white/5">
@@ -971,7 +969,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                             </div>
                           </div>
                           
-                          {/* ACTIONS FOR VICTIM VIEW */}
+                            ACTIONS FOR VICTIM VIEW 
                           {activeTab === 'victim' ? (
                             <div className="flex gap-2">
                               <button className="p-1.5 hover:bg-red-500/10 text-gray-500 hover:text-red-500 rounded-md transition-colors" title="Block User">
@@ -988,7 +986,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                       ))}
                     </div>
 
-                    {/* RIGHT SIDE: REFLECTION & ADVICE */}
+                      RIGHT SIDE: REFLECTION & ADVICE 
                     <div className={`p-4 rounded-xl border flex flex-col justify-center ${activeTab === 'victim' ? 'bg-blue-500/5 border-blue-500/20' : 'bg-[#B620C4]/5 border-[#B620C4]/20'}`}>
                       <h4 className="text-xs font-black uppercase mb-2 flex items-center gap-2">
                         <ShieldCheck size={14} /> Behavioral Guidance
@@ -1001,7 +999,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                       </p>
                     </div>
                   </div>
-                </section>
+                </section> */}
             </div>
           </main>
 
@@ -1055,7 +1053,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                   {/* Flex container to push title and button to opposite ends */}
                   <div className="flex justify-between items-center mb-4">
                     <h3 className="text-sm font-bold">
-                      {activeTab === 'victim' ? 'Top 3 Harassment Posts' : 'Top 3 Bullying Posts'}
+                      {activeTab === 'victim' ? 'Top 3 Victim Posts' : 'Top 3 Bullying Posts'}
                     </h3>
                     
                     {/* TRIGGER BUTTON FOR DRAWER */}
@@ -1074,7 +1072,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                       currentPosts.map((post: any, i: number) => (
                         <button 
                           key={post.id || i} 
-                          onClick={() => router.push(`/post/${post.id}`)} 
+                          onClick={() => router.push(`/post/${post.id}?type=${activeTab}`)} 
                           className="w-full text-left p-1.5 bg-white/5 rounded-xl border border-white/5 hover:border-[#B620C4]/40 hover:bg-[#B620C4]/5 transition-all group flex justify-between items-center gap-3"
                         >
                           {/* POST THUMBNAIL */}
