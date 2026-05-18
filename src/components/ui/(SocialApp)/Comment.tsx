@@ -59,11 +59,26 @@ export default function CommentDrawer({
   const [showCommentEmojis, setShowCommentEmojis] = useState(false);
   const commentEmojis = ["❤️", "✨", "🙌", "🔥", "🌊", "☀️", "😊", "😂", "👍", "👀"];
   const emojiTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [currentUserTag, setCurrentUserTag] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchUser = async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (user) setCurrentUserId(user.id);
+      if (user) {
+        setCurrentUserId(user.id);
+        
+        // Fetch your clean username handle from your profiles table
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('account_tag')
+          .eq('id', user.id)
+          .single();
+          
+        if (profile?.account_tag) {
+          setCurrentUserTag(profile.account_tag);
+        }
+      }
     };
     fetchUser();
   }, [supabase]);
@@ -102,20 +117,20 @@ export default function CommentDrawer({
       const distance = formatDistanceToNowStrict(date, { addSuffix: false });
       return distance
         .replace(' hours', 'h').replace(' hour', 'h')
-        .replace(' minutes', 'm').replace(' minute', 'm')
-        .replace(' seconds', 's').replace(' second', 's')
+        .replace(' minutes', 'min').replace(' minute', 'min')
+        .replace(' seconds', 'sec').replace(' second', 's')
         .replace(' days', 'd').replace(' day', 'd')
-        .replace(' weeks', 'w').replace(' week', 'w')
-        .replace(' months', 'mo').replace(' month', 'mo');
+        .replace(' weeks', 'wk').replace(' week', 'w')
+        .replace(' months', 'mon').replace(' month', 'mo');
     } catch (e) { return ""; }
   };
 
-  const fetchComments = async () => {
-    setIsLoading(true);
+  const fetchComments = async (isSilent = false) => {
+    // Only flash the full loading spinner if it's NOT a silent background update
+    if (!isSilent) setIsLoading(true);
     try {
       const { data, error } = await supabase
         .from('comments')
-        // Added avatar_url here 👇
         .select(`*, profiles!author_id (account_tag, first_name, last_name, avatar_url)`)
         .eq('post_id', post_id)
         .order('created_at', { ascending: true });
@@ -125,7 +140,7 @@ export default function CommentDrawer({
     } catch (err: any) {
       console.error("Error:", err.message);
     } finally {
-      setIsLoading(false);
+      if (!isSilent) setIsLoading(false);
     } 
   };
 
@@ -195,98 +210,111 @@ export default function CommentDrawer({
     });
       
     if (!error) {
-      fetchComments(); 
+      // Pass true here to fetch comments in the background without clearing the DOM!
+      fetchComments(true); 
     } else {
       console.error("Supabase Reaction Error:", error.message);
     }
   };
 
   const handlePostComment = async () => {
-  // --- 1. VALIDATION ---
-  if (!commentText.trim() || isLoading) return;
-  
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return alert("Please log in.");
-
-  const currentComment = commentText;
-  const currentReplyId = replyingTo?.id || null;
-
-  setIsLoading(true); // Start loading spinner
-
-  try {
-    // --- 2. AI ANALYSIS ---
-    // Talk to your local Python bridge
-    const predictions = await analyzeComment(currentComment);
-
-    // --- 3. DATA UNBOXING ---
-    // Since the bridge sorts by score, the "Winner" is always at predictions[0]
-    const topResult = predictions && predictions.length > 0 
-      ? predictions[0] 
-      : { label: 'NEUTRAL', score: 0 };
-
-    // --- 4. UPDATE GAUGE UI ---
-    setToxicityData({
-      score: topResult.score,     // e.g., 0.85
-      category: topResult.label,  // e.g., "CURSE"
-      content: currentComment
-    });
+    // --- 1. VALIDATION ---
+    if (!commentText.trim() || isLoading) return;
     
-    setShowToxicity(true); // Pop up the Cyberbullying Detection modal
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return alert("Please log in.");
 
-    // --- 5. SAVE TO SUPABASE ---
-    // This saves the comment and the AI results at the same time
-    const { error } = await supabase.from('comments').insert({
-      post_id, 
-      author_id: user.id, 
-      content: currentComment, 
-      parent_id: currentReplyId, 
-      status: 'active', 
-      reactions: {},
-      // These match the columns we just added/checked in your DB
-      category: topResult.label,           
-      toxicity_category: topResult.label,  
-      toxicity_score: topResult.score      
-    });
+    const currentComment = commentText;
+    const currentReplyId = replyingTo?.id || null;
 
-    if (error) {
-      alert("Database Error: " + error.message);
-    } else {
-      // --- 6. MISSION PROGRESS (GAMIFICATION) ---
-      // Only reward points if the comment was KIND (Low Toxicity)
-      if (topResult.score < 0.3) {
-        const { error: missionError } = await supabase.rpc('increment_mission_progress', { 
-          u_id: user.id, 
-          m_key: 'daily_comments', 
-          t_goal: 3,           
-          target_post_id: post_id 
-        });
+    setIsLoading(true); // Start loading spinner
 
-        if (!missionError) {
-          setShowToast(true);
-          setTimeout(() => setShowToast(false), 3000);
+    try {
+      // --- 2. AI ANALYSIS ---
+      // Talk to your local Python bridge
+      const predictions = await analyzeComment(currentComment);
+
+      // --- 3. DATA UNBOXING ---
+      // Since the bridge sorts by score, the "Winner" is always at predictions[0]
+      const topResult = predictions && predictions.length > 0 
+        ? predictions[0] 
+        : { label: 'NEUTRAL', score: 0 };
+
+      // --- 4. UPDATE GAUGE UI ---
+      setToxicityData({
+        score: topResult.score,     // e.g., 0.85
+        category: topResult.label,  // e.g., "CURSE"
+        content: currentComment
+      });
+      
+      setShowToxicity(true); // Pop up the Cyberbullying Detection modal
+
+      // --- 5. SAVE TO SUPABASE ---
+      // This saves the comment and the AI results at the same time
+      const { error } = await supabase.from('comments').insert({
+        post_id, 
+        author_id: user.id, 
+        content: currentComment, 
+        parent_id: currentReplyId, 
+        status: 'active', 
+        reactions: {},
+        // These match the columns we just added/checked in your DB
+        category: topResult.label,           
+        toxicity_category: topResult.label,  
+        toxicity_score: topResult.score      
+      });
+
+      if (error) {
+        alert("Database Error: " + error.message);
+      } else {
+        // --- 6. MISSION PROGRESS (GAMIFICATION) ---
+        // Only reward points if the comment was KIND (Low Toxicity)
+        if (topResult.score < 0.3) {
+          const { error: missionError } = await supabase.rpc('increment_mission_progress', { 
+            u_id: user.id, 
+            m_key: 'daily_comments', 
+            t_goal: 3,           
+            target_post_id: post_id 
+          });
+
+          if (!missionError) {
+            setShowToast(true);
+            setTimeout(() => setShowToast(false), 3000);
+          }
         }
-      }
 
-      // --- 7. CLEANUP ---
-      setCommentText('');
-      setReplyingTo(null);
-      fetchComments(); // Refresh the feed to show the new comment
+        // --- 7. CLEANUP ---
+        setCommentText('');
+        setReplyingTo(null);
+        // fetchComments(); // Refresh the feed to show the new comment
+        await fetchComments(true); 
+
+        // 👇 ADD THIS SCROLL TIMEOUT HERE
+        setTimeout(() => {
+          if (scrollContainerRef.current) {
+            scrollContainerRef.current.scrollTo({
+              top: scrollContainerRef.current.scrollHeight,
+              behavior: 'smooth'
+            });
+          }
+        }, 80);
+      }
+    } catch (err: any) {
+      console.error("AI Analysis Error:", err);
+      alert("Error: " + (err.message || "Failed to analyze comment."));
+    } finally {
+      setIsLoading(false); // Stop loading spinner
     }
-  } catch (err: any) {
-    console.error("AI Analysis Error:", err);
-    alert("Error: " + (err.message || "Failed to analyze comment."));
-  } finally {
-    setIsLoading(false); // Stop loading spinner
-  }
-};
+  };
 
   const handleDeleteComment = async (commentId: string) => {
-  const { error } = await supabase.from('comments').delete().eq('comment_id', commentId);
-  if (!error) {
-    fetchComments();
-    setDeleteConfirmId(null); // Close the popup after success
-  }
-};
+    const { error } = await supabase.from('comments').delete().eq('comment_id', commentId);
+    if (!error) {
+      // Pass true here to fetch comments in the background silently!
+      fetchComments(true);
+      setDeleteConfirmId(null); // Close the popup after success
+    }
+  };
 
   if (!isMounted || !isOpen) return null;
 
@@ -298,16 +326,22 @@ export default function CommentDrawer({
       if (!userIds || userIds.length === 0) return "No reactions";
       
       const names = userIds.map(id => {
-        // Look through loaded comments to find a profile matching this ID
+        // 1. Look through loaded comments first to find a profile matching this ID
         const match = comments.find(c => c.author_id === id);
         if (match?.profiles?.account_tag) {
           return `@${match.profiles.account_tag}`;
         }
-        // Fallback if the user hasn't typed a comment in this drawer session
-        return id === currentUserId ? "You" : "Someone";
+        
+        // 2. If it's the current user, use the fetched user tag state variable instead of "You"
+        if (id === currentUserId && currentUserTag) {
+          return `@${currentUserTag}`;
+        }
+        
+        // 3. Absolute catch-all fallback if profile records aren't loaded yet
+        return "someone";
       });
 
-      // Join cleanly with commas instead of generating long "and" sentences
+      // Join cleanly with commas
       return names.join(', ');
     };
 
@@ -441,7 +475,11 @@ export default function CommentDrawer({
           </div>
           
           {/* SCROLLABLE COMMENT SECTION */}
-          <div className="flex-1 overflow-y-auto p-4 md:p-5 space-y-6 scrollbar-hide" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+          <div 
+            ref={scrollContainerRef}
+            className="flex-1 overflow-y-auto p-4 md:p-5 space-y-6 scrollbar-hide" 
+            style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+          >
             {isLoading ? <div className="py-5 flex justify-center"><Loader2 className="animate-spin text-white/20" /></div> : (
               comments.filter(c => !c.parent_id).map((comment) => {
                 const replies = comments.filter(r => r.parent_id === comment.comment_id);
