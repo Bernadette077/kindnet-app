@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Navbar from "@/components/ui/(SocialApp)/Navbar";
 import CommentDrawer from "@/components/ui/(SocialApp)/Comment"; 
-import { Share, Grid, MoreHorizontal, Loader2, X, Camera, Smile } from 'lucide-react';
+import { Share, Grid, MoreHorizontal, Loader2, X, Camera, Smile, AlertCircle} from 'lucide-react';
 import { createClient } from '../../../../utils/supabase/client';
 
 export default function CleanProfile() {
@@ -18,6 +18,7 @@ export default function CleanProfile() {
   const [profile, setProfile] = useState<any>(null);
   const [posts, setPosts] = useState<any[]>([]);
   const [friendsCount, setFriendsCount] = useState(0);
+  const initialDataRef = useRef<any>(null);
 
   // --- SELECTED POST DRAWER STATE ---
   const [activeDrawerPost, setActiveDrawerPost] = useState<any | null>(null);
@@ -92,13 +93,16 @@ export default function CleanProfile() {
 
         setProfile(profileData);
         setPosts(postsData || []);
-        
-        setFormData({
+
+        const freshData = {
           first_name: profileData?.first_name || '',
           last_name: profileData?.last_name || '',
           account_tag: profileData?.account_tag || '',
           bio: profileData?.bio || ''
-        });
+        };
+
+        setFormData(freshData);
+        initialDataRef.current = freshData;
       }
     } catch (error) {
       console.error('Error:', error);
@@ -264,6 +268,7 @@ export default function CleanProfile() {
   const handleCloseModal = () => {
     const cleanTag = formData.account_tag.trim().toLowerCase();
     
+    // Using fallback strings (|| '') prevents null vs '' type mismatches from triggering changes
     const isChanged = 
       formData.first_name !== (profile?.first_name || '') ||
       formData.last_name !== (profile?.last_name || '') ||
@@ -372,10 +377,11 @@ export default function CleanProfile() {
 
       {/* EDIT MODAL */}
       {isEditModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div className="fixed inset-0 flex items-center justify-center pt-20  bg-black/80 backdrop-blur-sm">
+          <div className="absolute inset-0" onClick={handleCloseModal} />
           <div className="relative bg-[#121212] w-full max-w-md rounded-2xl border border-white/10 p-6 shadow-2xl">
             <div className="flex justify-between items-center mb-6">
-              <h3 className="text-xl font-bold text-[#B620C4]">Update Profile</h3>
+              <h3 className="text-xl font-bold text-White">Update Profile</h3>
               
               <button 
                 onClick={handleCloseModal} 
@@ -542,9 +548,9 @@ export default function CleanProfile() {
             {/* CUSTOM CONFIRM DISCARD MODAL POPUP */}
             {showConfirmClose && (
               <div className="absolute inset-0 z-[60] bg-transparent rounded-2xl flex items-center justify-center p-4">
-                <div className="bg-[#1a1a1a] w-full max-w-sm rounded-2xl border border-white/5 p-6 shadow-2xl flex flex-col items-center text-center animate-in scale-in duration-200">
+                <div className="bg-[#090909] w-full max-w-sm rounded-2xl border border-white/15 p-6 shadow-2xl flex flex-col items-center text-center animate-in scale-in duration-200">
                   <div className="w-12 h-12 bg-red-500/10 border border-red-500/20 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <X size={24} />
+                    <AlertCircle size={24} />
                   </div>
                   
                   <h4 className="text-base font-bold text-white mb-2">Discard unsaved changes?</h4>
@@ -556,7 +562,7 @@ export default function CleanProfile() {
                     <button
                       type="button"
                       onClick={() => setShowConfirmClose(false)}
-                      className="w-full py-2.5 bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold rounded-xl transition-all active:scale-[0.98]"
+                      className="w-full py-2.5 bg-zinc-800 hover:bg-zinc-700 border border-white/10 text-white text-xs font-bold rounded-xl transition-all active:scale-[0.98]"
                     >
                       Continue Editing
                     </button>
