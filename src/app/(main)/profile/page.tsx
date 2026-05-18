@@ -377,210 +377,162 @@ export default function CleanProfile() {
 
       {/* EDIT MODAL */}
       {isEditModalOpen && (
-        <div className="fixed inset-0 flex items-center justify-center pt-20  bg-black/80 backdrop-blur-sm">
-          <div className="absolute inset-0" onClick={handleCloseModal} />
-          <div className="relative bg-[#121212] w-full max-w-md rounded-2xl border border-white/10 p-6 shadow-2xl">
-            <div className="flex justify-between items-center mb-6">
-              <h3 className="text-xl font-bold text-White">Update Profile</h3>
-              
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          {/* Overlay */}
+          <div className="absolute inset-0 bg-black/20 backdrop-blur-xs" onClick={handleCloseModal} />
+          
+          {/* Main Container - Width locked to 400px to avoid "fatness" */}
+          <div className="relative bg-[#0d0d0d] border border-white/10 w-full max-w-[400px] h-fit rounded-3xl shadow-[0_0_50px_-12px_rgba(168,85,247,0.15)] overflow-hidden flex flex-col animate-in fade-in zoom-in duration-300">
+            
+            {/* HEADER */}
+            <div className="relative flex items-center justify-center p-4 border-b border-white/[0.08] shrink-0">
+              <span className="text-white/90 text-xs font-bold tracking-widest uppercase">Update Profile</span>
               <button 
                 onClick={handleCloseModal} 
-                className="w-9 h-9 rounded-full flex items-center justify-center text-gray-400 hover:text-white hover:bg-white/5 transition-all active:scale-94"
+                className="absolute right-3 p-1.5 hover:bg-white/10 rounded-full transition-all text-white/40 hover:text-white"
               >
-                <X size={20} />
+                <X size={16} />
               </button>
             </div>
 
-            <form onSubmit={handleUpdateProfile} className="space-y-4">
-              {/* IMAGE UPLOAD SECTION */}
-              <div className="flex flex-col items-center gap-2 mb-4">
-                <input 
-                  type="file" 
-                  accept="image/*" 
-                  ref={fileInputRef} 
-                  className="hidden" 
-                  onChange={handleImageChange} 
-                />
-                <div 
-                  className="relative group w-24 h-24 cursor-pointer"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <img 
-                    src={imagePreviewUrl || profile?.avatar_url || "https://wallpaperaccess.com/full/1128330.jpg"} 
-                    className="w-full h-full rounded-full object-cover border-4 border-[#121212] group-hover:opacity-60 transition-opacity" 
-                    alt="Edit Avatar" 
-                  />
-                  <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                    <Camera size={24} className="text-white" />
-                  </div>
-                </div>
-                <span className="text-[10px] text-zinc-600 font-bold uppercase">Click image to change</span>
-              </div>
-
-              {/* USERNAME */}
-              <div>
-                <label className="text-xs text-gray-500 uppercase font-bold mb-1 block">Username Handle</label>
-                <div className="relative flex items-center">
-                  <span className="absolute left-3 text-zinc-500 text-sm">@</span>
-                  <input 
-                    className={`w-full bg-zinc-900 border rounded-lg p-2 pl-7 text-sm outline-none transition-all placeholder-zinc-600 ${
-                      errors.account_tag 
-                        ? 'border-red-500/60 focus:border-red-500 focus:ring-1 focus:ring-red-500/30' 
-                        : 'border-white/5 focus:border-[#B620C4]'
-                    }`}
-                    // ✅ FIXED: Completely generic placeholder text for private layout
-                    placeholder="Enter your username handle"
-                    value={formData.account_tag}
-                    onChange={(e) => {
-                      setFormData({...formData, account_tag: e.target.value.toLowerCase().replace(/\s+/g, '')});
-                      if(errors.account_tag) setErrors({...errors, account_tag: undefined});
-                    }}
-                  />
-                </div>
-                {errors.account_tag && (
-                  <p className="text-[11px] text-red-500 font-medium mt-1 pl-1" aria-live="polite">
-                    <span className="sr-only">Form Field Error notice: </span>
-                    {errors.account_tag}
-                  </p>
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                {/* FIRST NAME */}
-                <div>
-                  <label className="text-xs text-gray-500 uppercase font-bold mb-1 block">First Name</label>
-                  <input 
-                    className={`w-full bg-zinc-900 border rounded-lg p-2 text-sm outline-none transition-all placeholder-zinc-600 ${
-                      errors.first_name 
-                        ? 'border-red-500/60 focus:border-red-500 focus:ring-1 focus:ring-red-500/30' 
-                        : 'border-white/5 focus:border-[#B620C4]'
-                    }`}
-                    // ✅ FIXED: Completely generic placeholder text for private layout
-                    placeholder="Enter your first name"
-                    value={formData.first_name}
-                    onChange={(e) => {
-                      setFormData({...formData, first_name: e.target.value});
-                      if(errors.first_name) setErrors({...errors, first_name: undefined});
-                    }}
-                  />
-                  {errors.first_name && (
-                    <p className="text-[11px] text-red-500 font-medium mt-1 pl-1" aria-live="assertive">
-                      <span className="sr-only">Form Field Error notice: </span>
-                      {errors.first_name}
-                    </p>
-                  )}
-                </div>
-
-                {/* LAST NAME */}
-                <div>
-                  <label className="text-xs text-gray-500 uppercase font-bold mb-1 block">Last Name</label>
-                  <input 
-                    className={`w-full bg-zinc-900 border rounded-lg p-2 text-sm outline-none transition-all placeholder-zinc-600 ${
-                      errors.last_name 
-                        ? 'border-red-500/60 focus:border-red-500 focus:ring-1 focus:ring-red-500/30' 
-                        : 'border-white/5 focus:border-[#B620C4]'
-                    }`}
-                    // ✅ FIXED: Completely generic placeholder text for private layout
-                    placeholder="Enter your last name"
-                    value={formData.last_name}
-                    onChange={(e) => {
-                      setFormData({...formData, last_name: e.target.value});
-                      if(errors.last_name) setErrors({...errors, last_name: undefined});
-                    }}
-                  />
-                  {errors.last_name && (
-                    <p className="text-[11px] text-red-500 font-medium mt-1 pl-1" aria-live="assertive">
-                      <span className="sr-only">Form Field Error notice: </span>
-                      {errors.last_name}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* BIO INPUT WITH PLACEHOLDER */}
-              <div className="relative">
-                <label className="text-xs text-gray-500 uppercase font-bold mb-1 block">Bio</label>
-                <div className="relative bg-zinc-900 border border-white/5 rounded-lg transition-all focus-within:border-[#B620C4] focus-within:ring-1 focus-within:ring-[#B620C4]/30">
-                  <textarea 
-                    rows={3}
-                    className="w-full bg-transparent p-2 pr-10 text-sm outline-none resize-none placeholder-zinc-600"
-                    placeholder="Enter your bio..."
-                    value={formData.bio}
-                    onChange={(e) => setFormData({...formData, bio: e.target.value})}
-                  />
-                  <button 
-                    type="button"
-                    onClick={() => setShowEmojiPicker(!showEmojiPicker)}
-                    className="absolute bottom-2 right-2 text-gray-500 hover:text-white transition-colors"
+            {/* CONTENT AREA */}
+            <div className="p-5 bg-[#121212]">
+              <form onSubmit={handleUpdateProfile} className="space-y-4">
+                
+                {/* AVATAR UPLOAD */}
+                <div className="flex flex-col items-center gap-2 mb-2">
+                  <input type="file" accept="image/*" ref={fileInputRef} className="hidden" onChange={handleImageChange} />
+                  <div 
+                    className="w-20 h-20 rounded-full overflow-hidden ring-2 ring-purple-500/80 cursor-pointer relative group"
+                    onClick={() => fileInputRef.current?.click()}
                   >
-                    <Smile size={18} />
-                  </button>
+                    <img 
+                      src={imagePreviewUrl || profile?.avatar_url || "https://wallpaperaccess.com/full/1128330.jpg"} 
+                      className="w-full h-full object-cover group-hover:opacity-70 transition-all" 
+                      alt="Edit Avatar"
+                    />
+                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 bg-black/40"><Camera size={18} /></div>
+                  </div>
+                  <span className="text-[9px] text-zinc-500 font-bold uppercase tracking-wider">Click image to change</span>
                 </div>
-                <p className="text-[10px] text-zinc-500 font-medium mt-1 pl-1">
-                  Default bio message will be displayed if field is left empty.
-                </p>
 
-                {showEmojiPicker && (
-                  <div className="absolute top-[105%] right-0 bg-zinc-900 border border-white/10 p-1.5 rounded-xl shadow-2xl z-20 flex items-center justify-center gap-1 min-w-max">
-                    {['😊', '💜', '✨', '🎓', '🚀', '🔥'].map(emoji => (
-                      <button 
-                        key={emoji} 
-                        type="button" 
-                        onClick={() => { addEmojiToBio(emoji); setShowEmojiPicker(false); }}
-                        className="w-10 h-10 flex items-center justify-center text-xl hover:bg-white/10 rounded-lg transition-colors"
-                      >
-                        {emoji}
+                {/* FIELDS */}
+                <div className="space-y-3">
+                  {/* USERNAME */}
+                  <div>
+                    <label className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider mb-1 block">Username Handle</label>
+                    <div className="relative flex items-center">
+                      <span className="absolute left-3 text-zinc-600 text-xs">@</span>
+                      <input 
+                        className={`w-full bg-[#0a0a0a] border rounded-xl p-2.5 pl-8 text-xs text-white outline-none focus:border-purple-500/50 ${errors.account_tag ? 'border-red-500/50' : 'border-white/[0.06]'}`}
+                        placeholder="username"
+                        value={formData.account_tag}
+                        onChange={(e) => {
+                          setFormData({...formData, account_tag: e.target.value.toLowerCase().replace(/\s+/g, '')});
+                          if(errors.account_tag) setErrors({...errors, account_tag: undefined});
+                        }}
+                      />
+                    </div>
+                    {errors.account_tag && <p className="text-[10px] text-red-500 mt-1">{errors.account_tag}</p>}
+                  </div>
+
+                  {/* FIRST & LAST NAME */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider mb-1 block">First Name</label>
+                      <input 
+                        className={`w-full bg-[#0a0a0a] border rounded-xl p-2.5 text-xs text-white outline-none focus:border-purple-500/50 ${errors.first_name ? 'border-red-500/50' : 'border-white/[0.06]'}`} 
+                        value={formData.first_name} 
+                        onChange={(e) => { setFormData({...formData, first_name: e.target.value}); if(errors.first_name) setErrors({...errors, first_name: undefined}); }}
+                      />
+                      {errors.first_name && <p className="text-[10px] text-red-500 mt-1">{errors.first_name}</p>}
+                    </div>
+                    <div>
+                      <label className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider mb-1 block">Last Name</label>
+                      <input 
+                        className={`w-full bg-[#0a0a0a] border rounded-xl p-2.5 text-xs text-white outline-none focus:border-purple-500/50 ${errors.last_name ? 'border-red-500/50' : 'border-white/[0.06]'}`} 
+                        value={formData.last_name} 
+                        onChange={(e) => { setFormData({...formData, last_name: e.target.value}); if(errors.last_name) setErrors({...errors, last_name: undefined}); }}
+                      />
+                      {errors.last_name && <p className="text-[10px] text-red-500 mt-1">{errors.last_name}</p>}
+                    </div>
+                  </div>
+
+                  {/* BIO */}
+                  <div>
+                    <label className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider mb-1 block">Bio</label>
+                    <div className="relative bg-[#0a0a0a] border border-white/[0.06] rounded-xl focus-within:border-purple-500/50 transition-all">
+                      <textarea 
+                        rows={2}
+                        className="w-full bg-transparent p-2.5 pr-8 text-xs text-white outline-none resize-none"
+                        placeholder="Enter your bio..."
+                        value={formData.bio}
+                        onChange={(e) => setFormData({...formData, bio: e.target.value})}
+                      />
+                      <button type="button" onClick={() => setShowEmojiPicker(!showEmojiPicker)} className="absolute bottom-2 right-2 text-zinc-500 hover:text-white">
+                        <Smile size={14} />
                       </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+                    </div>
 
-              <button 
-                type="submit"
-                disabled={isUpdating}
-                className="w-full py-3 bg-[#B620C4] hover:bg-[#9c1ca8] rounded-xl font-bold transition-all flex items-center justify-center gap-2"
-              >
-                {isUpdating ? <Loader2 className="animate-spin" size={18} /> : 'Save Changes'}
-              </button>
-            </form>
-
-            {/* CUSTOM CONFIRM DISCARD MODAL POPUP */}
-            {showConfirmClose && (
-              <div className="absolute inset-0 z-[60] bg-transparent rounded-2xl flex items-center justify-center p-4">
-                <div className="bg-[#090909] w-full max-w-sm rounded-2xl border border-white/15 p-6 shadow-2xl flex flex-col items-center text-center animate-in scale-in duration-200">
-                  <div className="w-12 h-12 bg-red-500/10 border border-red-500/20 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <AlertCircle size={24} />
-                  </div>
-                  
-                  <h4 className="text-base font-bold text-white mb-2">Discard unsaved changes?</h4>
-                  <p className="text-xs text-zinc-400 max-w-[280px] mb-6 leading-relaxed">
-                    You modified your profile setup details. Exiting now will lose all pending adjustments.
-                  </p>
-
-                  <div className="flex flex-col w-full gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowConfirmClose(false)}
-                      className="w-full py-2.5 bg-zinc-800 hover:bg-zinc-700 border border-white/10 text-white text-xs font-bold rounded-xl transition-all active:scale-[0.98]"
-                    >
-                      Continue Editing
-                    </button>
-                    
-                    <button
-                      type="button"
-                      onClick={handleForceDiscard}
-                      className="w-full py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl transition-all active:scale-[0.98]"
-                    >
-                      Discard Changes
-                    </button>
+                    {/* Emoji Picker */}
+                    {showEmojiPicker && (
+                      <div className="absolute top-[85%] right-6 bg-[#1a1a1a] border border-white/10 p-1.5 rounded-xl shadow-2xl z-20 flex flex-wrap gap-1 w-40">
+                        {['😊', '💜', '✨', '🎓', '🚀', '🔥', '🙌', '💡'].map(emoji => (
+                          <button 
+                            key={emoji} 
+                            type="button" 
+                            onClick={() => { addEmojiToBio(emoji); setShowEmojiPicker(false); }}
+                            className="w-8 h-8 flex items-center justify-center text-sm hover:bg-white/10 rounded-lg transition-colors"
+                          >
+                            {emoji}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
-              </div>
-            )}
+
+                {/* SUBMIT BUTTON WITH HOVER STATES */}
+          <button 
+            type="submit"
+            disabled={isUpdating}
+            className="w-full py-3 bg-purple-600 hover:bg-purple-500 rounded-xl text-[10px] font-black text-white tracking-widest disabled:opacity-30 transition-all active:scale-[0.98]"
+          >
+            {isUpdating ? <Loader2 className="animate-spin mx-auto" size={14} /> : 'SAVE CHANGES'}
+          </button>
+        </form>
+      </div>
+
+      {/* DISCARD MODAL WITH HOVER STATES */}
+      {showConfirmClose && (
+        <div className="absolute inset-0 z-[60] bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-[#121212] w-full max-w-sm rounded-2xl border border-white/10 p-5 shadow-2xl flex flex-col items-center text-center animate-in zoom-in-95 duration-200">
+            <AlertCircle className="text-red-500 mb-3" size={30} />
+            <h4 className="text-sm font-bold text-white mb-1">Discard changes?</h4>
+            <p className="text-[11px] text-zinc-500 mb-4">You have unsaved adjustments. Exiting now will lose your progress.</p>
+            
+            <div className="flex w-full gap-2">
+              <button 
+                type="button" 
+                onClick={() => setShowConfirmClose(false)} 
+                className="flex-1 py-3 bg-zinc-800 hover:bg-zinc-700 transition-all rounded-xl text-[10px] font-bold text-white"
+              >
+                Continue Editing
+              </button>
+              <button 
+                type="button" 
+                onClick={handleForceDiscard} 
+                className="flex-1 py-3 bg-red-600 hover:bg-red-700 transition-all rounded-xl text-[10px] font-bold text-white"
+              >
+                Discard Changes
+              </button>
+            </div>
           </div>
         </div>
       )}
+    </div>
+  </div>
+)}
 
       {/* CUSTOM FEED DRAWER OVERLAY MOUNT */}
       {activeDrawerPost && (

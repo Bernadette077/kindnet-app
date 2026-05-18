@@ -154,3 +154,22 @@ html {
     scrollbar-width: none;  /* Firefox */
   }
 }
+
+/* Scrollbar Styling for a Dark/Seamless Look */
+.overflow-y-auto::-webkit-scrollbar {
+  width: 6px; /* Width of the scrollbar */
+}
+
+.overflow-y-auto::-webkit-scrollbar-track {
+  background: #1a1a1a; /* Match your modal background */
+  border-radius: 10px;
+}
+
+.overflow-y-auto::-webkit-scrollbar-thumb {
+  background: #333; /* Dark gray for the thumb */
+  border-radius: 10px;
+}
+
+.overflow-y-auto::-webkit-scrollbar-thumb:hover {
+  background: #444; /* Slightly lighter on hover */
+}

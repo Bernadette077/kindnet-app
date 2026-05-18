@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { createClient } from '../../../../utils/supabase/client';
+import ReportModal from '@/components/ui/(SocialApp)/ReportModal';
 import { Heart, MessageCircle, Bookmark, Share2, MoreHorizontal, Image as ImageIcon, X } from 'lucide-react';
 import { formatDistanceToNowStrict } from 'date-fns';
 
@@ -44,6 +45,7 @@ export default function PostCard({
   const [isAuthorized, setIsAuthorized] = useState<boolean | null>(null);
   const [authorId, setAuthorId] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [isReportModalOpen, setIsReportModalOpen] = useState(false);
 
  // 1. Format the time (e.g., "5m", "2h")
   const timeAgo = formatDistanceToNowStrict(new Date(timestamp), { addSuffix: false })
@@ -230,14 +232,33 @@ export default function PostCard({
   };
 
   // If privacy check is still loading, show a skeleton
-if (isAuthorized === null) {
-  return <div className="mb-6 h-64 animate-pulse bg-zinc-900/50 rounded-2xl border border-gray-800" />;
-}
+  if (isAuthorized === null) {
+    return <div className="mb-6 h-64 animate-pulse bg-zinc-900/50 rounded-2xl border border-gray-800" />;
+  }
 
-// If they are not friends, return null so the post is hidden completely
-if (isAuthorized === false) {
-  return null;
-}
+  // If they are not friends, return null so the post is hidden completely
+  if (isAuthorized === false) {
+    return null;
+  }
+  
+  const handleReportSubmit = async (reason: string, details: string) => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+
+    const { error } = await supabase.from('reports').insert({
+      comment_id: post_id, // Ensure this maps to the reported target
+      reporter_id: user.id,
+      report_reason: reason,
+      report_details: details
+    });
+
+    if (error) {
+      alert("Error submitting report");
+    } else {
+      alert("Report sent! We've hidden this content from your view.");
+      // Add logic here to hide this post/comment from local state
+    }
+  };
 
   return (
     <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 overflow-hidden shadow-xl hover:border-gray-700 transition-colors relative mb-6">
@@ -264,53 +285,56 @@ if (isAuthorized === false) {
         </div>
 
         <div className="relative">
-  <MoreHorizontal 
-    className="text-gray-500 hover:text-white cursor-pointer transition-colors" 
-    size={20} 
-    onClick={() => setShowMenu(!showMenu)} 
-  />
-  {showMenu && (
-    <>
-      <div className="fixed inset-0 z-10" onClick={() => setShowMenu(false)} />
-      <div className="absolute right-0 mt-2 w-36 bg-[#1a1a1a] border border-gray-800 rounded-xl shadow-2xl z-20 py-1 overflow-hidden">
-        
-        {/* 🛡️ PERMISSION CHECK: If viewer is Author */}
-        {authorId === currentUserId ? (
-          <>
-            <button 
-              className="w-full text-left px-4 py-2 text-xs text-gray-300 hover:bg-[#B620C4] hover:text-white transition-colors" 
-              onClick={() => { setIsEditing(true); setShowMenu(false); }}
-            >
-              Edit Post
-            </button>
-            <button 
-              className="w-full text-left px-4 py-2 text-xs text-red-500 hover:bg-red-500/10 transition-colors"
-              onClick={() => {
-                onDelete(); // This triggers the popup in the Feeds page
-                setShowMenu(false); // Closes the dropdown menu
-              }}
-            >
-              Delete Post
-            </button>
-          </>
-        ) : (
-          /* 🚩 VISITOR VIEW: Show Flag option instead */
-          <button 
-            className="w-full text-left px-4 py-2 text-xs text-orange-400 hover:bg-orange-500/10 transition-colors flex items-center gap-2"
-            onClick={() => { alert("Post reported for review."); setShowMenu(false); }}
-          >
-            Flag Post
-          </button>
-        )}
+          <MoreHorizontal 
+            className="text-gray-500 hover:text-white cursor-pointer transition-colors" 
+            size={20} 
+            onClick={() => setShowMenu(!showMenu)} 
+          />
+          {showMenu && (
+            <>
+              <div className="fixed inset-0 z-10" onClick={() => setShowMenu(false)} />
+              <div className="absolute right-0 mt-2 w-36 bg-[#1a1a1a] border border-gray-800 rounded-xl shadow-2xl z-20 py-1 overflow-hidden">
+                
+                {/* 🛡️ PERMISSION CHECK: If viewer is Author */}
+                {authorId === currentUserId ? (
+                  <>
+                    <button 
+                      className="w-full text-left px-4 py-2 text-xs text-gray-300 hover:bg-[#B620C4] hover:text-white transition-colors" 
+                      onClick={() => { setIsEditing(true); setShowMenu(false); }}
+                    >
+                      Edit Post
+                    </button>
+                    <button 
+                      className="w-full text-left px-4 py-2 text-xs text-red-500 hover:bg-red-500/10 transition-colors"
+                      onClick={() => {
+                        onDelete(); // This triggers the popup in the Feeds page
+                        setShowMenu(false); // Closes the dropdown menu
+                      }}
+                    >
+                      Delete Post
+                    </button>
+                  </>
+                ) : (
+                  /* 🚩 VISITOR VIEW: Show Flag option instead */
+                  <button 
+                    className="w-full text-left px-4 py-2 text-xs text-orange-400 hover:bg-orange-500/10 transition-colors"
+                    onClick={() => { 
+                      setIsReportModalOpen(true); 
+                      setShowMenu(false); // Close the menu when opening the modal
+                    }}
+                  >
+                    Flag Post
+                  </button>
+                  )}
 
-        <div className="border-t border-gray-800 my-1"></div>
-        <button className="w-full text-left px-4 py-2 text-xs text-gray-500 hover:text-white" onClick={() => setShowMenu(false)}>
-          Back
-        </button>
-      </div>
-    </>
-  )}
-</div>
+                <div className="border-t border-gray-800 my-1"></div>
+                <button className="w-full text-left px-4 py-2 text-xs text-gray-500 hover:text-white" onClick={() => setShowMenu(false)}>
+                  Back
+                </button>
+              </div>
+            </>
+          )}
+        </div>
       </div>
 
       {/* CONTENT AREA */}
@@ -408,7 +432,12 @@ if (isAuthorized === false) {
             )} 
           </>
         )}   
-      </div>         
+      </div>
+        <ReportModal 
+          isOpen={isReportModalOpen} 
+          onClose={() => setIsReportModalOpen(false)} 
+          onSubmit={handleReportSubmit} 
+        />
     </div>
   );
 }

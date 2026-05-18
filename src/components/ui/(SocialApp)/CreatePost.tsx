@@ -95,7 +95,7 @@ const clearTimer = () => {
         {/* CONTENT AREA */}
         <div className="p-6 bg-[#121212]">
           <div className="flex items-center gap-3 ml-1 mb-6">
-            <div className="w-11 h-11 rounded-full overflow-hidden ring-2 ring-purple-500/20"><img src={pfp || "https://wallpaperaccess.com/full/1128330.jpg"} className="w-full h-full object-cover" /></div>
+            <div className="w-11 h-11 rounded-full overflow-hidden ring-2 ring-purple-500/50"><img src={pfp || "https://wallpaperaccess.com/full/1128330.jpg"} className="w-full h-full object-cover" /></div>
             <div>
               <p className="font-bold text-sm text-white">{firstName} {lastName}</p>
               <span className="text-[10px] text-purple-400 font-bold uppercase bg-purple-500/10 px-1.5 py-0.5 rounded">Author</span>

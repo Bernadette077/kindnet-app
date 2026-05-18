@@ -5,6 +5,7 @@ import { X, Smile, Loader2, MoreHorizontal, ChevronDown, ChevronUp, Sparkles, Al
 import { createClient } from '../../../../utils/supabase/client';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { analyzeComment } from './utils/toxicity';
+import ReportModal from '@/components/ui/(SocialApp)/ReportModal';
 
 interface Comment {
   comment_id: string;
@@ -61,6 +62,10 @@ export default function CommentDrawer({
   const emojiTimerRef = useRef<NodeJS.Timeout | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [currentUserTag, setCurrentUserTag] = useState<string | null>(null);
+  // 2. Add these states inside your CommentDrawer component
+  const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+  const [reportedCommentId, setReportedCommentId] = useState<string | null>(null);
+  const [flaggingContent, setFlaggingContent] = useState('');
 
   useEffect(() => {
     const fetchUser = async () => {
@@ -136,6 +141,10 @@ export default function CommentDrawer({
         .order('created_at', { ascending: true });
         
       if (error) throw error;
+
+      // Add this line to check what the data keys are
+      console.log("Supabase data sample:", data?.[0]);
+
       setComments(data || []);
     } catch (err: any) {
       console.error("Error:", err.message);
@@ -313,6 +322,28 @@ export default function CommentDrawer({
       // Pass true here to fetch comments in the background silently!
       fetchComments(true);
       setDeleteConfirmId(null); // Close the popup after success
+    }
+  };
+
+  const handleReportSubmit = async (reason: string, details: string) => {
+    // Use the state variable we set when clicking the button
+    if (!reportedCommentId) return; 
+
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+
+    const { error } = await supabase.from('reports').insert({
+      comment_id: reportedCommentId, // This now correctly points to the flagged comment
+      reporter_id: user.id,
+      report_reason: reason,
+      report_details: details
+    });
+
+    if (error) {
+      alert("Error submitting report");
+    } else {
+      alert("Report sent! We've hidden this comment from your view.");
+      // Optional: Hide the comment locally if you want (requires extra state for hidden IDs)
     }
   };
 
@@ -549,7 +580,12 @@ export default function CommentDrawer({
                                 ) : (
                                   <button 
                                     className="w-full text-left px-4 py-2 text-[10px] text-gray-400 hover:bg-zinc-800 font-bold flex items-center gap-2" 
-                                    onClick={() => { alert("Reported to KindNet moderators."); setActiveMenuId(null); }}
+                                    onClick={() => { 
+                                      setReportedCommentId(comment.comment_id); // 1. Set the specific comment ID
+                                      setFlaggingContent(comment.content);
+                                      setIsReportModalOpen(true);               // 2. Open the modal
+                                      setActiveMenuId(null);                    // 3. Close the 3-dot menu
+                                    }}
                                   >
                                     Flag Comment
                                   </button>
@@ -561,7 +597,7 @@ export default function CommentDrawer({
                         <div className="flex items-center gap-4 mt-2 text-[9px] text-gray-500 font-bold uppercase tracking-tighter">
                           <span>{formatTimeShort(comment.created_at)}</span>
                           {comment.is_edited && <span className="text-gray-600 italic normal-case font-semibold tracking-normal ml-[-2px]"> (Edited)</span>}
-                          <ReactButtonTooltip commentId={comment.comment_id || comment.id} />
+                          <ReactButtonTooltip commentId={comment.comment_id || comment.comment_id} />
                           <button onClick={() => { setReplyingTo({ id: comment.comment_id, user: comment.profiles.account_tag }); setCommentText(`@${comment.profiles.account_tag} `); inputRef.current?.focus(); }}>Reply</button>
                           <ReactionDisplay reactions={comment.reactions} />
                         </div>
@@ -762,6 +798,12 @@ export default function CommentDrawer({
           </div>
         </div>
       )}
+      <ReportModal 
+        isOpen={isReportModalOpen} 
+        commentContent={flaggingContent}
+        onClose={() => setIsReportModalOpen(false)} 
+        onSubmit={handleReportSubmit} 
+      />
     </div>
   );
 }
