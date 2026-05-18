@@ -1,6 +1,7 @@
 'use client'
 import React, { useState, useEffect, useRef } from 'react';
 import Navbar from "@/components/ui/(SocialApp)/Navbar";
+import CommentDrawer from "@/components/ui/(SocialApp)/Comment"; 
 import { Share, Grid, MoreHorizontal, Loader2, X, Camera, Smile } from 'lucide-react';
 import { createClient } from '../../../../utils/supabase/client';
 
@@ -17,6 +18,9 @@ export default function CleanProfile() {
   const [profile, setProfile] = useState<any>(null);
   const [posts, setPosts] = useState<any[]>([]);
   const [friendsCount, setFriendsCount] = useState(0);
+
+  // --- SELECTED POST DRAWER STATE ---
+  const [activeDrawerPost, setActiveDrawerPost] = useState<any | null>(null);
 
   // --- TOAST NOTIFICATION STATE ---
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
@@ -110,7 +114,7 @@ export default function CleanProfile() {
     const cleanTag = formData.account_tag.trim().toLowerCase();
     let localErrors: typeof errors = {};
 
-    // 1️⃣ VALIDATION STEP A: Empty Inputs Checks
+    // 1️⃣ VALIDATION: Empty field checks
     if (!formData.first_name.trim()) {
       localErrors.first_name = "First name cannot be empty";
     }
@@ -121,7 +125,7 @@ export default function CleanProfile() {
       localErrors.account_tag = "Username handle cannot be empty";
     }
 
-    // 2️⃣ VALIDATION STEP B: Character Formatting Validation
+    // 2️⃣ VALIDATION: Character formatting rules
     const nameRegex = /^[a-zA-Z\s\/.]+$/;
 
     if (formData.first_name.trim() && !nameRegex.test(formData.first_name)) {
@@ -132,7 +136,7 @@ export default function CleanProfile() {
       localErrors.last_name = "Only letters, spaces, '/' and '.' allowed";
     }
 
-    // 3️⃣ VALIDATION STEP C: Async Case-Insensitive Server Check
+    // 3️⃣ VALIDATION: Case-insensitive async username lookups
     if (cleanTag && cleanTag !== profile?.account_tag) {
       try {
         const { data: existingUser, error: checkError } = await supabase
@@ -151,14 +155,13 @@ export default function CleanProfile() {
       }
     }
 
-    // Render caught structural validation markers simultaneously
     if (Object.keys(localErrors).length > 0) {
       setErrors(localErrors);
       showToast("Please correct the errors before saving!", "error");
       return;
     }
 
-    // 4️⃣ VALIDATION STEP D: Check if any tracking inputs changed
+    // 4️⃣ VALIDATION: State change tracker checks
     const hasChanges = 
       formData.first_name !== (profile?.first_name || '') ||
       formData.last_name !== (profile?.last_name || '') ||
@@ -166,7 +169,6 @@ export default function CleanProfile() {
       selectedImage !== null ||
       formData.bio !== (profile?.bio || '');
 
-    // ✅ FIXED: Dismisses edit panel overlay cleanly when triggering no modifications warn
     if (!hasChanges) {
       setIsEditModalOpen(false);
       setShowEmojiPicker(false);
@@ -352,8 +354,17 @@ export default function CleanProfile() {
         {/* POSTS GRID */}
         <div className="grid grid-cols-3 gap-1 md:gap-6">
           {posts.map((post) => (
-            <div key={post.post_id} className="group relative aspect-square bg-zinc-900 rounded-sm md:rounded-xl overflow-hidden">
-              <img src={post.image_url} className="w-full h-full object-cover" alt="Post" />
+            <div 
+              key={post.post_id} 
+              onClick={() => setActiveDrawerPost(post)} 
+              className="group relative aspect-square bg-zinc-900 rounded-sm md:rounded-xl overflow-hidden cursor-pointer active:scale-[0.99] transition-all duration-200"
+            >
+              <img 
+                src={post.image_url} 
+                className="w-full h-full object-cover group-hover:opacity-75 transition-opacity duration-300" 
+                alt="Post Card Thumbnail" 
+              />
+              <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center" />
             </div>
           ))}
         </div>
@@ -366,10 +377,9 @@ export default function CleanProfile() {
             <div className="flex justify-between items-center mb-6">
               <h3 className="text-xl font-bold text-[#B620C4]">Update Profile</h3>
               
-              {/* ✅ VISUAL UPGRADE: Added hover interaction circle highlight wrapper around the close icon */}
               <button 
                 onClick={handleCloseModal} 
-                className="w-9 h-9 rounded-full flex items-center justify-center text-gray-400 hover:text-white hover:bg-white/5 transition-all active:scale-90"
+                className="w-9 h-9 rounded-full flex items-center justify-center text-gray-400 hover:text-white hover:bg-white/5 transition-all active:scale-94"
               >
                 <X size={20} />
               </button>
@@ -407,11 +417,13 @@ export default function CleanProfile() {
                 <div className="relative flex items-center">
                   <span className="absolute left-3 text-zinc-500 text-sm">@</span>
                   <input 
-                    className={`w-full bg-zinc-900 border rounded-lg p-2 pl-7 text-sm outline-none transition-all ${
+                    className={`w-full bg-zinc-900 border rounded-lg p-2 pl-7 text-sm outline-none transition-all placeholder-zinc-600 ${
                       errors.account_tag 
                         ? 'border-red-500/60 focus:border-red-500 focus:ring-1 focus:ring-red-500/30' 
                         : 'border-white/5 focus:border-[#B620C4]'
                     }`}
+                    // ✅ FIXED: Completely generic placeholder text for private layout
+                    placeholder="Enter your username handle"
                     value={formData.account_tag}
                     onChange={(e) => {
                       setFormData({...formData, account_tag: e.target.value.toLowerCase().replace(/\s+/g, '')});
@@ -420,7 +432,10 @@ export default function CleanProfile() {
                   />
                 </div>
                 {errors.account_tag && (
-                  <p className="text-[11px] text-red-500 font-medium mt-1 pl-1">{errors.account_tag}</p>
+                  <p className="text-[11px] text-red-500 font-medium mt-1 pl-1" aria-live="polite">
+                    <span className="sr-only">Form Field Error notice: </span>
+                    {errors.account_tag}
+                  </p>
                 )}
               </div>
 
@@ -429,11 +444,13 @@ export default function CleanProfile() {
                 <div>
                   <label className="text-xs text-gray-500 uppercase font-bold mb-1 block">First Name</label>
                   <input 
-                    className={`w-full bg-zinc-900 border rounded-lg p-2 text-sm outline-none transition-all ${
+                    className={`w-full bg-zinc-900 border rounded-lg p-2 text-sm outline-none transition-all placeholder-zinc-600 ${
                       errors.first_name 
                         ? 'border-red-500/60 focus:border-red-500 focus:ring-1 focus:ring-red-500/30' 
                         : 'border-white/5 focus:border-[#B620C4]'
                     }`}
+                    // ✅ FIXED: Completely generic placeholder text for private layout
+                    placeholder="Enter your first name"
                     value={formData.first_name}
                     onChange={(e) => {
                       setFormData({...formData, first_name: e.target.value});
@@ -441,19 +458,24 @@ export default function CleanProfile() {
                     }}
                   />
                   {errors.first_name && (
-                    <p className="text-[11px] text-red-500 font-medium mt-1 pl-1">{errors.first_name}</p>
+                    <p className="text-[11px] text-red-500 font-medium mt-1 pl-1" aria-live="assertive">
+                      <span className="sr-only">Form Field Error notice: </span>
+                      {errors.first_name}
+                    </p>
                   )}
                 </div>
 
-                {/* LAST NAME INPUT BOX */}
+                {/* LAST NAME */}
                 <div>
                   <label className="text-xs text-gray-500 uppercase font-bold mb-1 block">Last Name</label>
                   <input 
-                    className={`w-full bg-zinc-900 border rounded-lg p-2 text-sm outline-none transition-all ${
+                    className={`w-full bg-zinc-900 border rounded-lg p-2 text-sm outline-none transition-all placeholder-zinc-600 ${
                       errors.last_name 
                         ? 'border-red-500/60 focus:border-red-500 focus:ring-1 focus:ring-red-500/30' 
                         : 'border-white/5 focus:border-[#B620C4]'
                     }`}
+                    // ✅ FIXED: Completely generic placeholder text for private layout
+                    placeholder="Enter your last name"
                     value={formData.last_name}
                     onChange={(e) => {
                       setFormData({...formData, last_name: e.target.value});
@@ -461,7 +483,10 @@ export default function CleanProfile() {
                     }}
                   />
                   {errors.last_name && (
-                    <p className="text-[11px] text-red-500 font-medium mt-1 pl-1">{errors.last_name}</p>
+                    <p className="text-[11px] text-red-500 font-medium mt-1 pl-1" aria-live="assertive">
+                      <span className="sr-only">Form Field Error notice: </span>
+                      {errors.last_name}
+                    </p>
                   )}
                 </div>
               </div>
@@ -473,7 +498,7 @@ export default function CleanProfile() {
                   <textarea 
                     rows={3}
                     className="w-full bg-transparent p-2 pr-10 text-sm outline-none resize-none placeholder-zinc-600"
-                    placeholder="Spread kindness everywhere! ✨"
+                    placeholder="Enter your bio..."
                     value={formData.bio}
                     onChange={(e) => setFormData({...formData, bio: e.target.value})}
                   />
@@ -518,7 +543,7 @@ export default function CleanProfile() {
             {showConfirmClose && (
               <div className="absolute inset-0 z-[60] bg-transparent rounded-2xl flex items-center justify-center p-4">
                 <div className="bg-[#1a1a1a] w-full max-w-sm rounded-2xl border border-white/5 p-6 shadow-2xl flex flex-col items-center text-center animate-in scale-in duration-200">
-                  <div className="w-12 h-12 bg-red-500/10 border border-red-500/20 text-red-500 rounded-full flex items-center justify-center mb-4">
+                  <div className="w-12 h-12 bg-red-500/10 border border-red-500/20 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
                     <X size={24} />
                   </div>
                   
@@ -549,6 +574,19 @@ export default function CleanProfile() {
             )}
           </div>
         </div>
+      )}
+
+      {/* CUSTOM FEED DRAWER OVERLAY MOUNT */}
+      {activeDrawerPost && (
+        <CommentDrawer 
+          isOpen={!!activeDrawerPost}
+          onClose={() => setActiveDrawerPost(null)}
+          post_id={activeDrawerPost.post_id}
+          postAuthor={profile?.account_tag || 'user'}
+          postImage={activeDrawerPost.image_url}
+          postCaption={activeDrawerPost.caption}
+          postDate={activeDrawerPost.created_at}
+        />
       )}
 
       {/* Dynamic Toast System Popup Banner */}

@@ -187,24 +187,18 @@ export default function CommentDrawer({
   const handleReact = async (commentId: string, emojiType: string) => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return alert("Log in to react!");
-    const targetComment = comments.find(c => c.comment_id === commentId);
-    if (!targetComment) return;
-    let currentReactions = { ...(targetComment.reactions || {}) };
-    const userId = user.id;
-    let alreadyHadThisEmoji = false;
-    Object.keys(currentReactions).forEach((emoji) => {
-      if (currentReactions[emoji].includes(userId)) {
-        if (emoji === emojiType) alreadyHadThisEmoji = true;
-        currentReactions[emoji] = currentReactions[emoji].filter(id => id !== userId);
-        if (currentReactions[emoji].length === 0) delete currentReactions[emoji];
-      }
+    
+    const { error } = await supabase.rpc('handle_comment_reaction', {
+      target_comment_id: commentId,
+      user_id: user.id,
+      emoji_type: emojiType
     });
-    if (!alreadyHadThisEmoji) {
-      if (!currentReactions[emojiType]) currentReactions[emojiType] = [];
-      currentReactions[emojiType].push(userId);
+      
+    if (!error) {
+      fetchComments(); 
+    } else {
+      console.error("Supabase Reaction Error:", error.message);
     }
-    const { error } = await supabase.from('comments').update({ reactions: currentReactions }).eq('comment_id', commentId);
-    if (!error) fetchComments();
   };
 
   const handlePostComment = async () => {
@@ -296,14 +290,48 @@ export default function CommentDrawer({
 
   if (!isMounted || !isOpen) return null;
 
-  const ReactionDisplay = ({ comment }: { comment: Comment }) => {
-    if (!comment.reactions || Object.keys(comment.reactions).length === 0) return null;
+  const ReactionDisplay = ({ reactions }: { reactions: Record<string, string[]> }) => {
+    if (!reactions || Object.keys(reactions).length === 0) return null;
+
+    // Helper function to find usernames matching the user IDs stored in the reaction
+    const getReactedUsernames = (userIds: string[]) => {
+      if (!userIds || userIds.length === 0) return "No reactions";
+      
+      const names = userIds.map(id => {
+        // Look through loaded comments to find a profile matching this ID
+        const match = comments.find(c => c.author_id === id);
+        if (match?.profiles?.account_tag) {
+          return `@${match.profiles.account_tag}`;
+        }
+        // Fallback if the user hasn't typed a comment in this drawer session
+        return id === currentUserId ? "You" : "Someone";
+      });
+
+      // Join cleanly with commas instead of generating long "and" sentences
+      return names.join(', ');
+    };
+
     return (
       <div className="flex items-center gap-2 ml-1">
-        {Object.entries(comment.reactions).map(([emoji, users]) => (
-          <div key={emoji} className="flex items-center gap-0.5 text-[10px]">
+        {Object.entries(reactions).map(([emoji, users]) => (
+          <div 
+            key={emoji} 
+            className="group/reactions-tooltip relative flex items-center gap-0.5 text-[10px] bg-white/[0.03] hover:bg-white/[0.08] px-1.5 py-0.5 rounded-full transition-colors cursor-help"
+          >
             <span>{emoji}</span>
-            <span className="text-gray-500 font-medium">{users.length}</span>
+            <span className="text-gray-500 font-medium group-hover/reactions-tooltip:text-purple-400 transition-colors">
+              {users?.length || 0}
+            </span>
+
+            {/* FLOATING HOVER TOOLTIP */}
+            {/* Added 'normal-case' to prevent inheritances from global uppercase typography selectors */}
+            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 hidden group-hover/reactions-tooltip:block bg-zinc-900 border border-white/10 text-white text-[9px] font-medium py-1 px-2 rounded-lg shadow-2xl w-max max-w-[180px] z-[999] pointer-events-none normal-case tracking-normal animate-in fade-in slide-in-from-bottom-1 duration-150">
+              <p className="leading-tight text-zinc-300">
+                {getReactedUsernames(users)}
+              </p>
+              {/* Tooltip Arrow */}
+              <div className="w-1.5 h-1.5 bg-zinc-900 border-r border-b border-white/10 absolute top-full left-1/2 -translate-x-1/2 -translate-y-[4px] rotate-45" />
+            </div>
           </div>
         ))}
       </div>
@@ -313,10 +341,21 @@ export default function CommentDrawer({
   const ReactButtonTooltip = ({ commentId }: { commentId: string }) => (
     <div className="relative group/react flex items-center">
       <button className="hover:text-white transition-colors cursor-pointer py-1">React</button>
-      <div className="absolute bottom-[80%] left-0 pb-4 hidden group-hover/react:flex flex-col z-[110]">
-        <div className="bg-zinc-900 border border-white/10 p-1.5 rounded-full flex gap-2 shadow-2xl">
+      {/* Increased tracking elevation styles to match absolute alignment bounds */}
+      <div className="absolute bottom-[100%] left-0 pb-2 hidden group-hover/react:flex flex-col z-[200] animate-in fade-in duration-150">
+        <div className="bg-zinc-900 border border-white/10 p-1.5 rounded-full flex items-center gap-2 shadow-2xl w-max">
           {['❤️', '😂', '😢', '😠', '😞'].map((emoji) => (
-            <button key={emoji} onClick={() => handleReact(commentId, emoji)} className="hover:scale-150 transition-transform text-base px-0.5 active:scale-90">{emoji}</button>
+            <button 
+              key={emoji} 
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation(); // Stops event bubbling triggers
+                handleReact(commentId, emoji);
+              }} 
+              className="hover:scale-125 transition-transform text-base px-0.5 active:scale-95 cursor-pointer"
+            >
+              {emoji}
+            </button>
           ))}
         </div>
       </div>
@@ -484,9 +523,9 @@ export default function CommentDrawer({
                         <div className="flex items-center gap-4 mt-2 text-[9px] text-gray-500 font-bold uppercase tracking-tighter">
                           <span>{formatTimeShort(comment.created_at)}</span>
                           {comment.is_edited && <span className="text-gray-600 italic normal-case font-semibold tracking-normal ml-[-2px]"> (Edited)</span>}
-                          <ReactButtonTooltip commentId={comment.comment_id} />
+                          <ReactButtonTooltip commentId={comment.comment_id || comment.id} />
                           <button onClick={() => { setReplyingTo({ id: comment.comment_id, user: comment.profiles.account_tag }); setCommentText(`@${comment.profiles.account_tag} `); inputRef.current?.focus(); }}>Reply</button>
-                          <ReactionDisplay comment={comment} />
+                          <ReactionDisplay reactions={comment.reactions} />
                         </div>
 
                         {/* PERSISTENT REPLY TOGGLE */}
@@ -546,7 +585,7 @@ export default function CommentDrawer({
                                 <span>{formatTimeShort(reply.created_at)}</span>
                                 {reply.is_edited && <span className="text-zinc-700 italic normal-case ml-[-2px]"> (edited)</span>}
                                 <ReactButtonTooltip commentId={reply.comment_id} />
-                                <ReactionDisplay comment={reply} />
+                                <ReactionDisplay reactions={reply.reactions} />
                               </div>
                             </div>
                           </div>
