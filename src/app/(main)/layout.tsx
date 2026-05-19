@@ -1,4 +1,5 @@
 import Navbar from "@/components/ui/(SocialApp)/Navbar";
+import { ToastProvider } from '@/components/ui/(SocialApp)/ToastContext'; // Import your provider
 
 export default function MainLayout({
   children,
@@ -7,9 +8,11 @@ export default function MainLayout({
 }) {
   return (
     <section>
-      <Navbar /> 
-      {/* This 'children' is where your feeds/page.tsx content will inject */}
-      <main>{children}</main>
+      {/* Wrap everything in the provider so the toast can appear over the navbar and feed */}
+      <ToastProvider>
+        <Navbar /> 
+        <main>{children}</main>
+      </ToastProvider>
     </section>
   );
 }

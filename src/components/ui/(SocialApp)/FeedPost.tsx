@@ -46,6 +46,7 @@ export default function PostCard({
   const [authorId, setAuthorId] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+  const [reportModal, setReportModal] = useState<{isOpen: boolean, commentId: string | null}>({isOpen: false, commentId: null});
 
  // 1. Format the time (e.g., "5m", "2h")
   const timeAgo = formatDistanceToNowStrict(new Date(timestamp), { addSuffix: false })

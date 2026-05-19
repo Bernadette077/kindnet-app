@@ -1,11 +1,12 @@
 'use client'
 import React, { useState, useEffect, useRef } from 'react';
 import ToxicityScore from './ToxicityScore';
-import { X, Smile, Loader2, MoreHorizontal, ChevronDown, ChevronUp, Sparkles, AlertCircle } from 'lucide-react';
+import { X, Smile, Loader2, MoreHorizontal, ChevronDown, ChevronUp, AlertTriangle, AlertCircle } from 'lucide-react';
 import { createClient } from '../../../../utils/supabase/client';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { analyzeComment } from './utils/toxicity';
 import ReportModal from '@/components/ui/(SocialApp)/ReportModal';
+import { useToast } from '@/components/ui/(SocialApp)/ToastContext';
 
 interface Comment {
   comment_id: string;
@@ -22,6 +23,7 @@ interface Comment {
     last_name?: string;
     avatar_url?: string | null;
   };
+  is_hidden?: boolean; // Add this line!
 }
 
 interface CommentDrawerProps {
@@ -66,6 +68,25 @@ export default function CommentDrawer({
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [reportedCommentId, setReportedCommentId] = useState<string | null>(null);
   const [flaggingContent, setFlaggingContent] = useState('');
+  const triggerToast = useToast();
+  const [userReports, setUserReports] = useState<string[]>([]);
+
+  useEffect(() => {
+    const fetchUserReports = async () => {
+      if (!currentUserId) return;
+
+      const { data } = await supabase
+        .from('reports')
+        .select('comment_id')
+        .eq('reporter_id', currentUserId);
+      
+      // Only update state if the component is still mounted
+      if (isMounted && data) {
+        setUserReports(data.map(r => r.comment_id));
+      }
+    };
+    fetchUserReports();
+  }, [currentUserId]);
 
   useEffect(() => {
     const fetchUser = async () => {
@@ -131,18 +152,21 @@ export default function CommentDrawer({
   };
 
   const fetchComments = async (isSilent = false) => {
-    // Only flash the full loading spinner if it's NOT a silent background update
     if (!isSilent) setIsLoading(true);
     try {
       const { data, error } = await supabase
         .from('comments')
-        .select(`*, profiles!author_id (account_tag, first_name, last_name, avatar_url)`)
+        // Added is_hidden explicitly to the select string
+        .select(`
+          *, 
+          is_hidden, 
+          profiles!author_id (account_tag, first_name, last_name, avatar_url)
+        `)
         .eq('post_id', post_id)
         .order('created_at', { ascending: true });
         
       if (error) throw error;
 
-      // Add this line to check what the data keys are
       console.log("Supabase data sample:", data?.[0]);
 
       setComments(data || []);
@@ -326,24 +350,36 @@ export default function CommentDrawer({
   };
 
   const handleReportSubmit = async (reason: string, details: string) => {
-    // Use the state variable we set when clicking the button
     if (!reportedCommentId) return; 
 
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
 
-    const { error } = await supabase.from('reports').insert({
-      comment_id: reportedCommentId, // This now correctly points to the flagged comment
+    // 1. ADD THIS: Update the comment in Supabase
+    const { error: updateError } = await supabase
+      .from('comments')
+      .update({ is_hidden: true }) // Ensure this column exists in your DB!
+      .eq('comment_id', reportedCommentId);
+
+    if (updateError) {
+      triggerToast("Error hiding comment");
+      return;
+    }
+
+    // 2. Insert the report record
+    const { error: reportError } = await supabase.from('reports').insert({
+      comment_id: reportedCommentId,
       reporter_id: user.id,
       report_reason: reason,
       report_details: details
     });
 
-    if (error) {
-      alert("Error submitting report");
+    if (reportError) {
+      triggerToast("Error submitting report");
     } else {
-      alert("Report sent! We've hidden this comment from your view.");
-      // Optional: Hide the comment locally if you want (requires extra state for hidden IDs)
+      triggerToast("Report sent! We've hidden this comment.");
+      setIsReportModalOpen(false);
+      fetchComments(true); // <--- Refresh to see the change
     }
   };
 
@@ -516,6 +552,8 @@ export default function CommentDrawer({
                 const replies = comments.filter(r => r.parent_id === comment.comment_id);
                 const isExpanded = expandedThreads[comment.comment_id];
 
+                const hasReported = userReports.includes(comment.comment_id);
+
                 return (
                   <div key={comment.comment_id} className="space-y-4">
                     <div className="flex gap-3 group relative">
@@ -544,7 +582,21 @@ export default function CommentDrawer({
                                 </div>
                               </div>
                             ) : (
-                              <p className="text-gray-200 text-[13px] leading-relaxed"><span className="font-bold mr-2 text-purple-400">@{comment.profiles?.account_tag}</span>{comment.content}</p>
+                             /* --- NEW HIDDEN LOGIC STARTS HERE --- */
+                              comment.is_hidden ? (
+                                <div className="bg-zinc-900 border border-white/5 rounded-lg p-3 my-2 flex items-center gap-3">
+                                  {/* CHANGE THIS LINE BELOW */}
+                                  <AlertTriangle size={16} className="text-orange-500 shrink-0" />
+                                  <span className="text-[11px] text-gray-400 italic">
+                                    This comment has been hidden for violating community guidelines.
+                                  </span>
+                                </div>
+                              ) : (
+                                <p className="text-gray-200 text-[13px] leading-relaxed">
+                                  <span className="font-bold mr-2 text-purple-400">@{comment.profiles?.account_tag}</span>
+                                  {comment.content}
+                                </p>
+                              )
                             )}
                           </div>
                           
@@ -578,21 +630,28 @@ export default function CommentDrawer({
                                   </button>
                                   </>
                                 ) : (
+                                // --- UPDATED LOGIC BELOW ---
+                                !userReports.includes(comment.comment_id) ? (
                                   <button 
                                     className="w-full text-left px-4 py-2 text-[10px] text-gray-400 hover:bg-zinc-800 font-bold flex items-center gap-2" 
                                     onClick={() => { 
-                                      setReportedCommentId(comment.comment_id); // 1. Set the specific comment ID
+                                      setReportedCommentId(comment.comment_id); 
                                       setFlaggingContent(comment.content);
-                                      setIsReportModalOpen(true);               // 2. Open the modal
-                                      setActiveMenuId(null);                    // 3. Close the 3-dot menu
+                                      setIsReportModalOpen(true); 
+                                      setActiveMenuId(null); 
                                     }}
                                   >
                                     Flag Comment
                                   </button>
-                                )}
-                              </div>
-                            )}
-                          </div>
+                                ) : (
+                                  <div className="px-4 py-2 text-[10px] text-gray-600 font-bold cursor-default">
+                                    Already Reported
+                                  </div>
+                                )
+                              )}
+                            </div>
+                          )}
+                        </div>
                         </div>
                         <div className="flex items-center gap-4 mt-2 text-[9px] text-gray-500 font-bold uppercase tracking-tighter">
                           <span>{formatTimeShort(comment.created_at)}</span>
