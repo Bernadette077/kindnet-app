@@ -17,6 +17,9 @@ interface Comment {
   parent_id: string | null;
   is_edited?: boolean;
   reactions: Record<string, string[]>;
+  // --- ADD THESE FIELDS ---
+  toxicity_score?: number | null;
+  toxicity_category?: string | null;
   profiles: {
     account_tag: string;
     first_name?: string;
@@ -350,36 +353,33 @@ export default function CommentDrawer({
   };
 
   const handleReportSubmit = async (reason: string, details: string) => {
-    if (!reportedCommentId) return; 
-
+    const comment = comments.find(c => c.comment_id === reportedCommentId);
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
+    if (!user || !comment) return;
 
-    // 1. ADD THIS: Update the comment in Supabase
-    const { error: updateError } = await supabase
-      .from('comments')
-      .update({ is_hidden: true }) // Ensure this column exists in your DB!
-      .eq('comment_id', reportedCommentId);
-
-    if (updateError) {
-      triggerToast("Error hiding comment");
-      return;
-    }
-
-    // 2. Insert the report record
-    const { error: reportError } = await supabase.from('reports').insert({
-      comment_id: reportedCommentId,
+    // 1. Submit the report (NO update to comments.is_hidden here!)
+    // This keeps the comment visible to everyone else, but we will filter it locally.
+    const { error } = await supabase.from('reports').insert({
+      comment_id: comment.comment_id,
+      post_id: comment.post_id,
       reporter_id: user.id,
       report_reason: reason,
-      report_details: details
+      report_details: details,
+      snapshot_content: comment.content,
+      snapshot_toxicity_score: comment.toxicity_score,
+      snapshot_toxicity_category: comment.toxicity_category
     });
 
-    if (reportError) {
-      triggerToast("Error submitting report");
-    } else {
-      triggerToast("Report sent! We've hidden this comment.");
+    if (!error) {
+      triggerToast("Report sent! Comment hidden from your view.");
       setIsReportModalOpen(false);
-      fetchComments(true); // <--- Refresh to see the change
+
+      // Manually update the state so the filter catches it instantly
+      setUserReports(prev => [...prev, comment.comment_id]);
+      
+      fetchComments(true); 
+    } else {
+      triggerToast("Error submitting report");
     }
   };
 
@@ -462,6 +462,7 @@ export default function CommentDrawer({
       </div>
     </div>
   );
+
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-2 pt-16 md:p-4">
@@ -547,29 +548,30 @@ export default function CommentDrawer({
             className="flex-1 overflow-y-auto p-4 md:p-5 space-y-6 scrollbar-hide" 
             style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
           >
-            {isLoading ? <div className="py-5 flex justify-center"><Loader2 className="animate-spin text-white/20" /></div> : (
-              comments.filter(c => !c.parent_id).map((comment) => {
-                const replies = comments.filter(r => r.parent_id === comment.comment_id);
-                const isExpanded = expandedThreads[comment.comment_id];
+            {isLoading ? (
+              <div className="py-5 flex justify-center"><Loader2 className="animate-spin text-white/20" /></div> 
+            ) : (
+              comments
+                .filter(c => !c.parent_id) // Still filter out parents for the map
+                .map((comment) => {
+                  const replies = comments.filter(r => r.parent_id === comment.comment_id);
+                  const isExpanded = expandedThreads[comment.comment_id];
+                  
+                  // Define states for hiding
+                  const isReportedByMe = userReports.includes(comment.comment_id);
+                  const isAdminHidden = comment.is_hidden;
 
-                const hasReported = userReports.includes(comment.comment_id);
-
-                return (
-                  <div key={comment.comment_id} className="space-y-4">
-                    <div className="flex gap-3 group relative">
-                      {/* Updated Profile Image Logic for Commenter */}
-                      <div className="w-8 h-8 rounded-full bg-zinc-900 shrink-0 flex items-center justify-center overflow-hidden border border-white/5 uppercase font-bold text-[10px] text-zinc-500">
-                        {comment.profiles?.avatar_url ? (
-                          <img 
-                            src={comment.profiles.avatar_url} 
-                            alt="profile" 
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          // Fallback to initials if no avatar exists
-                          <span>{comment.profiles?.account_tag?.substring(0, 2)}</span>
-                        )}
-                      </div>
+                  return (
+                    <div key={comment.comment_id} className="space-y-4">
+                      <div className="flex gap-3 group relative">
+                        {/* Profile Image */}
+                        <div className="w-8 h-8 rounded-full bg-zinc-900 shrink-0 flex items-center justify-center overflow-hidden border border-white/5 uppercase font-bold text-[10px] text-zinc-500">
+                          {comment.profiles?.avatar_url ? (
+                            <img src={comment.profiles.avatar_url} alt="profile" className="w-full h-full object-cover" />
+                          ) : (
+                            <span>{comment.profiles?.account_tag?.substring(0, 2)}</span>
+                          )}
+                        </div>
                       <div className="flex flex-col flex-1">
                         <div className="flex items-start justify-between">
                           <div className="flex-1">
@@ -577,26 +579,37 @@ export default function CommentDrawer({
                               <div className="mt-1 flex flex-col gap-2">
                                 <input autoFocus className="bg-zinc-800 border border-purple-500/50 rounded-lg px-3 py-2 text-[13px] text-white outline-none w-full" value={editText} onChange={(e) => setEditText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleEditComment(comment.comment_id)} />
                                 <div className="flex gap-3">
-                                  <button onClick={() => handleEditComment(comment.comment_id)} className="text-[10px] text-purple-400 font-bold uppercase">Save</button>
-                                  <button onClick={() => setEditingCommentId(null)} className="text-[10px] text-gray-500 font-bold uppercase">Cancel</button>
+                                  <button 
+                                    onClick={() => handleEditComment(comment.comment_id)} className="text-[10px] text-purple-400 font-bold uppercase"
+                                  >
+                                    Save
+                                  </button>
+                                  <button 
+                                    onClick={() => setEditingCommentId(null)} className="text-[10px] text-gray-500 font-bold uppercase"
+                                  >
+                                    Cancel
+                                  </button>
                                 </div>
                               </div>
                             ) : (
-                             /* --- NEW HIDDEN LOGIC STARTS HERE --- */
-                              comment.is_hidden ? (
-                                <div className="bg-zinc-900 border border-white/5 rounded-lg p-3 my-2 flex items-center gap-3">
-                                  {/* CHANGE THIS LINE BELOW */}
-                                  <AlertTriangle size={16} className="text-orange-500 shrink-0" />
-                                  <span className="text-[11px] text-gray-400 italic">
-                                    This comment has been hidden for violating community guidelines.
-                                  </span>
-                                </div>
-                              ) : (
-                                <p className="text-gray-200 text-[13px] leading-relaxed">
-                                  <span className="font-bold mr-2 text-purple-400">@{comment.profiles?.account_tag}</span>
-                                  {comment.content}
-                                </p>
-                              )
+                              <>
+                               {isAdminHidden ? (
+                                  <div className="bg-zinc-900 border border-orange-500/20 rounded-lg p-3 my-2 flex items-center gap-3">
+                                    <AlertTriangle size={16} className="text-orange-500 shrink-0" />
+                                    <span className="text-[11px] text-gray-400 italic">This comment contains cyberbullying elements and is hidden by admin.</span>
+                                  </div>
+                                ) : isReportedByMe ? (
+                                  <div className="bg-zinc-900/90 border border-white/5 rounded-lg p-3 my-2 flex items-center gap-3">
+                                    <AlertCircle size={16} className="text-gray-500 shrink-0" />
+                                    <span className="text-[11px] text-gray-500 italic">Comment has been reported for admin review.</span>
+                                  </div>
+                                ) : (
+                                  <p className="text-gray-200 text-[13px] leading-relaxed">
+                                    <span className="font-bold mr-2 text-purple-400">@{comment.profiles?.account_tag}</span>
+                                    {comment.content}
+                                  </p>
+                                )}
+                              </>
                             )}
                           </div>
                           
@@ -630,25 +643,28 @@ export default function CommentDrawer({
                                   </button>
                                   </>
                                 ) : (
-                                // --- UPDATED LOGIC BELOW ---
-                                !userReports.includes(comment.comment_id) ? (
-                                  <button 
-                                    className="w-full text-left px-4 py-2 text-[10px] text-gray-400 hover:bg-zinc-800 font-bold flex items-center gap-2" 
-                                    onClick={() => { 
-                                      setReportedCommentId(comment.comment_id); 
-                                      setFlaggingContent(comment.content);
-                                      setIsReportModalOpen(true); 
-                                      setActiveMenuId(null); 
-                                    }}
-                                  >
-                                    Flag Comment
-                                  </button>
-                                ) : (
-                                  <div className="px-4 py-2 text-[10px] text-gray-600 font-bold cursor-default">
-                                    Already Reported
-                                  </div>
-                                )
-                              )}
+                                // IF NOT AUTHOR
+  !userReports.includes(comment.comment_id) ? (
+    <button 
+      className="w-full text-left px-4 py-2 text-[10px] text-gray-400 hover:bg-zinc-800 font-bold" 
+      onClick={() => { setReportedCommentId(comment.comment_id); setIsReportModalOpen(true); setActiveMenuId(null); }}
+    >
+      Flag Comment
+    </button>
+  ) : (
+    // THE NEW "TRACK REPORT" OPTION
+    <button 
+      className="w-full text-left px-4 py-2 text-[10px] text-purple-400 hover:bg-zinc-800 font-bold"
+      onClick={() => {
+        // You could open a "Track Report" modal here
+        triggerToast("This report is currently pending admin review.");
+        setActiveMenuId(null);
+      }}
+    >
+      Track Report
+    </button>
+  )
+)}
                             </div>
                           )}
                         </div>
@@ -857,9 +873,9 @@ export default function CommentDrawer({
           </div>
         </div>
       )}
-      <ReportModal 
+     <ReportModal 
         isOpen={isReportModalOpen} 
-        commentContent={flaggingContent}
+        comment={comments.find(c => c.comment_id === reportedCommentId)} // Pass full object
         onClose={() => setIsReportModalOpen(false)} 
         onSubmit={handleReportSubmit} 
       />
