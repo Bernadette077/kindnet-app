@@ -8,6 +8,7 @@ import PostCard from "@/components/ui/(SocialApp)/FeedPost";
 import { createPost } from './actions'; 
 import { createClient } from '../../../../utils/supabase/client'; 
 import { formatDistanceToNowStrict } from 'date-fns';
+import { useToast } from '../../../components/ui/(SocialApp)/ToastContext';
 
 import { 
   Heart, MoreHorizontal, MessageCircle, Bookmark, Image as ImageIcon, Smile, AlertCircle, Sparkles
@@ -17,6 +18,7 @@ export default function DashboardPage() {
   // const pfp = "https://wallpaperaccess.com/full/1128330.jpg";
   const supabase = createClient();
   const router = useRouter(); // 2. INITIALIZE THIS
+   const triggerToast = useToast();
 
   // --- STATE MANAGEMENT ---
   const [user, setUser] = useState<any>(null); // New state for session
@@ -239,10 +241,11 @@ export default function DashboardPage() {
     if (!deletePostId) return;
     const { error } = await supabase.from('posts').delete().eq('post_id', deletePostId);
     if (error) {
-      alert("Error deleting post");
+      triggerToast("Error deleting post.", "error");
     } else {
       setPosts(prev => prev.filter(p => p.post_id !== deletePostId));
       setDeletePostId(null);
+      triggerToast("Post deleted.", "success");
     }
   };
 

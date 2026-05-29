@@ -3,6 +3,8 @@ import { createClient } from '../../../../utils/supabase/client';
 import ReportModal from '@/components/ui/(SocialApp)/ReportModal';
 import { Heart, MessageCircle, Bookmark, Share2, MoreHorizontal, Image as ImageIcon, X } from 'lucide-react';
 import { formatDistanceToNowStrict } from 'date-fns';
+import { useToast } from '../../../components/ui/(SocialApp)/ToastContext';
+import SparkModal from './SparkModal';
 
 interface PostCardProps {
   post_id: string;
@@ -18,7 +20,7 @@ interface PostCardProps {
   onDelete: () => void;
 }
 
-export default function PostCard({
+export default function FeedPost({
   post_id,
   author,
   username,
@@ -47,6 +49,11 @@ export default function PostCard({
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [reportModal, setReportModal] = useState<{isOpen: boolean, commentId: string | null}>({isOpen: false, commentId: null});
+  const triggerToast = useToast();
+  const [isSparkModalOpen, setIsSparkModalOpen] = useState(false);
+  const [isSparked, setIsSparked] = useState(false); // Check status on load
+  const [userKP, setUserKP] = useState<number>(0); // New state for KP balance
+  const [sparkerName, setSparkerName] = useState<string | null>(null);  
 
  // 1. Format the time (e.g., "5m", "2h")
   const timeAgo = formatDistanceToNowStrict(new Date(timestamp), { addSuffix: false })
@@ -65,6 +72,15 @@ export default function PostCard({
         if (!viewer) return;
 
         setCurrentUserId(viewer.id);
+
+        // Fetch user KP balance from your 'kindness' table
+        const { data: kindnessData } = await supabase
+          .from('kindness')
+          .select('total_kp')
+          .eq('id', viewer.id)
+          .maybeSingle();
+          
+        if (kindnessData) setUserKP(kindnessData.total_kp || 0);
 
         // A. PRIVACY CHECK: Fetch author_id and check friendship
         const { data: postData } = await supabase
@@ -113,6 +129,77 @@ export default function PostCard({
 
       checkPrivacyAndFetchData();
     }, [post_id]);
+
+    // 1. Updated useEffect to check spark status
+    useEffect(() => {
+      const checkSparkStatus = async () => {
+        const { data } = await supabase
+          .from('sparks')
+          .select('id')
+          .eq('post_id', post_id)
+          .gt('expires_at', new Date().toISOString())
+          .maybeSingle();
+          
+        if (data) setIsSparked(true);
+      };
+
+      checkSparkStatus();
+    }, [post_id, supabase]);
+
+    // 2. Updated handleSpark function with real logic
+    const SPARK_COST = 0;
+
+    const handleSpark = async () => {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) {
+          triggerToast("Please log in to Spark posts!", "error");
+          return;
+        }
+
+        // 1. DEDUCT KP POINTS (Calls your RPC function)
+        const { error: rpcError } = await supabase.rpc('deduct_user_kp', {
+          u_id: user.id,
+          amount: SPARK_COST
+        });
+
+        if (rpcError) {
+          // This will catch the 'Insufficient KP balance' error from your SQL function
+          throw new Error(rpcError.message || "Insufficient KP balance.");
+        }
+
+        // 2. INSERT INTO SPARKS TABLE
+        // Note: Column name updated to 'points_spent' per your preference
+        const { error: sparkError } = await supabase.from('sparks').insert({
+          post_id: post_id,
+          user_id: user.id,
+          expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+          points_spent: SPARK_COST 
+        });
+
+        if (sparkError) throw sparkError;
+
+        // 3. SUCCESS: Update UI and notify user
+        setIsSparked(true);
+        setIsSparkModalOpen(false);
+        triggerToast("✨ Post Sparked! It is activated for 24 hours.", "success");
+
+      } catch (err: any) {
+        console.error("Sparking failed:", err);
+        triggerToast(err.message || "Failed to Spark post.", "error");
+        setIsSparkModalOpen(false);
+      }
+    };
+
+    // 4. Add to your menu (inside the "Visitor View" block)
+    {!isSparked && authorId !== currentUserId && (
+      <button 
+        className="w-full text-left px-4 py-2 text-xs text-yellow-400 hover:bg-yellow-500/10 transition-colors"
+        onClick={() => { setIsSparkModalOpen(true); setShowMenu(false); }}
+      >
+        ✨ Spark Post (5 KP)
+      </button>
+    )}
 
     const handleLike = async () => {
       const { data: { user } } = await supabase.auth.getUser();
@@ -189,6 +276,18 @@ export default function PostCard({
     };
 
   const handleSaveEdit = async () => {
+    // 1. Compare values
+    const hasCaptionChanged = editedCaption.trim() !== caption.trim();
+    const hasImageChanged = newImageFile !== null;
+
+    console.log("Edit Check:", { hasCaptionChanged, hasImageChanged });
+
+    if (!hasCaptionChanged && !hasImageChanged) {
+      triggerToast("No changes detected to be saved.", "warning");
+      setIsEditing(false);
+      return;
+    }
+    
     setIsSaving(true);
     let finalImageUrl = image;
 
@@ -199,6 +298,7 @@ export default function PostCard({
         const filePath = `post-images/${fileName}`;
         const { error: uploadError } = await supabase.storage.from('posts').upload(filePath, newImageFile);
         if (uploadError) throw uploadError;
+        
         const { data: urlData } = supabase.storage.from('posts').getPublicUrl(filePath);
         finalImageUrl = urlData.publicUrl;
       }
@@ -213,20 +313,18 @@ export default function PostCard({
 
       if (error) throw error;
 
-      // --- THE KEY CHANGES ARE HERE ---
-      // 1. Update the local preview states with the confirmed final values
+      // Update local state
       setImagePreview(finalImageUrl || null);
       setEditedCaption(editedCaption);
-      
-      // 2. Close the editing mode
       setIsEditing(false);
       setNewImageFile(null);
 
-      // 3. REMOVE THIS: window.location.reload(); 
-      // The UI will now update automatically because of the state changes above.
+      // Success Toast
+      triggerToast("Post updated successfully!", "success");
       
     } catch (err) {
-      alert("Error updating post");
+      console.error("Save Error:", err);
+      triggerToast("Failed to update post. Please try again.", "error");
     } finally {
       setIsSaving(false);
     }
@@ -296,42 +394,34 @@ export default function PostCard({
               <div className="fixed inset-0 z-10" onClick={() => setShowMenu(false)} />
               <div className="absolute right-0 mt-2 w-36 bg-[#1a1a1a] border border-gray-800 rounded-xl shadow-2xl z-20 py-1 overflow-hidden">
                 
-                {/* 🛡️ PERMISSION CHECK: If viewer is Author */}
                 {authorId === currentUserId ? (
                   <>
-                    <button 
-                      className="w-full text-left px-4 py-2 text-xs text-gray-300 hover:bg-[#B620C4] hover:text-white transition-colors" 
-                      onClick={() => { setIsEditing(true); setShowMenu(false); }}
-                    >
-                      Edit Post
-                    </button>
-                    <button 
-                      className="w-full text-left px-4 py-2 text-xs text-red-500 hover:bg-red-500/10 transition-colors"
-                      onClick={() => {
-                        onDelete(); // This triggers the popup in the Feeds page
-                        setShowMenu(false); // Closes the dropdown menu
-                      }}
-                    >
-                      Delete Post
-                    </button>
+                    <button className="w-full text-left px-4 py-2 text-xs text-gray-300 hover:bg-zinc-800 hover:text-white transition-colors" onClick={() => { setIsEditing(true); setShowMenu(false); }}>Edit Post</button>
+                    <button className="w-full text-left px-4 py-2 text-xs text-red-500 hover:bg-red-500/10 transition-colors" onClick={() => { onDelete(); setShowMenu(false); }}>Delete Post</button>
                   </>
                 ) : (
-                  /* 🚩 VISITOR VIEW: Show Flag option instead */
-                  <button 
-                    className="w-full text-left px-4 py-2 text-xs text-orange-400 hover:bg-orange-500/10 transition-colors"
-                    onClick={() => { 
-                      setIsReportModalOpen(true); 
-                      setShowMenu(false); // Close the menu when opening the modal
-                    }}
-                  >
-                    Flag Post
-                  </button>
-                  )}
+                  <>
+                    {/* THIS IS THE SPARK BUTTON */}
+                    {!isSparked && (
+                      <button 
+                        className="w-full text-left px-4 py-2 text-xs text-white-400 hover:bg-zinc-500/20 transition-colors"
+                        onClick={() => { setIsSparkModalOpen(true); setShowMenu(false); }}
+                      >
+                        Spark Post
+                      </button>
+                    )}
+                    {/* FLAG BUTTON */}
+                    <button 
+                      className="w-full text-left px-4 py-2 text-xs text-red-500 hover:bg-red-500/10 transition-colors"
+                      onClick={() => { setIsReportModalOpen(true); setShowMenu(false); }}
+                    >
+                      Flag Post
+                    </button>
+                  </>
+                )}
 
                 <div className="border-t border-gray-800 my-1"></div>
-                <button className="w-full text-left px-4 py-2 text-xs text-gray-500 hover:text-white" onClick={() => setShowMenu(false)}>
-                  Back
-                </button>
+                <button className="w-full text-left px-4 py-2 text-xs text-gray-500 hover:text-white" onClick={() => setShowMenu(false)}>Back</button>
               </div>
             </>
           )}
@@ -415,7 +505,7 @@ export default function PostCard({
                       onClick={onOpenComments} 
                     />
                   </div>
-                  <Bookmark size={26} className="hover:text-gray-500 text-gray-300 cursor-pointer transition-colors" />
+                  {/* <Bookmark size={26} className="hover:text-gray-500 text-gray-300 cursor-pointer transition-colors" /> */}
                 </div>
 
                 {/* Likes and Caption Area */}
@@ -434,11 +524,19 @@ export default function PostCard({
           </>
         )}   
       </div>
-        <ReportModal 
+        {/* ADD THIS AT THE BOTTOM OF THE RETURN BLOCK */}
+        <SparkModal 
+          isOpen={isSparkModalOpen} 
+          onClose={() => setIsSparkModalOpen(false)} 
+          onConfirm={handleSpark}
+          cost={SPARK_COST}
+          currentBalance={userKP}
+        />
+        {/* <ReportModal 
           isOpen={isReportModalOpen} 
           onClose={() => setIsReportModalOpen(false)} 
           onSubmit={handleReportSubmit} 
-        />
+        /> */}
     </div>
   );
 }

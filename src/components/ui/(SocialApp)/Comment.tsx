@@ -73,7 +73,8 @@ export default function CommentDrawer({
   const [flaggingContent, setFlaggingContent] = useState('');
   const triggerToast = useToast();
   const [userReports, setUserReports] = useState<string[]>([]);
-
+  const [pendingComment, setPendingComment] = useState<{content: string, result: any} | null>(null);
+  
   useEffect(() => {
     const fetchUserReports = async () => {
       if (!currentUserId) return;
@@ -230,6 +231,7 @@ export default function CommentDrawer({
       setEditingCommentId(null);
       setEditText('');
       fetchComments(); // Refresh list to show saved change
+      triggerToast("Comment updated successfully.","success");
     } else {
       alert("Failed to save changes: " + error.message);
     }
@@ -253,93 +255,79 @@ export default function CommentDrawer({
     }
   };
 
-  const handlePostComment = async () => {
-    // --- 1. VALIDATION ---
-    if (!commentText.trim() || isLoading) return;
-    
+  // --- ADD THIS HELPER FUNCTION ABOVE handlePostComment ---
+  const saveCommentToDB = async (content: string, topResult: { score: number, label: string }) => {
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return alert("Please log in.");
+    if (!user) return;
 
-    const currentComment = commentText;
-    const currentReplyId = replyingTo?.id || null;
+    setIsLoading(true);
 
-    setIsLoading(true); // Start loading spinner
+    // 1. SAVE TO SUPABASE
+    const { error } = await supabase.from('comments').insert({
+      post_id,
+      author_id: user.id,
+      content: content,
+      parent_id: replyingTo?.id || null,
+      status: 'active',
+      category: topResult.label,
+      toxicity_category: topResult.label,
+      toxicity_score: topResult.score
+    });
+
+    if (error) {
+      alert("Database Error: " + error.message);
+    } else {
+      // 2. GAMIFICATION (Your original logic)
+      if (topResult.score < 0.3) {
+        await supabase.rpc('increment_mission_progress', { 
+          u_id: user.id, 
+          m_key: 'daily_comments', 
+          t_goal: 3, 
+          target_post_id: post_id 
+        });
+        setShowToast(true);
+        setTimeout(() => setShowToast(false), 3000);
+      }
+
+      // 3. CLEANUP & REFRESH
+      setCommentText('');
+      setReplyingTo(null);
+      await fetchComments(true); 
+
+      setTimeout(() => {
+        if (scrollContainerRef.current) {
+          scrollContainerRef.current.scrollTo({ top: scrollContainerRef.current.scrollHeight, behavior: 'smooth' });
+        }
+      }, 80);
+    }
+    setIsLoading(false);
+  };
+
+  const handlePostComment = async () => {
+    if (!commentText.trim() || isLoading) return;
+    setIsLoading(true);
 
     try {
-      // --- 2. AI ANALYSIS ---
-      // Talk to your local Python bridge
-      const predictions = await analyzeComment(currentComment);
-
-      // --- 3. DATA UNBOXING ---
-      // Since the bridge sorts by score, the "Winner" is always at predictions[0]
+      const predictions = await analyzeComment(commentText);
       const topResult = predictions && predictions.length > 0 
         ? predictions[0] 
         : { label: 'NEUTRAL', score: 0 };
 
-      // --- 4. UPDATE GAUGE UI ---
-      setToxicityData({
-        score: topResult.score,     // e.g., 0.85
-        category: topResult.label,  // e.g., "CURSE"
-        content: currentComment
+      // FORCE MODAL: We put EVERYTHING in the "Waiting Room"
+      setToxicityData({ 
+        score: topResult.score, 
+        category: topResult.label, 
+        content: commentText 
       });
+      setPendingComment({ content: commentText, result: topResult });
       
-      setShowToxicity(true); // Pop up the Cyberbullying Detection modal
-
-      // --- 5. SAVE TO SUPABASE ---
-      // This saves the comment and the AI results at the same time
-      const { error } = await supabase.from('comments').insert({
-        post_id, 
-        author_id: user.id, 
-        content: currentComment, 
-        parent_id: currentReplyId, 
-        status: 'active', 
-        reactions: {},
-        // These match the columns we just added/checked in your DB
-        category: topResult.label,           
-        toxicity_category: topResult.label,  
-        toxicity_score: topResult.score      
-      });
-
-      if (error) {
-        alert("Database Error: " + error.message);
-      } else {
-        // --- 6. MISSION PROGRESS (GAMIFICATION) ---
-        // Only reward points if the comment was KIND (Low Toxicity)
-        if (topResult.score < 0.3) {
-          const { error: missionError } = await supabase.rpc('increment_mission_progress', { 
-            u_id: user.id, 
-            m_key: 'daily_comments', 
-            t_goal: 3,           
-            target_post_id: post_id 
-          });
-
-          if (!missionError) {
-            setShowToast(true);
-            setTimeout(() => setShowToast(false), 3000);
-          }
-        }
-
-        // --- 7. CLEANUP ---
-        setCommentText('');
-        setReplyingTo(null);
-        // fetchComments(); // Refresh the feed to show the new comment
-        await fetchComments(true); 
-
-        // 👇 ADD THIS SCROLL TIMEOUT HERE
-        setTimeout(() => {
-          if (scrollContainerRef.current) {
-            scrollContainerRef.current.scrollTo({
-              top: scrollContainerRef.current.scrollHeight,
-              behavior: 'smooth'
-            });
-          }
-        }, 80);
-      }
+      // Always show the indicator
+      setShowToxicity(true); 
+      setIsLoading(false);
     } catch (err: any) {
-      console.error("AI Analysis Error:", err);
+      console.error("Analysis Error:", err);
       alert("Error: " + (err.message || "Failed to analyze comment."));
-    } finally {
-      setIsLoading(false); // Stop loading spinner
+      setIsLoading(false);
     }
   };
 
@@ -349,6 +337,9 @@ export default function CommentDrawer({
       // Pass true here to fetch comments in the background silently!
       fetchComments(true);
       setDeleteConfirmId(null); // Close the popup after success
+      triggerToast("Comment successfully deleted.", "success");
+    } else {
+      triggerToast("Failed to delete comment.", "error");
     }
   };
 
@@ -371,7 +362,7 @@ export default function CommentDrawer({
     });
 
     if (!error) {
-      triggerToast("Report sent! Comment hidden from your view.");
+      triggerToast("Report sent! Comment hidden from your view.", "success");
       setIsReportModalOpen(false);
 
       // Manually update the state so the filter catches it instantly
@@ -379,7 +370,7 @@ export default function CommentDrawer({
       
       fetchComments(true); 
     } else {
-      triggerToast("Error submitting report");
+      triggerToast("Error submitting report","error");
     }
   };
 
@@ -468,7 +459,7 @@ export default function CommentDrawer({
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-2 pt-16 md:p-4">
       <div className="absolute inset-0 bg-black/60 " onClick={onClose} />
 
-      <div className="relative bg-[#141414] w-[80%] md:w-full max-w-[1000px] h-full max-h-[85vh] md:h-[75vh] flex flex-col md:flex-row overflow-hidden border border-white/10 rounded-2xl shadow-2xl">
+      <div className="relative bg-[#141414] w-[0%] md:w-full max-w-[1050px] h-full max-h-[85vh] md:h-[80vh] flex flex-col md:flex-row overflow-hidden border border-white/10 rounded-2xl shadow-2xl mt-10">
         
         {/* MOBILE HEADER */}
         <div className="flex md:hidden p-4 border-b border-white/1 items-center justify-between shrink-0 bg-[#050505]">
@@ -644,27 +635,27 @@ export default function CommentDrawer({
                                   </>
                                 ) : (
                                 // IF NOT AUTHOR
-  !userReports.includes(comment.comment_id) ? (
-    <button 
-      className="w-full text-left px-4 py-2 text-[10px] text-gray-400 hover:bg-zinc-800 font-bold" 
-      onClick={() => { setReportedCommentId(comment.comment_id); setIsReportModalOpen(true); setActiveMenuId(null); }}
-    >
-      Flag Comment
-    </button>
-  ) : (
-    // THE NEW "TRACK REPORT" OPTION
-    <button 
-      className="w-full text-left px-4 py-2 text-[10px] text-purple-400 hover:bg-zinc-800 font-bold"
-      onClick={() => {
-        // You could open a "Track Report" modal here
-        triggerToast("This report is currently pending admin review.");
-        setActiveMenuId(null);
-      }}
-    >
-      Track Report
-    </button>
-  )
-)}
+                                !userReports.includes(comment.comment_id) ? (
+                                  <button 
+                                    className="w-full text-left px-4 py-2 text-[10px] text-gray-400 hover:bg-zinc-800 font-bold" 
+                                    onClick={() => { setReportedCommentId(comment.comment_id); setIsReportModalOpen(true); setActiveMenuId(null); }}
+                                  >
+                                    Flag Comment
+                                  </button>
+                                ) : (
+                                  // THE NEW "TRACK REPORT" OPTION
+                                  <button 
+                                    className="w-full text-left px-4 py-2 text-[10px] text-purple-400 hover:bg-zinc-800 font-bold"
+                                    onClick={() => {
+                                      // You could open a "Track Report" modal here
+                                      triggerToast("This report is currently pending admin review.", "success");
+                                      setActiveMenuId(null);
+                                    }}
+                                  >
+                                    Track Report
+                                  </button>
+                                )
+                              )}
                             </div>
                           )}
                         </div>
@@ -825,6 +816,15 @@ export default function CommentDrawer({
       <ToxicityScore 
         isOpen={showToxicity}
         onClose={() => setShowToxicity(false)}
+        // Ensure this prop is passed:
+        onPostAnyway={() => {
+          if (pendingComment) {
+            saveCommentToDB(pendingComment.content, pendingComment.result);
+            setPendingComment(null);
+            // ADD THIS:
+            triggerToast("Comment published successfully!", "success");
+          }
+        }}
         score={toxicityData.score}
         category={toxicityData.category}
         userComment={toxicityData.content}
@@ -859,7 +859,7 @@ export default function CommentDrawer({
             <div className="flex flex-col gap-2">
               <button 
                 onClick={() => handleDeleteComment(deleteConfirmId)} 
-                className="bg-purple-600 hover:bg-purple-900 text-white font-bold py-3 rounded-xl transition-colors text-sm"
+                className="bg-red-900 hover:bg-red-700 text-white font-bold py-3 rounded-xl transition-colors text-sm"
               >
                 Yes, Delete
               </button>

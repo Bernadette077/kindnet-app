@@ -1,6 +1,7 @@
 'use client'
-import React from 'react';
-import { ShieldCheck, X, Edit3, Send, Info } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { ShieldCheck, X, Edit3, Send } from 'lucide-react';
+import { useToast } from './ToastContext'; 
 
 interface ToxicityProps {
   score: number;
@@ -12,6 +13,31 @@ interface ToxicityProps {
 }
 
 export default function ToxicityScore({ score, category, userComment, isOpen, onClose, onPostAnyway }: ToxicityProps) {
+  const triggerToast = useToast();
+
+  // 1. Updated handler with clearer messaging
+  const handleCloseClick = () => {
+    triggerToast("Comment not posted. \t Please review your comment.", "error");
+    onClose();
+  };
+
+  useEffect(() => {
+    if (isOpen) {
+      if (score > 0.6) {
+        triggerToast("Cyberbullying Analysis: High risk content detected.", "error");
+      } else if (score > 0.3) {
+        triggerToast("Cyberbullying Analysis: Potential concern detected.", "warning");
+      } else {
+        // You can keep success or remove it if you prefer not to toast on safe comments
+        triggerToast("Cyberbullying Analysis: Comment is safe to post.", "success");
+      }
+    }
+  }, [isOpen, score, triggerToast]);
+
+  const handleBackdropClick = () => {
+    triggerToast("Please choose to Edit or Post your comment.", "error");
+  };
+
   if (!isOpen) return null;
 
   const getLevelInfo = (val: number) => {
@@ -24,34 +50,37 @@ export default function ToxicityScore({ score, category, userComment, isOpen, on
   const rotation = (score * 180) - 90;
 
   return (
-    <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 md:p-6 overflow-hidden">
-      <div className="absolute inset-0 bg-black/85 backdrop-blur-sm" onClick={onClose} />
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 md:p-6 overflow-hidden">
+      <div 
+        className="absolute inset-0 bg-black/30 backdrop-blur-sm cursor-pointer" 
+        onClick={handleBackdropClick} 
+      />
 
-      {/* Main Container: Removed flex-col scroll logic to keep it static */}
-      <div className="relative bg-[#0A0A0A] w-full max-w-[480px] rounded-[40px] border border-white/10 shadow-2xl animate-in fade-in zoom-in duration-300 mt-15">
+      <div className="relative bg-[#0A0A0A] w-full max-w-[480px] rounded-[40px] border border-white/10 shadow-2xl animate-in fade-in zoom-in duration-300 mt-10">
         
         {/* Header */}
-        <div className="p-5 flex justify-between items-center border-b border-white/5 shrink-0">
-          <div className="flex items-center gap-3 ml-2">
+        <div className="p-4 flex justify-between items-center border-b border-white/10 shrink-0">
+          <div className="flex items-center gap-3 ml-5">
             <ShieldCheck size={20} className="text-[#B620C4]" />
-            <span className="text-white text-sm font-bold uppercase tracking-tight">Cyberbullying Detection</span>
+            <span className="text-white text-sm font-bold uppercase tracking-tight">Cyberbullying Indicator</span>
           </div>
-          <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors mr-2">
-            <X size={22} />
+          {/* 2. Using the updated handleCloseClick function here */}
+          <button 
+            onClick={handleCloseClick} 
+            className="absolute right-3 p-1.5 hover:bg-white/10 rounded-full transition-all mr-3 text-white/40 hover:text-white"
+          >
+            <X size={18} />
           </button>
         </div>
 
-        {/* Content Body: Removed overflow-y-auto and scrollbar-hide to stop scrolling */}
+        {/* Content Body */}
         <div className="p-1 flex flex-col items-center px-10">
-          
-          {/* GAUGE */}
-          <div className="relative w-72 h-36 overflow-hidden mb-2 mt-2 shrink-0">
+          <div className="relative w-70 h-36 overflow-hidden mb-2 mt-0 shrink-0">
             <svg viewBox="0 0 100 50" className="w-full h-full">
               <path d="M 10 50 A 40 40 0 0 1 33.5 17.6" fill="none" stroke="#22c55e" strokeWidth="8" />
               <path d="M 33.5 17.6 A 40 40 0 0 1 66.5 17.6" fill="none" stroke="#eab308" strokeWidth="8" />
               <path d="M 66.5 17.6 A 40 40 0 0 1 90 50" fill="none" stroke="#ef4444" strokeWidth="8" />
             </svg>
-            
             <div 
               className="absolute bottom-0 left-1/2 w-2 h-32 bg-white origin-bottom rounded-full transition-transform duration-1000 ease-out z-20 shadow-[0_0_15px_rgba(255,255,255,0.4)]"
               style={{ transform: `translateX(-50%) rotate(${rotation}deg)` }}
@@ -60,7 +89,6 @@ export default function ToxicityScore({ score, category, userComment, isOpen, on
             </div>
           </div>
 
-          {/* SCORE & LEVEL */}
           <div className="text-center mb-4">
             <h2 className="text-7xl font-black text-white tracking-tighter leading-none">{score.toFixed(2)}</h2>
             <p className={`mt-4 text-[11px] font-bold uppercase tracking-[0.25em] ${level.color}`}>
@@ -68,8 +96,7 @@ export default function ToxicityScore({ score, category, userComment, isOpen, on
             </p>
           </div>
 
-          {/* CATEGORY & BUTTONS SECTION */}
-          <div className="w-full space-y-4 mb-4">
+          <div className="w-full space-y-3 mb-3">
             <p className="text-[10px] text-gray-500 font-bold uppercase tracking-widest text-center">Detected Category</p>
             <div className="w-full py-4 rounded-2xl bg-[#B620C4] text-white text-xs font-black text-center shadow-lg uppercase tracking-widest">
               {category}
@@ -77,7 +104,10 @@ export default function ToxicityScore({ score, category, userComment, isOpen, on
 
             <div className="flex gap-3">
               <button 
-                onClick={onClose} 
+               onClick={() => { 
+                  triggerToast("Returning to editor. Feel free to refine your comment.", "success"); 
+                  onClose(); 
+                }}
                 className="flex-1 py-4 bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 rounded-2xl text-white text-[11px] font-bold uppercase transition-all flex items-center justify-center gap-2"
               >
                 <Edit3 size={16} />
@@ -93,20 +123,10 @@ export default function ToxicityScore({ score, category, userComment, isOpen, on
             </div>
           </div>
 
-          {/* RETRIEVED COMMENT */}
           <div className="w-full p-5 bg-white/[0.03] border border-white/10 rounded-3xl mb-4">
             <p className="text-[10px] text-gray-500 font-bold uppercase mb-2">Your Comment:</p>
             <p className="text-[14px] text-gray-200 italic leading-relaxed">"{userComment}"</p>
           </div>
-
-          {/* DISCLAIMER */}
-          <div className="flex items-center justify-center gap-2 px-4 opacity-40 mb-4">
-            <Info size={12} className="shrink-0" />
-            <p className="text-[9px] text-zinc-400 uppercase font-bold tracking-tighter">
-              AI-generated score for community safety.
-            </p>
-          </div>
-          
         </div>
       </div>
     </div>

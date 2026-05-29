@@ -1,32 +1,43 @@
 'use client'
-import React, { createContext, useContext, useState } from 'react';
-import { CheckCircle2 } from 'lucide-react';
+import React, { createContext, useContext, useState, useCallback } from 'react';
 
-// Create the context
-const ToastContext = createContext((message: string) => {});
+type ToastType = 'success' | 'error' | 'warning'; 
+const ToastContext = createContext((message: string, type: ToastType = 'success') => {});
 
 export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
-  const [toast, setToast] = useState({ isVisible: false, message: '' });
+  const [toast, setToast] = useState({ isVisible: false, message: '', type: 'success' as ToastType });
 
-  const triggerToast = (message: string) => {
-    setToast({ isVisible: true, message });
-    setTimeout(() => setToast({ isVisible: false, message: '' }), 3000);
-  };
+  // Wrap in useCallback to keep the function identity stable
+  const triggerToast = useCallback((message: string, type: ToastType = 'success') => {
+    setToast({ isVisible: true, message, type });
+    setTimeout(() => setToast({ isVisible: false, message: '', type: 'success' }), 5000);
+  }, []); // Empty dependencies ensure this is only created once
 
   return (
     <ToastContext.Provider value={triggerToast}>
       {children}
       
-      {/* Toast UI rendered directly here */}
       {toast.isVisible && (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[30000] flex items-center gap-3 bg-[#1a1a1a] border border-white/10 text-white px-6 py-3 rounded-full shadow-2xl animate-in slide-in-from-top-5 duration-300">
-          <CheckCircle2 className="text-green-500" size={18} />
-          <p className="text-xs font-bold tracking-wide">{toast.message}</p>
+        <div className={`fixed top-24 right-6 z-[30000] flex items-center gap-4 px-6 py-4 rounded-2xl shadow-2xl border backdrop-blur-md transition-all duration-300 ${
+          toast.type === 'error' 
+            ? 'bg-red-950/20 border-red-500/40 text-red-200' 
+            : toast.type === 'warning'
+            ? 'bg-yellow-950/20 border-yellow-500/40 text-yellow-200' 
+            : 'bg-emerald-950/20 border-emerald-500/40 text-emerald-200'
+        }`}>
+          <div className="relative flex h-3 w-3 items-center justify-center shrink-0">
+            <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                toast.type === 'error' ? 'bg-red-400' : toast.type === 'warning' ? 'bg-yellow-400' : 'bg-emerald-400'
+            }`}></span>
+            <span className={`relative inline-flex rounded-full h-2 w-2 ${
+                toast.type === 'error' ? 'bg-red-500' : toast.type === 'warning' ? 'bg-yellow-500' : 'bg-emerald-500'
+            }`}></span>
+          </div>
+          <p className="text-sm font-semibold tracking-wide">{toast.message}</p>
         </div>
       )}
     </ToastContext.Provider>
   );
 };
 
-// Hook for easy use in any component
 export const useToast = () => useContext(ToastContext);

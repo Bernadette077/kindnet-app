@@ -4,6 +4,7 @@ import Navbar from "@/components/ui/(SocialApp)/Navbar";
 import CommentDrawer from "@/components/ui/(SocialApp)/Comment"; 
 import { Share, Grid, MoreHorizontal, Loader2, X, Camera, Smile, AlertCircle} from 'lucide-react';
 import { createClient } from '../../../../utils/supabase/client';
+import { useToast } from '../../../components/ui/(SocialApp)/ToastContext';
 
 export default function CleanProfile() {
   const supabase = createClient();
@@ -382,7 +383,7 @@ export default function CleanProfile() {
           <div className="absolute inset-0 bg-black/20 backdrop-blur-xs" onClick={handleCloseModal} />
           
           {/* Main Container - Width locked to 400px to avoid "fatness" */}
-          <div className="relative bg-[#0d0d0d] border border-white/10 w-full max-w-[400px] h-fit rounded-3xl shadow-[0_0_50px_-12px_rgba(168,85,247,0.15)] overflow-hidden flex flex-col animate-in fade-in zoom-in duration-300">
+          <div className="relative bg-[#0d0d0d] border border-white/10 w-full max-w-[480px] h-fit rounded-3xl shadow-[0_0_50px_-12px_rgba(168,85,247,0.15)] overflow-hidden flex flex-col animate-in fade-in zoom-in duration-300">
             
             {/* HEADER */}
             <div className="relative flex items-center justify-center p-4 border-b border-white/[0.08] shrink-0">
