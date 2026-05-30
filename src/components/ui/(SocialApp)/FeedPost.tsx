@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { createClient } from '../../../../utils/supabase/client';
 import ReportModal from '@/components/ui/(SocialApp)/ReportModal';
-import { Heart, MessageCircle, Bookmark, Share2, MoreHorizontal, Image as ImageIcon, X } from 'lucide-react';
+import { Heart, MessageCircle, Bookmark, Share2, MoreHorizontal, Image as ImageIcon, X, Sparkles } from 'lucide-react';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { useToast } from '../../../components/ui/(SocialApp)/ToastContext';
 import SparkModal from './SparkModal';
@@ -54,6 +54,9 @@ export default function FeedPost({
   const [isSparked, setIsSparked] = useState(false); // Check status on load
   const [userKP, setUserKP] = useState<number>(0); // New state for KP balance
   const [sparkerName, setSparkerName] = useState<string | null>(null);  
+  const [sparkNote, setSparkNote] = useState<string | null>(null);
+  const [timeLeft, setTimeLeft] = useState("");
+  const [expiresAt, setExpiresAt] = useState<string | null>(null);
 
  // 1. Format the time (e.g., "5m", "2h")
   const timeAgo = formatDistanceToNowStrict(new Date(timestamp), { addSuffix: false })
@@ -68,6 +71,7 @@ export default function FeedPost({
     // 2. Add this inside your PostCard component
     useEffect(() => {
       const checkPrivacyAndFetchData = async () => {
+        console.log("DEBUG: Checking post_id:", post_id);
         const { data: { user: viewer } } = await supabase.auth.getUser();
         if (!viewer) return;
 
@@ -133,14 +137,47 @@ export default function FeedPost({
     // 1. Updated useEffect to check spark status
     useEffect(() => {
       const checkSparkStatus = async () => {
-        const { data } = await supabase
+        // STEP 1: Ask for an array of active sparks, max 1, sorted newest first
+        const { data: sparkDataArray, error: sparkError } = await supabase
           .from('sparks')
-          .select('id')
+          .select('id, user_id, expires_at, spark_note')
           .eq('post_id', post_id)
           .gt('expires_at', new Date().toISOString())
-          .maybeSingle();
+          .order('created_at', { ascending: false }) 
+          .limit(1); // ✨ REMOVED .maybeSingle() to prevent the empty object crash!
           
-        if (data) setIsSparked(true);
+        if (sparkError) {
+          console.error("Error fetching spark:", sparkError.message || sparkError);
+          return; 
+        }
+
+        // STEP 2: Check if our array has at least one spark inside it
+        if (sparkDataArray && sparkDataArray.length > 0) {
+          const activeSpark = sparkDataArray[0]; // Grab the newest spark from the array
+          
+          setIsSparked(true); 
+          setSparkNote(activeSpark.spark_note || ""); // ✨ Save the note to state! 
+          setExpiresAt(activeSpark.expires_at);
+          
+          // Now safely fetch the name of the person who sparked it
+          const { data: profileData } = await supabase
+            .from('profiles')
+            .select('account_tag')
+            .eq('id', activeSpark.user_id)
+            .maybeSingle(); // This is safe here because id is a strict Primary Key
+            
+          if (profileData && profileData.account_tag) {
+            setSparkerName(profileData.account_tag);
+          } else {
+            setSparkerName("a Curator"); 
+          }
+        } else {
+         // Reset states if no active spark found
+          setIsSparked(false);
+          setSparkNote("");
+          setSparkerName(null);
+          setExpiresAt(null);
+        }
       };
 
       checkSparkStatus();
@@ -157,6 +194,15 @@ export default function FeedPost({
           return;
         }
 
+        // 🌟 NEW: Fetch the logged-in user's account_tag from the profiles table
+        const { data: myProfile } = await supabase
+          .from('profiles')
+          .select('account_tag')
+          .eq('id', user.id)
+          .maybeSingle();
+
+        const myAccountTag = myProfile?.account_tag || 'a Curator';
+
         // 1. DEDUCT KP POINTS (Calls your RPC function)
         const { error: rpcError } = await supabase.rpc('deduct_user_kp', {
           u_id: user.id,
@@ -164,15 +210,13 @@ export default function FeedPost({
         });
 
         if (rpcError) {
-          // This will catch the 'Insufficient KP balance' error from your SQL function
           throw new Error(rpcError.message || "Insufficient KP balance.");
         }
 
         // 2. INSERT INTO SPARKS TABLE
-        // Note: Column name updated to 'points_spent' per your preference
         const { error: sparkError } = await supabase.from('sparks').insert({
           post_id: post_id,
-          user_id: user.id,
+          user_id: user.id, // This saves YOUR id to the database
           expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
           points_spent: SPARK_COST 
         });
@@ -181,6 +225,7 @@ export default function FeedPost({
 
         // 3. SUCCESS: Update UI and notify user
         setIsSparked(true);
+        setSparkerName(myAccountTag); // ✨ Sets your account_tag instantly!
         setIsSparkModalOpen(false);
         triggerToast("✨ Post Sparked! It is activated for 24 hours.", "success");
 
@@ -200,6 +245,28 @@ export default function FeedPost({
         ✨ Spark Post (5 KP)
       </button>
     )}
+
+    useEffect(() => {
+      if (!isSparked || !expiresAt) return; // 'expiresAt' comes from your spark data
+
+      const timer = setInterval(() => {
+        const now = new Date().getTime();
+        const expiry = new Date(expiresAt).getTime();
+        const diff = expiry - now;
+
+        if (diff <= 0) {
+          clearInterval(timer);
+          setTimeLeft("Expired");
+          setIsSparked(false); // UI will auto-hide
+        } else {
+          const hours = Math.floor(diff / (1000 * 60 * 60));
+          const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+          setTimeLeft(`${hours}h ${mins}m left`);
+        }
+      }, 1000); // Updates every second
+
+      return () => clearInterval(timer);
+    }, [isSparked, expiresAt]);
 
     const handleLike = async () => {
       const { data: { user } } = await supabase.auth.getUser();
@@ -271,6 +338,63 @@ export default function FeedPost({
               }
             });
           }
+
+         // --- 5. SPARK LIKE LOGIC ---
+const { data: spark } = await supabase
+  .from('sparks')
+  .select('id, user_id')
+  .eq('post_id', post_id)
+  .gt('expires_at', 'now()')
+  .maybeSingle();
+
+if (spark) {
+  // Use authorId from state, but fallback to a fetch if it's missing
+  const currentAuthorId = authorId; 
+  const isSelfLike = (user.id === currentAuthorId || user.id === spark.user_id);
+
+  if (!isSelfLike && currentAuthorId) {
+    const { data: existingLog } = await supabase
+      .from('spark_log')
+      .select('id')
+      .eq('spark_id', spark.id)
+      .eq('recipient_id', user.id)
+      .eq('reward_type', 'liker_check');
+
+    if (!existingLog || existingLog.length === 0) {
+      const { count } = await supabase
+        .from('spark_log')
+        .select('id', { count: 'exact', head: true })
+        .eq('spark_id', spark.id)
+        .eq('reward_type', 'liker_check');
+
+      if ((count || 0) < 5) {
+        const { error: insertErr } = await supabase.from('spark_log').insert({
+          spark_id: spark.id, 
+          target_id: post_id, 
+          recipient_id: user.id,
+          reward_type: 'liker_check', 
+          amount_granted: 0
+        });
+
+        if (!insertErr) {
+          // Fetch author name safely
+          const { data: authorProfile } = await supabase
+            .from('profiles')
+            .select('account_tag')
+            .eq('id', currentAuthorId)
+            .maybeSingle(); // Changed from .single() to maybeSingle()
+
+          const tag = authorProfile?.account_tag || "the author";
+          triggerToast(`✨ Your like helped @${tag} earn a kindness point!`, "success");
+        } else {
+          console.error("Insert failed:", insertErr);
+        }
+      } else {
+        triggerToast("Daily KP cap reached for this post! 🌟", "warning"); 
+      }
+    }
+  }
+}
         }
       }
     };
@@ -360,7 +484,55 @@ export default function FeedPost({
   };
 
   return (
-    <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 overflow-hidden shadow-xl hover:border-gray-700 transition-colors relative mb-6">
+    <div className={`backdrop-blur-md rounded-2xl overflow-hidden transition-all duration-500 relative mb-6 border ${
+      isSparked 
+        ? 'bg-[#1a0a1c]/90 border-[#B620C4] shadow-[0_0_20px_rgba(182,32,196,0.15)]' 
+        : 'bg-[#121212]/80 border-gray-800 shadow-xl hover:border-gray-700'
+    }`}>
+      
+      {isSparked && (
+        <div className="bg-gradient-to-r from-[#B620C4]/20 to-transparent px-4 py-2 border-b border-[#B620C4]/20 flex items-center gap-2">
+          <Sparkles size={14} className="text-[#B620C4]" />
+          <span className="text-[11px] font-bold text-[#B620C4] uppercase tracking-wider">
+            Sparked by @{sparkerName}
+            {timeLeft && <span className="ml-2 opacity-70">• {timeLeft}</span>}
+          </span>
+        </div>
+        
+      )}
+
+      {/* ✨ INTEGRATED CURATOR NOTE ✨ */}
+            {/* {isSparked && sparkNote && (
+              <div className="p-3 bg-[#B620C4]/5 border border-[#B620C4]/20 rounded-xl">
+                <div className="flex items-center gap-2 mb-1">
+                  <Sparkles size={12} className="text-[#B620C4]" />
+                  <span className="text-[10px] font-bold text-[#B620C4] uppercase tracking-wider">
+                    Curator's Note
+                  </span>
+                </div>
+                <p className="text-xs text-gray-300 italic">
+                  "{sparkNote}"
+                </p>
+              </div>
+            )} */}
+
+      
+
+      {/* GOLDEN BANNER */}
+      {/* <div className={`backdrop-blur-md rounded-2xl overflow-hidden transition-all duration-500 relative mb-6 border ${
+      isSparked 
+        ? 'bg-[#1a170a]/90 border-[#EAB308] shadow-[0_0_20px_rgba(234,179,8,0.15)]' 
+        : 'bg-[#121212]/80 border-gray-800 shadow-xl hover:border-gray-700'
+    }`}>
+      
+      {isSparked && (
+        <div className="bg-gradient-to-r from-[#EAB308]/20 to-transparent px-4 py-2 border-b border-[#EAB308]/20 flex items-center gap-2">
+          <Sparkles size={14} className="text-[#EAB308]" />
+          <span className="text-[11px] font-bold text-[#EAB308] uppercase tracking-wider">
+            Sparked by @{sparkerName}
+          </span>
+        </div>
+      )} */}
       
       {/* HEADER SECTION */}
       <div className="p-4 flex items-center justify-between">
@@ -489,9 +661,24 @@ export default function FeedPost({
               </div>
             )}
 
+            {/* {isSparked && sparkNote && (
+              <div className="p-3 bg-[#B620C4]/5 ">
+                <div className="flex items-center gap-2 mb-1">
+                  <Sparkles size={12} className="text-[#B620C4]" />
+                  <span className="text-[10px] font-bold text-[#B620C4] uppercase tracking-wider">
+                    Curator's Note
+                  </span>
+                </div>
+                <p className="text-xs text-gray-300 italic">
+                  "{sparkNote}"
+                </p>
+              </div>
+            )} */}
+
             {/* INTERACTION SECTION (Now aligned with the caption) */}
             {!isEditing && (
               <div className="px-4 pt-3">
+                
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-4"> {/* Consistent gap like IG */}
                     <Heart 
