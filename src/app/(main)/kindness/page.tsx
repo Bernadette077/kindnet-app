@@ -10,6 +10,39 @@ import {
   ArrowRight, Users, Zap, ExternalLink, PenTool, Trophy
 } from 'lucide-react';
 
+// Add these helper functions inside your ReimaginedKindnessPage component
+const getIconForMission = (key: string) => {
+  const icons: any = {
+    daily_likes: <Heart size={18} className="text-pink-500" />,
+    daily_comments: <MessageCircle size={18} className="text-blue-400" />,
+    daily_story: <PenTool size={18} className="text-purple-400" />,
+    daily_status: <Sparkles size={18} className="text-yellow-400" />,
+    super_spark: <Zap size={18} className="text-teal-400" />
+  };
+  return icons[key] || <Info size={18} />;
+};
+
+const getDescForMission = (key: string) => {
+  const descs: any = {
+    daily_likes: "Spread some love! Like posts in your feed today to acknowledge others.",
+    daily_comments: "Deepen your connections. Leave supportive comments on your friends' posts.",
+    daily_story: "Share a post about a kind event that happened in your life today.",
+    daily_status: "Update your 'Gratitude Status' to share a quick positive thought.",
+    super_spark: "Use your daily 'Super Like' on a post that truly moved you."
+  };
+  return descs[key] || "Complete this daily challenge!";
+};
+
+const getLinkForMission = (key: string) => {
+  const links: any = {
+    daily_likes: "/feeds",
+    daily_comments: "/feeds",
+    daily_story: "/create-post",
+    daily_status: "/profile",
+    super_spark: "/feeds"
+  };
+  return links[key] || "/";
+};
 
 export default function ReimaginedKindnessPage() {
   const supabase = createClient();
@@ -50,91 +83,88 @@ export default function ReimaginedKindnessPage() {
     setDays(Array(7).fill(false).map((_, i) => i < boxesToLight));
   };
 
-  // --- 2. FETCH THE DATA ---
   useEffect(() => {
-  const getInitialData = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    
-    if (user) {
+    const getInitialData = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
       const userId = user.id;
       const today = new Date().toISOString().split('T')[0];
 
-      // Inside your getInitialData function
-      const [profResponse, kindResponse, missionResponse, leaderboardResponse] = await Promise.all([
+      // We combine EVERYTHING into one big fetch call
+      const [
+        profResponse, 
+        kindResponse, 
+        progressResponse, 
+        leaderboardResponse, 
+        defResponse // <--- Added mission definitions here
+      ] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', userId).single(),
         supabase.from('kindness').select('*').eq('id', userId).single(),
         supabase.from('mission_progress').select('*').eq('user_id', userId).eq('day_date', today),
-        
-        // FETCH ALL USERS WITH THEIR KINDNESS DATA
-        supabase
-          .from('profiles')
-          .select(`
-            id,
-            first_name,
-            last_name,
-            account_tag,
-            avatar_url,
-            kindness!kindness_id_fkey (
-              total_kp
-            )
-          `)
+        supabase.from('profiles').select(`
+          id, first_name, last_name, account_tag, avatar_url,
+          kindness!kindness_id_fkey (total_kp)
+        `),
+        supabase.from('mission_definition').select('*') // <--- Fetching the rules
       ]);
 
-      
-
+      // 1. Handle Profile & Kindness Data (Your original features)
       if (profResponse.data) setProfile(profResponse.data);
-      if (missionResponse.data) setDailyMissions(missionResponse.data);
       
-      // Process Leaderboard Data - Updated for better array safety
-      if (leaderboardResponse.data) {
-        console.log("LEADERBOARD DATA CHECK:", leaderboardResponse.data);
+      // 2. Handle Missions (New Dynamic Logic)
+      const definitions = defResponse.data || [];
+      const progress = progressResponse.data || [];
+      
+      const mergedMissions = definitions.map(def => {
+        const existing = progress.find(p => p.mission_key === def.mission_key);
+        return {
+          mission_key: def.mission_key,
+          title: def.mission_key.replace('_', ' ').toUpperCase(), 
+          current_progress: existing ? existing.current_progress : 0,
+          target_goal: def.target_goal,
+          reward_amount: def.reward_amount,
+          is_rewarded: existing ? existing.is_rewarded : false
+        };
+      });
+      setDailyMissions(mergedMissions);
 
+      // 3. Handle Leaderboard (Your original logic)
+      if (leaderboardResponse.data) {
         const formattedLeaderboard = leaderboardResponse.data.map((person: any) => {
-          // Look closely at the data structure: usually kindness is an array
           let points = 0;
           if (person.kindness) {
-            if (Array.isArray(person.kindness) && person.kindness.length > 0) {
-              points = person.kindness[0].total_kp;
-            } else if (!Array.isArray(person.kindness)) {
-              points = (person.kindness as any).total_kp || 0;
-            }
+            if (Array.isArray(person.kindness) && person.kindness.length > 0) points = person.kindness[0].total_kp;
+            else if (!Array.isArray(person.kindness)) points = person.kindness.total_kp || 0;
           }
-
           return {
             id: person.id,
             name: `${person.first_name || ''} ${person.last_name || ''}`.trim() || 'Anonymous',
             tag: person.account_tag || 'user',
-            kp: points, 
+            kp: points,
             avatar: person.avatar_url,
             isMe: person.id === userId
           };
         });
-
-        // Sort by KP highest to lowest
-        const sortedLeaderboard = formattedLeaderboard.sort((a, b) => (b.kp || 0) - (a.kp || 0));
-        setLeaderboard(sortedLeaderboard.slice(0, 10));
+        setLeaderboard(formattedLeaderboard.sort((a, b) => (b.kp || 0) - (a.kp || 0)).slice(0, 10));
       }
 
-            if (kindResponse.data) {
-              setKindnessData(kindResponse.data);
-              updateVisualBoxes(kindResponse.data.current_streak || 0);
-            } else {
-              // Logic to create kindness row for the current user if it doesn't exist
-              const { data: newKData } = await supabase
-                .from('kindness')
-                .insert([{ id: userId, total_kp: 0, current_streak: 0 }])
-                .select().single();
-              
-              if (newKData) setKindnessData(newKData);
-            }
-          }
-          setLoading(false);
-        };
+      // 4. Handle Kindness/Streak Data (Your original logic)
+      if (kindResponse.data) {
+        setKindnessData(kindResponse.data);
+        updateVisualBoxes(kindResponse.data.current_streak || 0);
+      } else {
+        const { data: newKData } = await supabase
+          .from('kindness')
+          .insert([{ id: userId, total_kp: 0, current_streak: 0 }])
+          .select().single();
+        if (newKData) setKindnessData(newKData);
+      }
 
-        getInitialData();
-      }, []);
+      setLoading(false);
+    };
 
-
+    getInitialData();
+  }, []);
 
   // --- 3. CHECK-IN LOGIC (Hard Reset + Bonus) ---
   const handleCheckIn = async () => {
@@ -433,8 +463,8 @@ export default function ReimaginedKindnessPage() {
 
         <MissionCard
           icon={<Zap size={18} className="text-teal-400" />}
-          title="Spark 3 Individual's Post"
-          desc="Use your daily 'Super Like' on a post that truly moved you."
+          title="Spark 1 Individual's Post"
+          desc="Spark a post that shared a kind act or truly touched your day."
           progress={getProgress('super_spark')}
           total={getTarget('super_spark')}
           reward={getReward('super_spark')}

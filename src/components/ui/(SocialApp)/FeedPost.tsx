@@ -194,7 +194,7 @@ export default function FeedPost({
           return;
         }
 
-        // 🌟 NEW: Fetch the logged-in user's account_tag from the profiles table
+        // 1. Fetch user tag
         const { data: myProfile } = await supabase
           .from('profiles')
           .select('account_tag')
@@ -203,31 +203,37 @@ export default function FeedPost({
 
         const myAccountTag = myProfile?.account_tag || 'a Curator';
 
-        // 1. DEDUCT KP POINTS (Calls your RPC function)
+        // 2. Deduct KP
         const { error: rpcError } = await supabase.rpc('deduct_user_kp', {
           u_id: user.id,
           amount: SPARK_COST
         });
+        if (rpcError) throw new Error(rpcError.message || "Insufficient KP balance.");
 
-        if (rpcError) {
-          throw new Error(rpcError.message || "Insufficient KP balance.");
-        }
-
-        // 2. INSERT INTO SPARKS TABLE
+        // 3. Insert into Sparks
         const { error: sparkError } = await supabase.from('sparks').insert({
           post_id: post_id,
-          user_id: user.id, // This saves YOUR id to the database
+          user_id: user.id,
           expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
           points_spent: SPARK_COST 
         });
-
         if (sparkError) throw sparkError;
 
-        // 3. SUCCESS: Update UI and notify user
+        // 4. Update Mission Progress
+        const { error: missionError } = await supabase.rpc('increment_mission_progress', { 
+  u_id: user.id, 
+  m_key: 'super_spark' 
+});
+
+if (missionError) {
+  console.error("Mission update failed:", missionError);
+}
+
+        // 5. SUCCESS: Update UI ONCE
         setIsSparked(true);
-        setSparkerName(myAccountTag); // ✨ Sets your account_tag instantly!
+        setSparkerName(myAccountTag);
         setIsSparkModalOpen(false);
-        triggerToast("✨ Post Sparked! It is activated for 24 hours.", "success");
+        triggerToast("✨ Post Sparked! Mission progress updated.", "success");
 
       } catch (err: any) {
         console.error("Sparking failed:", err);
@@ -339,62 +345,62 @@ export default function FeedPost({
             });
           }
 
-         // --- 5. SPARK LIKE LOGIC ---
-const { data: spark } = await supabase
-  .from('sparks')
-  .select('id, user_id')
-  .eq('post_id', post_id)
-  .gt('expires_at', 'now()')
-  .maybeSingle();
+          // --- 5. SPARK LIKE LOGIC ---
+          const { data: spark } = await supabase
+            .from('sparks')
+            .select('id, user_id')
+            .eq('post_id', post_id)
+            .gt('expires_at', 'now()')
+            .maybeSingle();
 
-if (spark) {
-  // Use authorId from state, but fallback to a fetch if it's missing
-  const currentAuthorId = authorId; 
-  const isSelfLike = (user.id === currentAuthorId || user.id === spark.user_id);
+          if (spark) {
+            // Use authorId from state, but fallback to a fetch if it's missing
+            const currentAuthorId = authorId; 
+            const isSelfLike = (user.id === currentAuthorId || user.id === spark.user_id);
 
-  if (!isSelfLike && currentAuthorId) {
-    const { data: existingLog } = await supabase
-      .from('spark_log')
-      .select('id')
-      .eq('spark_id', spark.id)
-      .eq('recipient_id', user.id)
-      .eq('reward_type', 'liker_check');
+            if (!isSelfLike && currentAuthorId) {
+              const { data: existingLog } = await supabase
+                .from('spark_log')
+                .select('id')
+                .eq('spark_id', spark.id)
+                .eq('recipient_id', user.id)
+                .eq('reward_type', 'liker_check');
 
-    if (!existingLog || existingLog.length === 0) {
-      const { count } = await supabase
-        .from('spark_log')
-        .select('id', { count: 'exact', head: true })
-        .eq('spark_id', spark.id)
-        .eq('reward_type', 'liker_check');
+              if (!existingLog || existingLog.length === 0) {
+                const { count } = await supabase
+                  .from('spark_log')
+                  .select('id', { count: 'exact', head: true })
+                  .eq('spark_id', spark.id)
+                  .eq('reward_type', 'liker_check');
 
-      if ((count || 0) < 5) {
-        const { error: insertErr } = await supabase.from('spark_log').insert({
-          spark_id: spark.id, 
-          target_id: post_id, 
-          recipient_id: user.id,
-          reward_type: 'liker_check', 
-          amount_granted: 0
-        });
+                if ((count || 0) < 5) {
+                  const { error: insertErr } = await supabase.from('spark_log').insert({
+                    spark_id: spark.id, 
+                    target_id: post_id, 
+                    recipient_id: user.id,
+                    reward_type: 'liker_check', 
+                    amount_granted: 0
+                  });
 
-        if (!insertErr) {
-          // Fetch author name safely
-          const { data: authorProfile } = await supabase
-            .from('profiles')
-            .select('account_tag')
-            .eq('id', currentAuthorId)
-            .maybeSingle(); // Changed from .single() to maybeSingle()
+                  if (!insertErr) {
+                    // Fetch author name safely
+                    const { data: authorProfile } = await supabase
+                      .from('profiles')
+                      .select('account_tag')
+                      .eq('id', currentAuthorId)
+                      .maybeSingle(); // Changed from .single() to maybeSingle()
 
-          const tag = authorProfile?.account_tag || "the author";
-          triggerToast(`✨ Your like helped @${tag} earn a kindness point!`, "success");
-        } else {
-          console.error("Insert failed:", insertErr);
-        }
-      } else {
-        triggerToast("Daily KP cap reached for this post! 🌟", "warning"); 
-      }
-    }
-  }
-}
+                    const tag = authorProfile?.account_tag || "the author";
+                    triggerToast(`✨ Your like helped @${tag} earn a kindness point!`, "success");
+                  } else {
+                    console.error("Insert failed:", insertErr);
+                  }
+                } else {
+                  triggerToast("Daily KP cap reached for this post! 🌟", "warning"); 
+                }
+              }
+            }
+          }
         }
       }
     };
