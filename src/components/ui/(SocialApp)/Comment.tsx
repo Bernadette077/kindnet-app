@@ -119,11 +119,13 @@ export default function CommentDrawer({
     caption: string;
     created_at: string;
     avatar_url: string | null; // Tells TS this can be a string or null
+    author_id: string | null;
   }>({ 
     image: initialImage || '', 
     caption: initialCaption || '',
     created_at: postDate || '',
-    avatar_url: null // Added comma before this line
+    avatar_url: null, // Added comma before this line
+    author_id: null
   });
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -190,6 +192,7 @@ export default function CommentDrawer({
           image_url, 
           caption, 
           created_at,
+          author_id,
           profiles!author_id (avatar_url)
         `)
         .eq('post_id', post_id)
@@ -200,6 +203,7 @@ export default function CommentDrawer({
           image: data.image_url, 
           caption: data.caption, 
           created_at: data.created_at,
+          author_id: data.author_id,
           // Extract the avatar from the joined profiles table
           avatar_url: (data.profiles as any)?.avatar_url || null
         });
@@ -255,6 +259,8 @@ export default function CommentDrawer({
     }
   };
 
+  //triggerToast("Comment published successfully!", "success");
+
   // --- ADD THIS HELPER FUNCTION ABOVE handlePostComment ---
   const saveCommentToDB = async (content: string, topResult: { score: number, label: string }) => {
     const { data: { user } } = await supabase.auth.getUser();
@@ -262,12 +268,14 @@ export default function CommentDrawer({
 
     setIsLoading(true);
 
+    const parent_comment_id = replyingTo?.id || null;
+
     // 1. SAVE TO SUPABASE
     const { error } = await supabase.from('comments').insert({
       post_id,
       author_id: user.id,
       content: content,
-      parent_id: replyingTo?.id || null,
+      parent_id: parent_comment_id,
       status: 'active',
       category: topResult.label,
       toxicity_category: topResult.label,
@@ -277,19 +285,90 @@ export default function CommentDrawer({
     if (error) {
       alert("Database Error: " + error.message);
     } else {
-      // 2. GAMIFICATION (Your original logic)
+      // 2. GAMIFICATION LOGIC (UPDATED FOR PERFECT SYNC)
+      
+      // Get the date
+      const today = new Date().toISOString().split('T')[0];
+      
+      // Step A: Check old progress BEFORE the update
+      let oldProgress = 0;
+      const { data: oldMissionData } = await supabase
+        .from('mission_progress')
+        .select('current_progress')
+        .eq('user_id', user.id)
+        .eq('mission_key', 'daily_comments')
+        .eq('day_date', today)
+        .single();
+      
+      if (oldMissionData) oldProgress = oldMissionData.current_progress;
+
+      // Step B: Check rules
       if (topResult.score < 0.3) {
-        await supabase.rpc('increment_mission_progress', { 
-          u_id: user.id, 
-          m_key: 'daily_comments', 
-          t_goal: 3, 
-          target_post_id: post_id 
-        });
-        setShowToast(true);
-        setTimeout(() => setShowToast(false), 3000);
+        const post_author_id = postData.author_id;
+        const current_user_id = user.id;
+
+        const isOthersPost = post_author_id !== current_user_id;
+        const isReplyOnOwnPost = (post_author_id === current_user_id) && (parent_comment_id !== null);
+
+        if (isOthersPost || isReplyOnOwnPost) {
+          // Trigger the increment
+          const { error: missionError } = await supabase.rpc('increment_mission_progress', { 
+            u_id: current_user_id, 
+            m_key: 'daily_comments', 
+            t_goal: 3, 
+            target_post_id: post_id 
+          });
+
+          if (!missionError) {
+            // Step C: FETCH NEW PROGRESS DIRECTLY FROM DATABASE!
+            const { data: newMissionData } = await supabase
+              .from('mission_progress')
+              .select('current_progress')
+              .eq('user_id', user.id)
+              .eq('mission_key', 'daily_comments')
+              .eq('day_date', today)
+              .single();
+
+            const newProgress = newMissionData?.current_progress || oldProgress;
+
+            // Step D: Show the exact correct toast
+            if (newProgress > oldProgress) {
+              // The database actually gave them a point!
+              if (newProgress >= 3) {
+                triggerToast("Mission Completed! 3 Positive Comments done.", "mission");
+              } else {
+                triggerToast(`3 Positive Comments: Progress ${newProgress}/3`, "mission");
+              }
+            } else {
+              // The database DID NOT give them a point (e.g., they maxed out or duplicated a post)
+              if (oldProgress >= 3) {
+                triggerToast("Comment published.", "success");
+              } else {
+                triggerToast("Comment published. Tip: Comment on different posts for progress!", "info");
+              }
+            }
+          } else {
+            triggerToast("Comment published, but sync failed.", "error");
+          }
+          
+        } else {
+          // SAFE, BUT INVALID (Own post, not a reply)
+          if (oldProgress < 3) {
+            triggerToast("Comment published. Tip: Reply to peers for mission progress!", "mission");
+          } else {
+             triggerToast("Comment published.", "success");
+          }
+        }
+      } else {
+        // TOXICITY DETECTED
+        if (oldProgress < 3) {
+           triggerToast("Comment published. No mission progress for flagged content.", "warning");
+        } else {
+           triggerToast("Comment published.", "success");
+        }
       }
 
-      // 3. CLEANUP & REFRESH
+      // 4. CLEANUP & REFRESH
       setCommentText('');
       setReplyingTo(null);
       await fetchComments(true); 
@@ -459,10 +538,10 @@ export default function CommentDrawer({
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-2 pt-16 md:p-4">
       <div className="absolute inset-0 bg-black/60 " onClick={onClose} />
 
-      <div className="relative bg-[#141414] w-[0%] md:w-full max-w-[1050px] h-full max-h-[85vh] md:h-[80vh] flex flex-col md:flex-row overflow-hidden border border-white/10 rounded-2xl shadow-2xl mt-10">
+      <div className="relative bg-[#141414] w-[85%] md:w-full max-w-[1000px] h-full max-h-[85vh] md:h-[80vh] flex flex-col md:flex-row overflow-hidden border border-white/10 rounded-2xl shadow-2xl mt-10">
         
         {/* MOBILE HEADER */}
-        <div className="flex md:hidden p-4 border-b border-white/1 items-center justify-between shrink-0 bg-[#050505]">
+        {/* <div className="flex md:hidden p-4 border-b border-white/1 items-center justify-between shrink-0 bg-[#050505]">
           <div className="flex items-center gap-3">
             <div className="w-7 h-7 rounded-full bg-purple-600 flex items-center justify-center text-[9px] text-white font-bold">
               {postAuthor.substring(0,2).toUpperCase()}
@@ -470,7 +549,7 @@ export default function CommentDrawer({
             <span className="font-bold text-white text-[10px] uppercase tracking-widest">{postAuthor}</span>
           </div>
           <X className="text-white/50 w-5 h-5 cursor-pointer" onClick={onClose} />
-        </div>
+        </div> */}
 
         {/* IMAGE SECTION */}
         <div className="flex-[0.8] md:flex-[1.2] bg-[#050505] flex items-center justify-center border-b md:border-b-0 md:border-r border-white/5 overflow-hidden shrink-0">
@@ -822,7 +901,7 @@ export default function CommentDrawer({
             saveCommentToDB(pendingComment.content, pendingComment.result);
             setPendingComment(null);
             // ADD THIS:
-            triggerToast("Comment published successfully!", "success");
+            // triggerToast("Comment published successfully!", "success");
           }
         }}
         score={toxicityData.score}
