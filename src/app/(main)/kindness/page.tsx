@@ -7,7 +7,7 @@ import { createClient } from '../../../../utils/supabase/client';
 import { 
   Heart, Sparkles, ShieldCheck, MessageCircle, RefreshCcw, 
   Info, CheckCircle2, ShieldAlert, ChevronDown,
-  ArrowRight, Users, Zap, ExternalLink, PenTool, Trophy
+  ArrowRight, Users, Zap, ExternalLink, PenTool, Trophy, X, FileText
 } from 'lucide-react';
 
 // Add these helper functions inside your ReimaginedKindnessPage component
@@ -56,6 +56,48 @@ export default function ReimaginedKindnessPage() {
   const [activeTab, setActiveTab] = useState<'missions' | 'leaderboard'>('missions');
   const [dailyMissions, setDailyMissions] = useState<any[]>([]);
   const [leaderboard, setLeaderboard] = useState<any[]>([]);
+  const [activeActionModal, setActiveActionModal] = useState<'spark' | 'shield' | null>(null);
+  const [topSparkedPosts, setTopSparkedPosts] = useState<any[]>([]);
+
+  // ADD THIS DATA DICTIONARY:
+  const actionInfo: any = {
+    spark: {
+      title: "KINDNESS SPARK",
+      icon: <Sparkles size={18} className="text-[#B620C4]" />, // Matches title color
+      purpose: "The goal of the Kindness Spark is to promote posts with elements of kindness or content that has simply made your day.",
+      howItWorks: [
+        "Find a post in the feed that deserves recognition.",
+        "Click the Spark action to activate the 24-hour boost.",
+        "The post is instantly highlighted with a glowing visual effect to signify that it is activated."
+      ],
+      benefits: [
+        { role: "The Author", reward: "Earns 1 KP per new like (max 5 KP)." },
+        { role: "The Sparker", reward: "Earns 1 KP when the post reaches 5 likes." },
+        { role: "Commenters", reward: "Earns 1 KP per positive comment (max 2 KP)." }
+      ],
+      cost: 5,
+      buttonText: "Activate Now",
+      link: "/feeds"
+    },
+    shield: {
+      title: "DIGITAL SHIELD",
+      icon: <ShieldCheck size={18} className="text-[#B620C4]" />, // Matches title color
+      purpose: "Deploy an active filter on a specific thread to proactively block harmful or toxic language.",
+      howItWorks: [
+        "Select a post that is receiving or is vulnerable to toxic comments.",
+        "Activate the Digital Shield for that specific thread.",
+        "An enhanced NLP moderation layer automatically hides toxicity for 24 hours."
+      ],
+      benefits: [
+        { role: "The Author", reward: "Protected from viewing cyberbullying and toxic remarks on their content." },
+        { role: "The Protector", reward: "Earns a large KP bonus for proactively maintaining a safe community space." },
+        { role: "The Community", reward: "Enjoys a welcoming environment free from harmful disruptions." }
+      ],
+      cost: 20,
+      buttonText: "Activate Now",
+      link: "/feeds"
+    }
+  };
 
   // --- HELPERS (Translators between Database and UI) ---
   const getProgress = (key: string) => dailyMissions.find(m => m.mission_key === key)?.current_progress || 0;
@@ -96,7 +138,8 @@ export default function ReimaginedKindnessPage() {
         kindResponse, 
         progressResponse, 
         leaderboardResponse, 
-        defResponse // <--- Added mission definitions here
+        defResponse,
+        postsResponse // <--- 1. NEW: Add this response variable
       ] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', userId).single(),
         supabase.from('kindness').select('*').eq('id', userId).single(),
@@ -105,7 +148,10 @@ export default function ReimaginedKindnessPage() {
           id, first_name, last_name, account_tag, avatar_url,
           kindness!kindness_id_fkey (total_kp)
         `),
-        supabase.from('mission_definition').select('*') // <--- Fetching the rules
+        supabase.from('mission_definition').select('*'),
+        
+        // 2. NEW: Fetch this user's posts and join the sparks table to count them
+        supabase.from('posts').select(`post_id, caption, image_url, sparks(id)`).eq('author_id', userId)
       ]);
 
       // 1. Handle Profile & Kindness Data (Your original features)
@@ -160,6 +206,35 @@ export default function ReimaginedKindnessPage() {
         if (newKData) setKindnessData(newKData);
       }
 
+      // ---------------------------------------------------------
+      // 5. Handle Top Sparked Posts (NEW LOGIC ADDED HERE)
+      // ---------------------------------------------------------
+      if (postsResponse.data) {
+        const processedPosts = postsResponse.data
+          .map((post: any) => {
+            // Safely count how many sparks are attached to this post
+            const sparkCount = post.sparks ? post.sparks.length : 0;
+            
+            // Use 'caption' instead of 'content' based on your DB Schema
+            const snippet = post.caption 
+              ? (post.caption.length > 35 ? post.caption.substring(0, 35) + "..." : post.caption)
+              : "View sparked post...";
+
+            return {
+              id: post.post_id, // Use 'post_id' instead of 'id'
+              title: snippet,
+              image_url: post.image_url,
+              count: sparkCount
+            };
+          })
+          .filter((post: any) => post.count > 0) // Only show posts with at least 1 spark
+          .sort((a: any, b: any) => b.count - a.count) // Sort highest to lowest
+          .slice(0, 3); // Take only the Top 3
+
+        setTopSparkedPosts(processedPosts);
+      }
+
+      // Ensure all data states are fully set before dropping the loading screen
       setLoading(false);
     };
 
@@ -407,196 +482,196 @@ export default function ReimaginedKindnessPage() {
             </section>
 
             {/* DYNAMIC CONTENT AREA */}
-<div className="transition-all duration-500 ease-in-out">
-  {activeTab === 'missions' ? (
-    /* --- MISSIONS VIEW --- */
-    <section className="space-y-4 animate-in fade-in slide-in-from-bottom-4">
-      <div className="flex items-center justify-between px-2 mb-2">
-        <h3 className="text-[10px] font-black tracking-[0.2em] text-gray-500 uppercase">Daily Challenges</h3>
-        <span className="text-[10px] font-bold text-gray-600">Refreshes in 14h</span>
-      </div>
-
-      <div className="space-y-3">
-        <MissionCard
-          icon={<Heart size={18} className="text-pink-500" />}
-          title="Liking 3 different Friend's Posts"
-          desc="Spread some love! Like posts in your feed today to acknowledge others."
-          progress={getProgress('daily_likes')}
-          total={getTarget('daily_likes')}
-          reward={getReward('daily_likes')}
-          link="/feeds"
-          isComplete={checkStatus('daily_likes', getTarget('daily_likes'))}
-        />
-
-        <MissionCard
-          icon={<MessageCircle size={18} className="text-blue-400" />}
-          title="Leave 3 Positive Comments"
-          desc="Deepen your connections. Leave supportive comments on your friends' posts."
-          progress={getProgress('daily_comments')}
-          total={getTarget('daily_comments')}
-          reward={getReward('daily_comments')}
-          link="/feeds"
-          isComplete={checkStatus('daily_comments', getTarget('daily_comments'))}
-        />
-
-        <MissionCard
-          icon={<PenTool size={18} className="text-purple-400" />}
-          title="Post 1 Kind Event"
-          desc="Share a post about a kind event that happened in your life today."
-          progress={getProgress('daily_story')}
-          total={getTarget('daily_story')}
-          reward={getReward('daily_story')}
-          link="/create-post"
-          isComplete={checkStatus('daily_story', getTarget('daily_story'))}
-        />
-
-        <MissionCard
-          icon={<Sparkles size={18} className="text-yellow-400" />}
-          title="Share 1 Kind Profile Status"
-          desc="Update your 'Gratitude Status' to share a quick positive thought with everyone."
-          progress={getProgress('daily_status')}
-          total={getTarget('daily_status')}
-          reward={getReward('daily_status')}
-          link="/profile"
-          isComplete={checkStatus('daily_status', getTarget('daily_status'))}
-        />
-
-        <MissionCard
-          icon={<Zap size={18} className="text-teal-400" />}
-          title="Spark 1 Individual's Post"
-          desc="Spark a post that shared a kind act or truly touched your day."
-          progress={getProgress('super_spark')}
-          total={getTarget('super_spark')}
-          reward={getReward('super_spark')}
-          link="/feeds"
-          isComplete={checkStatus('super_spark', getTarget('super_spark'))}
-        />
-      </div>
-    </section>
-  ) : (
-    /* --- LEADERBOARD VIEW --- */
-    <section className="space-y-4 animate-in fade-in duration-500">
-      <div className="flex items-center justify-between px-2">
-        <div className="flex items-center gap-2">
-          <Trophy className="text-[#B620C4]" size={18} />
-          <h3 className="text-[10px] font-black tracking-[0.2em] text-gray-500 uppercase">Global Rankings</h3>
-        </div>
-        <span className="text-[10px] font-bold text-gray-600">Global Reset in 14h</span>
-      </div>
-
-      <div className="space-y-3">
-        {leaderboard.map((user, index) => {
-          const isTop3 = index < 3;
-          // Define colors for Top 3 ranks
-          const rankColor = 
-            index === 0 ? 'text-yellow-500' : 
-            index === 1 ? 'text-gray-400' : 
-            index === 2 ? 'text-orange-600' : 'text-gray-700';
-        {/* Use the new 'leaderboard' state instead of 'friendsLeaderboard' */}
-        {/* {leaderboard.map((user, index) => {
-          const isTop3 = index < 3; */}
-
-          return (
-            <div
-          key={user.id}
-          className={`relative group overflow-hidden rounded-2xl border transition-all duration-300 
-            /* THE LIFT EFFECT */
-            hover:-translate-y-1 hover:shadow-[0_20px_40px_rgba(0,0,0,0.4)]
-            ${user.isMe
-              ? 'bg-[#B620C4]/10 border-[#B620C4]/40 shadow-[0_0_20px_rgba(182,32,196,0.1)]'
-              : 'bg-[#121212]/60 border-white/5 hover:border-white/20 hover:bg-[#121212]/80'}`}
-        >
-          {/* Rank Accent Line */}
-          <div className={`absolute left-0 top-0 bottom-0 w-[3px] 
-            ${index === 0 ? 'bg-yellow-500 shadow-[0_0_10px_rgba(234,179,8,0.5)]' :
-              index === 1 ? 'bg-gray-400' :
-                index === 2 ? 'bg-orange-600' : 'bg-transparent'}`}
-          />
-
-              <div className="flex items-center justify-between p-4 pl-6">
-                <div className="flex items-center gap-5">
-                  <span className={`text-lg font-black italic w-6 ${index === 0 ? 'text-yellow-500' :
-                      index === 1 ? 'text-gray-400' :
-                        index === 2 ? 'text-orange-600' : 'text-gray-700'
-                    }`}>
-                    {index + 1}
-                  </span>
-                  
-                  {/* Avatar & Info */}
-                  <div className="flex items-center gap-4">
-                    <div className="relative">
-                      <img
-                        src={user.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.tag}`}
-                        className={`w-10 h-10 rounded-full bg-black/40 border object-cover transition-transform duration-500 group-hover:scale-105 ${
-                          user.isMe ? 'border-[#B620C4]' : 'border-white/10'
-                        }`}
-                        alt=""
-                      />
-                      {user.isMe && (
-                        <div className="absolute -top-0.5 -right-0.5 bg-[#B620C4] w-3 h-3 rounded-full border-2 border-[#121212] z-10" />
-                      )}
-                    </div>
-
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <p className={`text-sm font-bold ${user.isMe ? 'text-[#B620C4]' : 'text-white'}`}>
-                          {user.name}
-                        </p>
-                        {/* Find the 'YOU' badge code in your map */}
-                        {user.isMe && (
-                          <span className="text-[7px] px-1.5 py-0.5 rounded-full bg-[#B620C4] text-white font-black uppercase tracking-tighter ml-1 shadow-sm">
-                            YOU
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[10px] text-gray-500 font-medium lowercase">@{user.tag}</p>
-                    </div>
+            <div className="transition-all duration-500 ease-in-out">
+              {activeTab === 'missions' ? (
+                /* --- MISSIONS VIEW --- */
+                <section className="space-y-4 animate-in fade-in slide-in-from-bottom-4">
+                  <div className="flex items-center justify-between px-2 mb-2">
+                    <h3 className="text-[10px] font-black tracking-[0.2em] text-gray-500 uppercase">Daily Challenges</h3>
+                    <span className="text-[10px] font-bold text-gray-600">Refreshes in 14h</span>
                   </div>
-                </div>
 
-                <div className="flex flex-col items-end">
-              <div className="flex items-center gap-1.5">
-                <span className={`text-lg font-black tracking-tight ${index === 0 ? 'text-yellow-600' : 'text-white'}`}>
-                  {user.kp}
-                </span>
-                <span className="text-[9px] font-black text-[#B620C4] uppercase">KP</span>
-              </div>
-              {isTop3 && (
-                <div className="flex items-center gap-1 opacity-60">
-                  <Sparkles size={10} className={index === 0 ? 'text-yellow-500' : 'text-[#B620C4]'} />
-                  <span className="text-[8px] font-bold text-gray-500 uppercase tracking-widest">
-                    {index === 0 ? 'Legendary' : 'Elite Tier'}
-                  </span>
-                </div>
+                  <div className="space-y-3">
+                    <MissionCard
+                      icon={<Heart size={18} className="text-pink-500" />}
+                      title="Like 3 different Friend's Posts"
+                      desc="Spread some love! Like posts in your feed today to acknowledge others."
+                      progress={getProgress('daily_likes')}
+                      total={getTarget('daily_likes')}
+                      reward={getReward('daily_likes')}
+                      link="/feeds"
+                      isComplete={checkStatus('daily_likes', getTarget('daily_likes'))}
+                    />
+
+                    <MissionCard
+                      icon={<MessageCircle size={18} className="text-blue-400" />}
+                      title="Write 3 Positive Comments"
+                      desc="Deepen your connections. Leave supportive comments on your friends' posts."
+                      progress={getProgress('daily_comments')}
+                      total={getTarget('daily_comments')}
+                      reward={getReward('daily_comments')}
+                      link="/feeds"
+                      isComplete={checkStatus('daily_comments', getTarget('daily_comments'))}
+                    />
+
+                    <MissionCard
+                      icon={<PenTool size={18} className="text-purple-400" />}
+                      title="Write 1 Kind Post"
+                      desc="Share a post about a kind event that happened in your life today."
+                      progress={getProgress('daily_story')}
+                      total={getTarget('daily_story')}
+                      reward={getReward('daily_story')}
+                      link="/create-post"
+                      isComplete={checkStatus('daily_story', getTarget('daily_story'))}
+                    />
+
+                    <MissionCard
+                      icon={<Sparkles size={18} className="text-yellow-400" />}
+                      title="Share 1 Kind Profile Status"
+                      desc="Update your 'Gratitude Status' to share a quick positive thought with everyone."
+                      progress={getProgress('daily_status')}
+                      total={getTarget('daily_status')}
+                      reward={getReward('daily_status')}
+                      link="/profile"
+                      isComplete={checkStatus('daily_status', getTarget('daily_status'))}
+                    />
+
+                    <MissionCard
+                      icon={<Zap size={18} className="text-teal-400" />}
+                      title="Spark a Friend's Post"
+                      desc="Spark a post that shared a kind act or truly touched your day."
+                      progress={getProgress('super_spark')}
+                      total={getTarget('super_spark')}
+                      reward={getReward('super_spark')}
+                      link="/feeds"
+                      isComplete={checkStatus('super_spark', getTarget('super_spark'))}
+                    />
+                  </div>
+                </section>
+              ) : (
+                /* --- LEADERBOARD VIEW --- */
+                <section className="space-y-4 animate-in fade-in duration-500">
+                  <div className="flex items-center justify-between px-2">
+                    <div className="flex items-center gap-2">
+                      <Trophy className="text-[#B620C4]" size={18} />
+                      <h3 className="text-[10px] font-black tracking-[0.2em] text-gray-500 uppercase">Global Rankings</h3>
+                    </div>
+                    <span className="text-[10px] font-bold text-gray-600">Global Reset in 14h</span>
+                  </div>
+
+                  <div className="space-y-3">
+                    {leaderboard.map((user, index) => {
+                      const isTop3 = index < 3;
+                      // Define colors for Top 3 ranks
+                      const rankColor = 
+                        index === 0 ? 'text-yellow-500' : 
+                        index === 1 ? 'text-gray-400' : 
+                        index === 2 ? 'text-orange-600' : 'text-gray-700';
+                    {/* Use the new 'leaderboard' state instead of 'friendsLeaderboard' */}
+                    {/* {leaderboard.map((user, index) => {
+                      const isTop3 = index < 3; */}
+
+                      return (
+                        <div
+                      key={user.id}
+                      className={`relative group overflow-hidden rounded-2xl border transition-all duration-300 
+                        /* THE LIFT EFFECT */
+                        hover:-translate-y-1 hover:shadow-[0_20px_40px_rgba(0,0,0,0.4)]
+                        ${user.isMe
+                          ? 'bg-[#B620C4]/10 border-[#B620C4]/40 shadow-[0_0_20px_rgba(182,32,196,0.1)]'
+                          : 'bg-[#121212]/60 border-white/5 hover:border-white/20 hover:bg-[#121212]/80'}`}
+                    >
+                      {/* Rank Accent Line */}
+                      <div className={`absolute left-0 top-0 bottom-0 w-[3px] 
+                        ${index === 0 ? 'bg-yellow-500 shadow-[0_0_10px_rgba(234,179,8,0.5)]' :
+                          index === 1 ? 'bg-gray-400' :
+                            index === 2 ? 'bg-orange-600' : 'bg-transparent'}`}
+                      />
+
+                          <div className="flex items-center justify-between p-4 pl-6">
+                            <div className="flex items-center gap-5">
+                              <span className={`text-lg font-black italic w-6 ${index === 0 ? 'text-yellow-500' :
+                                  index === 1 ? 'text-gray-400' :
+                                    index === 2 ? 'text-orange-600' : 'text-gray-700'
+                                }`}>
+                                {index + 1}
+                              </span>
+                              
+                              {/* Avatar & Info */}
+                              <div className="flex items-center gap-4">
+                                <div className="relative">
+                                  <img
+                                    src={user.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.tag}`}
+                                    className={`w-10 h-10 rounded-full bg-black/40 border object-cover transition-transform duration-500 group-hover:scale-105 ${
+                                      user.isMe ? 'border-[#B620C4]' : 'border-white/10'
+                                    }`}
+                                    alt=""
+                                  />
+                                  {user.isMe && (
+                                    <div className="absolute -top-0.5 -right-0.5 bg-[#B620C4] w-3 h-3 rounded-full border-2 border-[#121212] z-10" />
+                                  )}
+                                </div>
+
+                                <div>
+                                  <div className="flex items-center gap-2">
+                                    <p className={`text-sm font-bold ${user.isMe ? 'text-[#B620C4]' : 'text-white'}`}>
+                                      {user.name}
+                                    </p>
+                                    {/* Find the 'YOU' badge code in your map */}
+                                    {user.isMe && (
+                                      <span className="text-[7px] px-1.5 py-0.5 rounded-full bg-[#B620C4] text-white font-black uppercase tracking-tighter ml-1 shadow-sm">
+                                        YOU
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="text-[10px] text-gray-500 font-medium lowercase">@{user.tag}</p>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-col items-end">
+                          <div className="flex items-center gap-1.5">
+                            <span className={`text-lg font-black tracking-tight ${index === 0 ? 'text-yellow-600' : 'text-white'}`}>
+                              {user.kp}
+                            </span>
+                            <span className="text-[9px] font-black text-[#B620C4] uppercase">KP</span>
+                          </div>
+                          {isTop3 && (
+                            <div className="flex items-center gap-1 opacity-60">
+                              <Sparkles size={10} className={index === 0 ? 'text-yellow-500' : 'text-[#B620C4]'} />
+                              <span className="text-[8px] font-bold text-gray-500 uppercase tracking-widest">
+                                {index === 0 ? 'Legendary' : 'Elite Tier'}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+
+                            {/* <div className="flex flex-col items-end">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-lg font-black text-white tracking-tight">{user.kp}</span>
+                                <span className="text-[9px] font-black text-[#B620C4] uppercase">KP</span>
+                              </div>
+                              {isTop3 && (
+                                <div className="flex items-center gap-1 opacity-60">
+                                  <Sparkles size={10} className={index === 0 ? 'text-yellow-500' : 'text-gray-400'} />
+                                  <span className="text-[8px] font-bold text-gray-500 uppercase tracking-widest">Top Tier</span>
+                                </div>
+                              )}
+                            </div> */}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="text-center pt-4">
+                    <p className="text-[9px] text-gray-700 uppercase font-black tracking-[0.2em]">
+                      Keep interacting to climb the board
+                    </p>
+                  </div>
+                </section>
               )}
             </div>
-
-                {/* <div className="flex flex-col items-end">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-lg font-black text-white tracking-tight">{user.kp}</span>
-                    <span className="text-[9px] font-black text-[#B620C4] uppercase">KP</span>
-                  </div>
-                  {isTop3 && (
-                    <div className="flex items-center gap-1 opacity-60">
-                      <Sparkles size={10} className={index === 0 ? 'text-yellow-500' : 'text-gray-400'} />
-                      <span className="text-[8px] font-bold text-gray-500 uppercase tracking-widest">Top Tier</span>
-                    </div>
-                  )}
-                </div> */}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="text-center pt-4">
-        <p className="text-[9px] text-gray-700 uppercase font-black tracking-[0.2em]">
-          Keep interacting to climb the board
-        </p>
-      </div>
-    </section>
-  )}
-</div>
 
             {/* DAILY KINDNESS CHALLENGES */}
             {/* <section className="space-y-3">
@@ -651,21 +726,25 @@ export default function ReimaginedKindnessPage() {
           <aside className="hidden xl:block w-[300px] shrink-0">
             <div className="sticky top-24 space-y-6">
               <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-5">
-                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-4">Actions</h4>
+                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-4">Action Guide</h4>
                 <div className="space-y-4">
                   <DetailBox 
                     icon={<Sparkles size={18} className="text-teal-400" />}
-                    title="Kindness Spark" cost="5"
+                    title="Kindness Spark" 
+                    cost="5"
                     desc="Highlight someone's post to show they are appreciated."
+                    onClick={() => setActiveActionModal('spark')} // <-- Added onClick
                   />
                   <DetailBox 
                     icon={<ShieldCheck size={18} className="text-[#B620C4]" />}
-                    title="Digital Shield" cost="20"
+                    title="Digital Shield" 
+                    cost="20"
                     desc="Block toxic language on a thread for 24 hours."
+                    onClick={() => setActiveActionModal('shield')} // <-- Added onClick
                   />
                 </div>
               </div>
-
+{/* 
               <div className="bg-gradient-to-br from-[#B620C4]/20 to-transparent rounded-2xl border border-[#B620C4]/30 p-5">
                 <div className="flex items-center gap-2 mb-3">
                   <div className="p-1.5 bg-[#B620C4] rounded-lg">
@@ -676,17 +755,194 @@ export default function ReimaginedKindnessPage() {
                 <p className="text-[11px] text-gray-300 leading-relaxed">
                   Small points lead to big impact. By completing these actions, you're building a <span className="text-white font-bold">KindNet</span> culture.
                 </p>
-              </div>
+              </div> */}
+
+              {/* TOP SPARKED POSTS DYNAMIC LIST */}
+              <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-5 shadow-xl">
+                <div className="flex justify-between items-center mb-4">
+                  <h3 className="text-[11px] font-black uppercase tracking-widest text-white">
+                    Top Sparked Posts
+                  </h3>
+                  {topSparkedPosts.length > 0 && (
+                    <button 
+                      className="text-[9px] font-black uppercase tracking-widest text-[#B620C4] hover:text-white transition-colors"
+                    >
+                      View All
+                    </button>
+                  )}
+                </div>
+
+                <div className="space-y-2.5">
+                  {topSparkedPosts.length > 0 ? (
+                    topSparkedPosts.map((post: any, index: number) => {
+                      const rankColor = 
+                        index === 0 ? 'bg-yellow-500 text-black' : 
+                        index === 1 ? 'bg-gray-300 text-black' : 
+                        'bg-orange-700 text-white';
+
+                      return (
+                        <button 
+                          key={post.id || index} 
+                          onClick={() => router.push(`/post/${post.id}`)} 
+                          className="relative w-full text-left p-1.5 bg-white/5 rounded-xl border border-white/5 hover:border-[#B620C4]/40 hover:bg-[#B620C4]/5 transition-all group flex justify-between items-center gap-3"
+                        >
+                          <div className={`absolute -left-1.5 -top-1.5 w-4 h-4 rounded-full flex items-center justify-center text-[8px] font-black z-10 shadow-md ${rankColor}`}>
+                            {index + 1}
+                          </div>
+
+                          <div className="w-10 h-10 rounded-lg bg-zinc-800/50 shrink-0 overflow-hidden border border-white/10 flex items-center justify-center relative">
+                            {post.image_url ? (
+                              <img src={post.image_url} alt="" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
+                            ) : (
+                              <FileText size={14} className="text-gray-500" />
+                            )}
+                          </div>
+
+                          <div className="flex flex-col overflow-hidden flex-1">
+                            <span className="text-[9px] text-gray-500 font-bold uppercase tracking-widest mb-0.5">
+                              Your Post
+                            </span>
+                            <span className="text-xs text-gray-300 truncate pr-2 font-medium group-hover:text-white transition-colors">
+                              {post.title || "Untitled Post"}
+                            </span>
+                          </div>
+
+                          <div className="shrink-0 flex items-center gap-1.5 pr-2">
+                            <span className="text-xs font-black text-[#B620C4]">
+                              {post.count}
+                            </span>
+                            <Zap size={12} className="text-[#B620C4] opacity-80 group-hover:scale-110 group-hover:opacity-100 transition-all fill-[#B620C4]/20" />
+                          </div>
+                        </button>
+                      );
+                    })
+                  ) : (
+                    <div className="py-6 flex flex-col items-center justify-center text-center gap-3">
+                      <div className="p-3 bg-white/5 rounded-full">
+                        <Sparkles size={16} className="text-gray-600" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold text-gray-400 mb-1">No Sparks Yet</p>
+                        <p className="text-[10px] text-gray-600 leading-relaxed">Share kindness with the community to earn your first spark!</p>
+                      </div>
+                      <button 
+                        onClick={() => router.push('/create-post')}
+                        className="mt-1 px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg text-[9px] font-black uppercase tracking-widest text-white transition-colors border border-white/10"
+                      >
+                        Create Post
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </section>
             </div>
           </aside>
         </div>
       </div>
+      {/* --- ACTION INFORMATION MODAL --- */}
+      {activeActionModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4 animate-in fade-in duration-300">
+          {/* Backdrop */}
+          <div 
+            className="absolute inset-0 bg-black/80 backdrop-blur-sm cursor-pointer"
+            onClick={() => setActiveActionModal(null)}
+          />
+          
+          {/* Modal Content - Wider (max-w-2xl) for horizontal flow */}
+          <div className="relative w-full max-w-2xl bg-[#0a0a0a] border border-gray-800 rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300 p-8">
+            
+            {/* Sleek Inline Header */}
+            <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center gap-3">
+                {actionInfo[activeActionModal].icon}
+                <h2 className="text-base font-black text-white tracking-widest uppercase">
+                  {actionInfo[activeActionModal].title}
+                </h2>
+              </div>
+              <button 
+                onClick={() => setActiveActionModal(null)}
+                className="text-gray-500 hover:text-white transition-colors"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="space-y-6 mb-8">
+                {/* 1. Purpose */}
+                <div>
+                  <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-500 mb-2">1. The Purpose</h3>
+                  <p className="text-sm text-gray-300 leading-relaxed">
+                    {actionInfo[activeActionModal].purpose}
+                  </p>
+                </div>
+
+                {/* 2. How it Works */}
+                <div>
+                  <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-500 mb-2">2. How it Works</h3>
+                  <ol className="list-decimal list-inside text-sm text-gray-300 space-y-1.5 marker:text-[#B620C4] marker:font-bold">
+                    {actionInfo[activeActionModal].howItWorks.map((step: string, i: number) => (
+                      <li key={i} className="leading-relaxed pl-2">{step}</li>
+                    ))}
+                  </ol>
+                </div>
+
+                {/* 3. Benefits (3-Column Grid) */}
+                <div>
+                  <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-500 mb-3">3. Community Benefits</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    {actionInfo[activeActionModal].benefits.map((benefit: any, i: number) => (
+                      <div key={i} className="p-4 bg-[#121212] border border-white/5 rounded-xl hover:border-[#B620C4]/30 transition-colors h-full">
+                        <span className="text-[10px] font-black uppercase tracking-widest text-[#B620C4] block mb-1.5">
+                          {benefit.role}
+                        </span>
+                        <p className="text-xs text-gray-400 leading-relaxed">
+                          {benefit.reward}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+            </div>
+
+            
+
+            {/* Footer: Cost & Actions */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 border-t border-white/5">
+                {/* Cost Indicator */}
+                <div className="flex items-center gap-2 bg-[#B620C4]/10 px-4 py-2 rounded-xl border border-[#B620C4]/20">
+                    <Zap size={14} className="text-[#B620C4]" />
+                    <span className="text-xs font-bold text-gray-400 uppercase tracking-wide">Activation Cost:</span>
+                    <span className="text-sm font-black text-[#B620C4]">{actionInfo[activeActionModal].cost} KP</span>
+                </div>
+                
+                {/* Action Buttons */}
+                <div className="flex items-center gap-3 w-full sm:w-auto">
+                  <button 
+                    onClick={() => setActiveActionModal(null)}
+                    className="flex-1 sm:flex-none px-6 py-3 bg-[#121212] hover:bg-white/5 text-white rounded-xl text-xs font-bold transition-all border border-white/5"
+                  >
+                    Cancel
+                  </button>
+                  <button 
+                    onClick={() => {
+                      setActiveActionModal(null);
+                      router.push(actionInfo[activeActionModal].link);
+                    }}
+                    className="flex-1 sm:flex-none px-6 py-3 bg-[#B620C4] hover:bg-[#961ba3] text-white rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 shadow-lg shadow-[#B620C4]/20"
+                  >
+                    {actionInfo[activeActionModal].buttonText} <ArrowRight size={14} />
+                  </button>
+                </div>
+            </div>
+
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
 // --- UPDATED MISSION CARD COMPONENT ---
-
 function MissionCard({ icon, title, desc, progress, total, reward, isComplete, link }: any) {
   const [isOpen, setIsOpen] = useState(false);
   // Ensure percentage doesn't exceed 100%
@@ -779,9 +1035,9 @@ function MissionCard({ icon, title, desc, progress, total, reward, isComplete, l
   );
 }
 
-function DetailBox({ icon, title, cost, desc }: any) {
+function DetailBox({ icon, title, cost, desc, onClick }: any) {
   return (
-    <div className="group cursor-pointer">
+    <div className="group cursor-pointer" onClick={onClick}>
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-2">
           {icon}
@@ -791,7 +1047,7 @@ function DetailBox({ icon, title, cost, desc }: any) {
       </div>
       <p className="text-[10px] text-gray-500 leading-snug group-hover:text-gray-400 transition-colors">{desc}</p>
       <div className="mt-3 flex items-center gap-1 text-[9px] font-black uppercase text-gray-600 group-hover:text-white transition-all">
-        Activate <ArrowRight size={10} />
+        Learn More <ArrowRight size={10} className="group-hover:translate-x-1 transition-transform" />
       </div>
       <div className="h-[1px] w-full bg-white/5 mt-4 group-last:hidden" />
     </div>
