@@ -433,116 +433,174 @@ export function Navbar() {
           )}
 
           {/* Notifications List */}
-<div className="flex-1 overflow-y-auto pr-2 pb-10 space-y-1 custom-scrollbar">
-    {isNotifLoading ? (
-      <div className="flex justify-center py-10">
-        <Loader2 className="animate-spin text-[#B620C4]" />
-      </div>
-    ) : notifications.length === 0 ? (
-      <p className="text-center text-gray-500 text-sm py-10">No new notifications</p>
-    ) : (
-      notifications.map((notif: any) => { 
-        const isFriendReq = notif.isFriendRequest;
-        const type = notif.type;
-        const postImage = (notif.metadata && typeof notif.metadata === 'object') ? notif.metadata.thumb : null;
-        
-        // This variable is key for the UI
-        const isGrouped = type === 'like' && notif.count > 1;
+          <div className="flex-1 overflow-y-auto pr-2 pb-10 space-y-1 custom-scrollbar">
+            {isNotifLoading ? (
+              <div className="flex justify-center py-10">
+                <Loader2 className="animate-spin text-[#B620C4]" />
+              </div>
+            ) : notifications.length === 0 ? (
+              <p className="text-center text-gray-500 text-sm py-10">No new notifications</p>
+            ) : (
+              notifications.map((notif: any) => { 
+                const isFriendReq = notif.isFriendRequest;
+                const type = notif.type;
+                const postImage = (notif.metadata && typeof notif.metadata === 'object') ? notif.metadata.thumb : null;
+                const isGrouped = type === 'like' && notif.count > 1;
 
-        const timeAgo = notif.created_at 
-          ? formatDistanceToNowStrict(new Date(notif.created_at)).replace(' seconds', 's').replace(' minutes', 'm').replace(' hours', 'h').replace(' days', 'd')
-          : '';
+                const timeAgo = notif.created_at 
+                  ? formatDistanceToNowStrict(new Date(notif.created_at)).replace(' seconds', 's').replace(' minutes', 'm').replace(' hours', 'h').replace(' days', 'd')
+                  : '';
 
-        return (
-          <div key={notif.id || notif.sender_id || Math.random()} className="flex items-center justify-between p-3 hover:bg-white/5 rounded-xl transition-colors group">
-            <div className="flex items-center gap-3 flex-1 overflow-hidden">
-              
-              {/* STACKED AVATARS */}
-              <div 
-                onClick={() => { router.push(`/profile/${notif.sender_id || notif.profiles?.id}`); setActiveDrawer(null); }}
-                className="cursor-pointer hover:opacity-80 transition-opacity flex -space-x-3 shrink-0 relative"
-              >
-                {notif.senders && notif.senders.length > 0 ? (
-                  notif.senders.slice(0, 2).map((sender: any, i: number) => (
-                    <img key={i} src={sender?.avatar_url || `https://i.pravatar.cc/150?u=${sender?.account_tag}`} className="w-10 h-10 rounded-full object-cover border-2 border-[#0a0a0a]" style={{ zIndex: 10 - i }} alt="Avatar" />
-                  ))
-                ) : (
-                  <img src={notif.profiles?.avatar_url || `https://i.pravatar.cc/150?u=${notif.profiles?.account_tag}`} className="w-10 h-10 rounded-full object-cover border border-gray-800" alt="Avatar" />
-                )}
-                
-                {isGrouped && (
-                  <div className="absolute -bottom-1 -right-1 bg-[#B620C4] text-[10px] text-white font-bold w-5 h-5 flex items-center justify-center rounded-full border-2 border-[#0a0a0a] z-20">
-                    {notif.count}
+                // --- INSTAGRAM CLICK LOGIC ---
+                // 1. Default Row Action: Go to the post
+                const handleRowClick = () => {
+                  if (type === 'like' && notif.target_id) {
+                    router.push(`/feeds?post=${notif.target_id}`);
+                    setActiveDrawer(null);
+                  } else if (isFriendReq) {
+                    // Optional: clicking a friend req row goes to their profile
+                    router.push(`/profile/${notif.sender_id || notif.profiles?.id}`);
+                    setActiveDrawer(null);
+                  }
+                };
+
+                // 2. Specific Action: Go to Profile (stops the row from clicking)
+                const handleProfileClick = (e: React.MouseEvent, profileId: string) => {
+                  e.stopPropagation(); // Prevents the row's onClick from firing!
+                  if (profileId) {
+                    router.push(`/profile/${profileId}`);
+                    setActiveDrawer(null);
+                  }
+                };
+
+                return (
+                  <div 
+                    key={notif.id || notif.sender_id || Math.random()} 
+                    onClick={handleRowClick}
+                    className="flex items-center justify-between p-3 hover:bg-white/5 rounded-xl transition-colors group cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3 flex-1 overflow-hidden">
+                      
+                      {/* --- AVATAR BLOCK --- */}
+                      <div 
+                        onClick={(e) => {
+                          // Rule: Single user -> Profile. Grouped -> Let it bubble to row (Post)
+                          if (!isGrouped && !isFriendReq) {
+                            handleProfileClick(e, notif.sender_id || notif.profiles?.id);
+                          } else if (isFriendReq) {
+                            handleProfileClick(e, notif.sender_id || notif.profiles?.id);
+                          }
+                        }}
+                        className={`relative flex -space-x-3 shrink-0 ${!isGrouped ? 'hover:opacity-80' : ''}`}
+                      >
+                        {notif.senders && notif.senders.length > 0 ? (
+                          notif.senders.slice(0, 2).map((sender: any, i: number) => (
+                            <img key={i} src={sender?.avatar_url || `https://i.pravatar.cc/150?u=${sender?.account_tag}`} className="w-10 h-10 rounded-full object-cover border-2 border-[#0a0a0a]" style={{ zIndex: 10 - i }} alt="Avatar" />
+                          ))
+                        ) : (
+                          <img src={notif.profiles?.avatar_url || `https://i.pravatar.cc/150?u=${notif.profiles?.account_tag}`} className="w-10 h-10 rounded-full object-cover border border-gray-800" alt="Avatar" />
+                        )}
+                        
+                        {isGrouped && (
+                          <div className="absolute -bottom-1 -right-1 bg-red-500 w-5 h-5 flex items-center justify-center rounded-full border-2 border-[#0a0a0a] z-20">
+                            <Heart size={10} className="text-white fill-white" />
+                          </div>
+                        )}
+                      </div>
+                      
+                      {/* --- TEXT BLOCK --- */}
+                      <div className="text-sm truncate whitespace-normal leading-tight">
+                        {/* If it's a friend request */}
+                        {isFriendReq && (
+                           <>
+                             <span onClick={(e) => handleProfileClick(e, notif.sender_id || notif.profiles?.id)} className="font-bold hover:underline cursor-pointer">
+                               {notif.profiles?.account_tag || 'user'}
+                             </span>
+                             <span className="text-gray-400 ml-1 text-xs">requested to follow you.</span>
+                           </>
+                        )}
+                        
+                        {/* If it's grouped likes */}
+                       {isGrouped && (
+                           <>
+                             {/* FIXED: Changed to notif.sender_id here */}
+                             <span onClick={(e) => handleProfileClick(e, notif.sender_id)} className="font-bold hover:underline cursor-pointer">
+                               {notif.senders[0]?.account_tag}
+                             </span>
+                             <span className="text-gray-400 ml-1 text-xs">and {notif.count - 1} others liked your post.</span>
+                           </>
+                        )}
+
+                        {/* If it's a single like */}
+                        {!isGrouped && type === 'like' && (
+                           <>
+                             <span onClick={(e) => handleProfileClick(e, notif.sender_id || notif.profiles?.id)} className="font-bold hover:underline cursor-pointer">
+                               {notif.profiles?.account_tag}
+                             </span>
+                             <span className="text-gray-400 ml-1 text-xs">liked your post.</span>
+                           </>
+                        )}
+
+                        {/* Mission */}
+                        {type === 'mission' && (
+                          <span className="font-bold text-[#B620C4]">Kindness Mission</span>
+                        )}
+
+                        {timeAgo && <span className="text-gray-500 text-xs ml-2">{timeAgo}</span>}
+                      </div>
+                    </div>
+                  
+                  {/* --- RIGHT SIDE ACTIONS --- */}
+                  <div className="flex items-center gap-3 ml-4 shrink-0">
+                    
+                    {isFriendReq && (
+                      <div className="flex gap-2">
+                        {/* STOP PROPAGATION on buttons so clicking Confirm doesn't trigger the row click */}
+                        <button 
+                          onClick={(e) => { e.stopPropagation(); handleAccept(notif.sender_id); }}
+                          className="bg-[#3851FF] hover:bg-[#3046dd] text-white px-4 py-1.5 rounded-lg text-xs font-bold transition-colors"
+                        >
+                          Confirm
+                        </button>
+                        <button 
+                          onClick={(e) => { e.stopPropagation(); handleDecline(notif.sender_id); }}
+                          className="bg-[#262626] hover:bg-[#333333] text-white px-4 py-1.5 rounded-lg text-xs font-bold transition-colors"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    )}
+
+                    {type === 'like' && !isFriendReq && (
+                      <div 
+                        className="shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
+                        onClick={(e) => {
+                          e.stopPropagation(); // Explicitly open comments
+                          router.push(`/feeds?post=${notif.target_id}&comments=open`);
+                          setActiveDrawer(null);
+                        }}
+                      >
+                        {postImage ? (
+                          <img src={postImage} className="w-11 h-11 rounded-md object-cover border border-gray-800" alt="Post thumbnail" />
+                        ) : (
+                          <div className="w-11 h-11 rounded-md bg-zinc-900 border border-gray-800 flex items-center justify-center">
+                            <Heart size={14} className="text-red-500/40" />
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {type === 'mission' && (
+                      <div className="w-11 h-11 rounded-md bg-yellow-500/10 border border-yellow-500/20 flex items-center justify-center">
+                        <Heart size={16} className="text-yellow-500" />
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-              
-              <div className="text-sm truncate">
-                <p className="font-bold leading-tight truncate">
-                  {type === 'mission' ? 'Kindness Mission' : `@${notif.profiles?.account_tag || 'user'}`}
-                </p>
-                <p className="text-gray-500 text-xs font-medium truncate">
-                  {isFriendReq ? `${notif.profiles?.first_name || 'Someone'} sent a request` : 
-                   isGrouped ? `@${notif.senders[0]?.account_tag} and ${notif.count - 1} others liked your post.` : 
-                   type === 'like' ? 'liked your post.' : notif.message} 
-                </p>
-              </div>
-            </div>
-          
-          <div className="flex items-center gap-3 ml-4">
-            {/* A. FRIEND REQUEST BUTTONS */}
-            {isFriendReq && (
-              <div className="flex gap-2">
-                <button 
-                  onClick={() => handleAccept(notif.sender_id)}
-                  className="bg-[#3851FF] hover:bg-[#3046dd] text-white px-4 py-1.5 rounded-lg text-xs font-bold transition-colors"
-                >
-                  Confirm
-                </button>
-                <button 
-                  onClick={() => handleDecline(notif.sender_id)}
-                  className="bg-[#262626] hover:bg-[#333333] text-white px-4 py-1.5 rounded-lg text-xs font-bold transition-colors"
-                >
-                  Delete
-                </button>
-              </div>
-            )}
-
-            {/* B. POST THUMBNAIL - CLICK TO OPEN COMMENTS */}
-            {type === 'like' && !isFriendReq && (
-              <div 
-                className="shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
-                onClick={() => {
-                  router.push(`/feeds?post=${notif.target_id}&comments=open`);
-                  setActiveDrawer(null);
-                }}
-              >
-                {postImage ? (
-                  <img 
-                    src={postImage} 
-                    className="w-11 h-11 rounded-md object-cover border border-gray-800" 
-                    alt="Post thumbnail" 
-                  />
-                ) : (
-                  <div className="w-11 h-11 rounded-md bg-zinc-900 border border-gray-800 flex items-center justify-center">
-                    <Heart size={14} className="text-red-500/40" />
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* C. MISSION ICON */}
-            {type === 'mission' && (
-              <div className="w-11 h-11 rounded-md bg-yellow-500/10 border border-yellow-500/20 flex items-center justify-center">
-                <Heart size={16} className="text-yellow-500" />
-              </div>
-            )}
-          </div>
+                </div>
+              );
+            })
+          )}
         </div>
-      );
-    })
-  )}
-</div>
         </div>
       </div>
                  
