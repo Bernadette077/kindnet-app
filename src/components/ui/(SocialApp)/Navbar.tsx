@@ -27,101 +27,120 @@ export function Navbar() {
   const [unreadCount, setUnreadCount] = useState(0);
   const channelRef = useRef<any>(null);
 
-  // Load history from localStorage on mount
+  // Load history and notifications on mount or route change
   useEffect(() => {
-    let channel: any;
-    const getSession = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session) {
-        const id = session.user.id;
-        setUserId(id);
-        fetchNotifications(id);
-
-        // 1. If a channel already exists in the Ref, kill it immediately
-        if (channelRef.current) {
-          supabase.removeChannel(channelRef.current);
+    // Whenever the pathname or userId changes, just fetch the data.
+    // This does NOT touch the Supabase channels.
+    if (userId) {
+      fetchNotifications(userId);
+    } else {
+      // If we don't have a userId yet, go get it
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        if (session) {
+          setUserId(session.user.id);
+          fetchNotifications(session.user.id);
         }
+      });
+    }
+  }, [pathname, userId]);
 
-        // 2. Create the channel and store it in the Ref
-        // Use a unique name to prevent global collisions
-        const newChannel = supabase.channel(`notifs-${id}`);
+  // 2. EFFECT: Handle Realtime Connection (Runs ONCE)
+  useEffect(() => {
+    let isMounted = true;
+    let activeChannel: any = null;
 
-        // 3. Attach listeners to the local variable
-      newChannel
-        .on('postgres_changes', { 
-          event: 'INSERT', 
-          schema: 'public', 
-          table: 'notifications',
-          filter: `user_id=eq.${id}` 
-        }, (payload) => {
-          setUnreadCount(prev => prev + 1);
-          fetchNotifications(id); 
-        })
-        .on('postgres_changes', {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'friendships',
-          filter: `receiver_id=eq.${id}`
-        }, () => {
-          fetchNotifications(id);
+    const setupRealtime = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      if (session && isMounted) {
+        const id = session.user.id;
+        
+        // Safety net for Next.js Fast Refresh: 
+        // Remove any leftover channels with this exact name before creating a new one
+        supabase.getChannels().forEach((ch) => {
+          if (ch.topic === `realtime:notifs-${id}`) {
+            supabase.removeChannel(ch);
+          }
         });
 
-      // 4. Update the Ref and subscribe
-      channelRef.current = newChannel;
-      channelRef.current.subscribe();
-    }
-  };
+        activeChannel = supabase.channel(`notifs-${id}`);
+        
+        activeChannel
+          .on('postgres_changes', { 
+            event: 'INSERT', 
+            schema: 'public', 
+            table: 'notifications',
+            filter: `user_id=eq.${id}` 
+          }, () => {
+            if (isMounted) {
+              setUnreadCount(prev => prev + 1);
+              fetchNotifications(id);
+            }
+          })
+          .on('postgres_changes', {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'friendships',
+            filter: `receiver_id=eq.${id}`
+          }, () => {
+            if (isMounted) fetchNotifications(id);
+          })
+          .subscribe();
+      }
+    };
 
-  // 5. Cleanup: This runs when the Navbar is removed or reloaded
-  return () => {
-    if (channelRef.current) {
-      supabase.removeChannel(channelRef.current);
-      channelRef.current = null;
-    }
-  };
-}, []);
+    setupRealtime();
 
-  // --- NOTIFICATION LOGIC ---
+    return () => {
+      isMounted = false;
+      if (activeChannel) {
+        supabase.removeChannel(activeChannel);
+      }
+    };
+  }, []);// <-- Forces a clean fetch every time you change pages!
+
+ // --- NOTIFICATION LOGIC ---
   const fetchNotifications = async (currUserId: string) => {
     setIsNotifLoading(true);
 
-    // 1. Fetch Pending Friend Requests
+    // 1. Fetch data
     const { data: friendReqs } = await supabase
       .from('friendships')
-      .select(`
-        sender_id,
-        status,
-        profiles:sender_id (id, account_tag, first_name, last_name, avatar_url)
-      `)
+      .select('sender_id, status, profiles:sender_id(id, account_tag, first_name, last_name, avatar_url)')
       .eq('receiver_id', currUserId)
       .eq('status', 'pending');
 
-    // 2. Fetch General Notifications (Using metadata instead of Join)
-    const { data: generalNotifs, error: notifError } = await supabase
+    const { data: generalNotifs } = await supabase
       .from('notifications')
-      .select(`
-        id,
-        type,
-        message,
-        sender_id,
-        target_id,
-        metadata,
-        created_at,
-        profiles:sender_id (account_tag, avatar_url)
-      `)
+      .select('id, type, message, sender_id, target_id, metadata, created_at, profiles:sender_id(account_tag, avatar_url)')
       .eq('user_id', currUserId)
       .order('created_at', { ascending: false });
 
-    if (notifError) console.error("Error fetching notifications:", notifError);
+    // 2. GROUPING LOGIC (Updated to store full profiles for avatars)
+    const grouped = (generalNotifs || []).reduce((acc: any, n: any) => {
+      // Only group 'like' type notifications
+      const key = n.type === 'like' ? `like-${n.target_id}` : `other-${n.id}`;
+      
+      if (!acc[key]) {
+        // Create the group and start the senders array
+        acc[key] = { ...n, count: 1, senders: [n.profiles] };
+      } else if (n.type === 'like') {
+        acc[key].count += 1;
+        // Avoid duplicate avatars for the same person
+        const exists = acc[key].senders.find((s: any) => s?.account_tag === n.profiles?.account_tag);
+        if (!exists && n.profiles) {
+          acc[key].senders.push(n.profiles);
+        }
+      }
+      return acc;
+    }, {});
 
-    // COMBINE BOTH: This was likely why they disappeared before
-    const combinedNotifications = [
+    const combined = [
       ...(friendReqs || []).map(f => ({ ...f, isFriendRequest: true })),
-      ...(generalNotifs || []).map(n => ({ ...n, isFriendRequest: false }))
-    ];
+      ...Object.values(grouped)
+    ].sort((a: any, b: any) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
 
-    setNotifications(combinedNotifications);
-    setUnreadCount((friendReqs?.length || 0) + (generalNotifs?.length || 0));
+    setNotifications(combined);
     setIsNotifLoading(false);
   };
 
@@ -414,55 +433,61 @@ export function Navbar() {
           )}
 
           {/* Notifications List */}
-<div className="space-y-1">
-  {isNotifLoading ? (
-    <div className="flex justify-center py-10">
-      <Loader2 className="animate-spin text-[#B620C4]" />
-    </div>
-  ) : notifications.length === 0 ? (
-    <p className="text-center text-gray-500 text-sm py-10">No new notifications</p>
-  ) : (
-    notifications.map((notif: any) => { // Added :any to fix the 'implicit any' error
-      const isFriendReq = notif.isFriendRequest;
-      const type = notif.type;
-      const postImage = (notif.metadata && typeof notif.metadata === 'object') ? notif.metadata.thumb : null;
-      
-      const timeAgo = notif.created_at 
-        ? formatDistanceToNowStrict(new Date(notif.created_at))
-            .replace(' seconds', 's').replace(' minutes', 'm')
-            .replace(' hours', 'h').replace(' days', 'd')
-        : '';
+<div className="flex-1 overflow-y-auto pr-2 pb-10 space-y-1 custom-scrollbar">
+    {isNotifLoading ? (
+      <div className="flex justify-center py-10">
+        <Loader2 className="animate-spin text-[#B620C4]" />
+      </div>
+    ) : notifications.length === 0 ? (
+      <p className="text-center text-gray-500 text-sm py-10">No new notifications</p>
+    ) : (
+      notifications.map((notif: any) => { 
+        const isFriendReq = notif.isFriendRequest;
+        const type = notif.type;
+        const postImage = (notif.metadata && typeof notif.metadata === 'object') ? notif.metadata.thumb : null;
+        
+        // This variable is key for the UI
+        const isGrouped = type === 'like' && notif.count > 1;
 
-      return (
-        <div key={notif.id || notif.sender_id} className="flex items-center justify-between p-3 hover:bg-white/5 rounded-xl transition-colors group">
-          <div className="flex items-center gap-3">
-            {/* CLICKABLE SENDER AVATAR */}
-            <div 
-              onClick={() => {
-                router.push(`/profile/${notif.sender_id || notif.profiles?.id}`);
-                setActiveDrawer(null);
-              }}
-              className="cursor-pointer hover:opacity-80 transition-opacity"
-            >
-              <img 
-                src={notif.profiles?.avatar_url || `https://i.pravatar.cc/150?u=${notif.profiles?.account_tag || 'system'}`} 
-                className="w-11 h-11 rounded-full object-cover border border-gray-800" 
-                alt="Avatar"
-              />
+        const timeAgo = notif.created_at 
+          ? formatDistanceToNowStrict(new Date(notif.created_at)).replace(' seconds', 's').replace(' minutes', 'm').replace(' hours', 'h').replace(' days', 'd')
+          : '';
+
+        return (
+          <div key={notif.id || notif.sender_id || Math.random()} className="flex items-center justify-between p-3 hover:bg-white/5 rounded-xl transition-colors group">
+            <div className="flex items-center gap-3 flex-1 overflow-hidden">
+              
+              {/* STACKED AVATARS */}
+              <div 
+                onClick={() => { router.push(`/profile/${notif.sender_id || notif.profiles?.id}`); setActiveDrawer(null); }}
+                className="cursor-pointer hover:opacity-80 transition-opacity flex -space-x-3 shrink-0 relative"
+              >
+                {notif.senders && notif.senders.length > 0 ? (
+                  notif.senders.slice(0, 2).map((sender: any, i: number) => (
+                    <img key={i} src={sender?.avatar_url || `https://i.pravatar.cc/150?u=${sender?.account_tag}`} className="w-10 h-10 rounded-full object-cover border-2 border-[#0a0a0a]" style={{ zIndex: 10 - i }} alt="Avatar" />
+                  ))
+                ) : (
+                  <img src={notif.profiles?.avatar_url || `https://i.pravatar.cc/150?u=${notif.profiles?.account_tag}`} className="w-10 h-10 rounded-full object-cover border border-gray-800" alt="Avatar" />
+                )}
+                
+                {isGrouped && (
+                  <div className="absolute -bottom-1 -right-1 bg-[#B620C4] text-[10px] text-white font-bold w-5 h-5 flex items-center justify-center rounded-full border-2 border-[#0a0a0a] z-20">
+                    {notif.count}
+                  </div>
+                )}
+              </div>
+              
+              <div className="text-sm truncate">
+                <p className="font-bold leading-tight truncate">
+                  {type === 'mission' ? 'Kindness Mission' : `@${notif.profiles?.account_tag || 'user'}`}
+                </p>
+                <p className="text-gray-500 text-xs font-medium truncate">
+                  {isFriendReq ? `${notif.profiles?.first_name || 'Someone'} sent a request` : 
+                   isGrouped ? `@${notif.senders[0]?.account_tag} and ${notif.count - 1} others liked your post.` : 
+                   type === 'like' ? 'liked your post.' : notif.message} 
+                </p>
+              </div>
             </div>
-            
-            <div className="text-sm">
-              <p className="font-bold leading-tight flex items-center gap-1.5">
-                {type === 'mission' ? 'Kindness Mission' : `@${notif.profiles?.account_tag || 'user'}`}
-                {timeAgo && <span className="text-gray-600 font-normal text-[10px]">• {timeAgo}</span>}
-              </p>
-              <p className="text-gray-500 text-xs font-medium">
-                {isFriendReq 
-                  ? `${notif.profiles?.first_name || 'Someone'} sent a request` 
-                  : type === 'like' ? 'liked your post.' : notif.message} 
-              </p>
-            </div>
-          </div>
           
           <div className="flex items-center gap-3 ml-4">
             {/* A. FRIEND REQUEST BUTTONS */}
