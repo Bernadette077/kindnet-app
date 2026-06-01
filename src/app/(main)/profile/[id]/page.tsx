@@ -34,14 +34,23 @@ export default function CleanProfile() {
     fetchProfileData();
   }, [id]); // 4. Refetch if the ID in the URL changes
 
-  // 2. NEW REALTIME EFFECT (Add this here)
+  // 2. NEW REALTIME EFFECT (Corrected)
   useEffect(() => {
+    let activeChannel: any = null;
+
     const setupRealtime = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      const channel = supabase
-        .channel('friendship_changes')
+      // Fast Refresh Safety: Remove leftover channels for this specific profile
+      supabase.getChannels().forEach((ch) => {
+        if (ch.topic === `realtime:friendship_changes_${id}`) {
+          supabase.removeChannel(ch);
+        }
+      });
+
+      activeChannel = supabase
+        .channel(`friendship_changes_${id}`)
         .on(
             'postgres_changes',
             {
@@ -49,29 +58,31 @@ export default function CleanProfile() {
                 schema: 'public',
                 table: 'friendships'
             },
-            (payload: any) => { // Use 'any' or a specific interface to bypass the TS error
+            (payload: any) => { 
                 const { new: newData, old: oldData } = payload;
 
-                // Use optional chaining to safely check IDs
                 const isRelated = 
-                newData?.sender_id === id || 
-                oldData?.sender_id === id ||
-                newData?.receiver_id === id || 
-                oldData?.receiver_id === id;
+                  newData?.sender_id === id || 
+                  oldData?.sender_id === id ||
+                  newData?.receiver_id === id || 
+                  oldData?.receiver_id === id;
 
                 if (isRelated) {
-                fetchProfileDataWithoutLoader(); 
+                  fetchProfileDataWithoutLoader(); 
                 }
             }
         )
         .subscribe();
-
-      return () => {
-        supabase.removeChannel(channel);
-      };
     };
 
     setupRealtime();
+
+    // THIS IS THE FIX: The cleanup return MUST be outside the async function
+    return () => {
+      if (activeChannel) {
+        supabase.removeChannel(activeChannel);
+      }
+    };
   }, [id]);
 
   async function fetchProfileData() {
