@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { createClient } from '../../../../utils/supabase/client';
 import ReportModal from '@/components/ui/(SocialApp)/ReportModal';
-import { Heart, MessageCircle, Bookmark, Share2, MoreHorizontal, Image as ImageIcon, X, Sparkles } from 'lucide-react';
+import { Heart, MessageCircle, Bookmark, Share2, MoreHorizontal, Image as ImageIcon, X, Sparkles, Loader2 } from 'lucide-react';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { useToast } from '../../../components/ui/(SocialApp)/ToastContext';
 import SparkModal from './SparkModal';
@@ -57,6 +57,10 @@ export default function FeedPost({
   const [sparkNote, setSparkNote] = useState<string | null>(null);
   const [timeLeft, setTimeLeft] = useState("");
   const [expiresAt, setExpiresAt] = useState<string | null>(null);
+  const [previewLikers, setPreviewLikers] = useState<any[]>([]);
+  const [isLikesModalOpen, setIsLikesModalOpen] = useState(false);
+  const [fullLikersList, setFullLikersList] = useState<any[]>([]);
+  const [isLoadingLikers, setIsLoadingLikers] = useState(false);
 
  // 1. Format the time (e.g., "5m", "2h")
   const timeAgo = formatDistanceToNowStrict(new Date(timestamp), { addSuffix: false })
@@ -113,12 +117,14 @@ export default function FeedPost({
 
         // B. LIKE DATA: Only fetch if we are likely authorized or still checking
         // TOTAL likes count
-        const { count } = await supabase
+        const { data: recentLikes, count } = await supabase
           .from('likes')
-          .select('*', { count: 'exact', head: true })
-          .eq('post_id', post_id);
+          .select('user_id, profiles:user_id(account_tag, avatar_url)', { count: 'exact' })
+          .eq('post_id', post_id)
+          .limit(3);
         
         setLocalLikes(count || 0);
+        setPreviewLikers(recentLikes || []);
 
         // Check if current viewer liked it
         const { data: likeRecord } = await supabase
@@ -492,6 +498,24 @@ if (missionError) {
     }
   };
 
+  const handleOpenLikesModal = async () => {
+    setIsLikesModalOpen(true);
+    setIsLoadingLikers(true);
+    
+    // Fetch all users who liked this specific post
+    const { data } = await supabase
+      .from('likes')
+      .select('profiles:user_id(id, account_tag, first_name, last_name, avatar_url)')
+      .eq('post_id', post_id);
+      
+    // Extract the profile objects from the response
+    if (data) {
+      const likers = data.map((item: any) => item.profiles).filter(Boolean);
+      setFullLikersList(likers);
+    }
+    setIsLoadingLikers(false);
+  };
+
   return (
     <div className={`backdrop-blur-md rounded-2xl overflow-hidden transition-all duration-500 relative mb-6 border ${
       isSparked 
@@ -705,9 +729,49 @@ if (missionError) {
                 </div>
 
                 {/* Likes and Caption Area */}
-                <div className="space-y-1">
-                  <p className="text-sm font-bold text-white">{localLikes.toLocaleString()} likes</p>
+                {/* Likes and Caption Area */}
+                <div className="space-y-1 mt-1">
                   
+                  {/* State 1: No likes at all */}
+                  {localLikes === 0 && (
+                    <p className="text-[13px] font-bold text-white">Be the first to like this</p>
+                  )}
+
+                  {/* State 2: Has likes AND avatars fetched successfully from Supabase */}
+                  {localLikes > 0 && previewLikers && previewLikers.length > 0 && (
+                    <div 
+                      className="flex items-center gap-2 cursor-pointer group" 
+                      onClick={handleOpenLikesModal}
+                    >
+                      <div className="flex -space-x-1.5">
+                        {previewLikers.slice(0, 3).map((liker: any, i: number) => (
+                          <img 
+                            key={i} 
+                            src={liker.profiles?.avatar_url || `https://i.pravatar.cc/150?u=${liker.profiles?.account_tag}`} 
+                            className="w-[18px] h-[18px] rounded-full object-cover border border-[#121212] z-10" 
+                            style={{ zIndex: 10 - i }}
+                            alt="liker"
+                          />
+                        ))}
+                      </div>
+                      <p className="text-[13px] text-white">
+                        Liked by <span className="font-bold">{previewLikers[0]?.profiles?.account_tag || 'someone'}</span>
+                        {localLikes > 1 && (
+                          <> and <span className="font-bold">{localLikes - 1} {localLikes - 1 === 1 ? 'other' : 'others'}</span></>
+                        )}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* State 3: Has likes, but avatars failed to fetch (Missing Foreign Key) */}
+                  {localLikes > 0 && (!previewLikers || previewLikers.length === 0) && (
+                    <p 
+                      className="text-[13px] font-bold text-white cursor-pointer hover:text-gray-300 transition-colors" 
+                      onClick={handleOpenLikesModal}
+                    >
+                      {localLikes.toLocaleString()} {localLikes === 1 ? 'like' : 'likes'}
+                    </p>
+                  )}
 
                   {comments > 0 && (
                     <p className="text-sm text-gray-500 cursor-pointer hover:text-gray-400 transition-colors pt-1" onClick={onOpenComments}>
@@ -733,6 +797,63 @@ if (missionError) {
           onClose={() => setIsReportModalOpen(false)} 
           onSubmit={handleReportSubmit} 
         /> */}
+
+        {/* LIKES MODAL */}
+      {isLikesModalOpen && (
+        <div 
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" 
+          onClick={() => setIsLikesModalOpen(false)}
+        >
+          <div 
+            className="bg-[#1a1a1a] w-full max-w-sm rounded-2xl border border-white/10 flex flex-col max-h-[70vh] shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200" 
+            onClick={e => e.stopPropagation()} // Prevent clicking inside from closing modal
+          >
+            {/* Modal Header */}
+            <div className="flex justify-between items-center p-4 border-b border-white/5">
+              <div className="w-6" /> {/* Spacer for centering */}
+              <h3 className="text-base font-bold text-white">Likes</h3>
+              <button onClick={() => setIsLikesModalOpen(false)} className="text-gray-500 hover:text-white transition-colors">
+                <X size={24} />
+              </button>
+            </div>
+            
+            {/* Modal List */}
+            <div className="flex-1 overflow-y-auto p-2 custom-scrollbar">
+              {isLoadingLikers ? (
+                <div className="flex justify-center p-8">
+                  <Loader2 className="animate-spin text-[#B620C4]" />
+                </div>
+              ) : fullLikersList.length === 0 ? (
+                <p className="text-center text-gray-500 text-sm py-8">No likes yet.</p>
+              ) : (
+                fullLikersList.map((liker: any, i: number) => (
+                  <div 
+                    key={i} 
+                    className="flex items-center justify-between p-3 hover:bg-white/5 rounded-xl cursor-pointer transition-colors"
+                  >
+                    <div 
+                      className="flex items-center gap-3"
+                      onClick={() => {
+                        window.location.href = `/profile/${liker.id}`; // Hard redirect for simplicity
+                      }}
+                    >
+                      <img 
+                        src={liker.avatar_url || `https://i.pravatar.cc/150?u=${liker.account_tag}`} 
+                        className="w-11 h-11 rounded-full object-cover border border-gray-800" 
+                        alt={liker.account_tag}
+                      />
+                      <div>
+                        <p className="text-sm font-bold text-white">@{liker.account_tag}</p>
+                        <p className="text-xs text-gray-500">{liker.first_name} {liker.last_name}</p>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
