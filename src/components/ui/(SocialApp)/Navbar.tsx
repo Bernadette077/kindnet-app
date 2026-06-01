@@ -50,42 +50,53 @@ export function Navbar() {
     let activeChannel: any = null;
 
     const setupRealtime = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
+    const { data: { session } } = await supabase.auth.getSession();
       
-      if (session && isMounted) {
-        const id = session.user.id;
+    if (session && isMounted) {
+      const id = session.user.id;
         
-        // Safety net for Next.js Fast Refresh: 
-        // Remove any leftover channels with this exact name before creating a new one
-        supabase.getChannels().forEach((ch) => {
-          if (ch.topic === `realtime:notifs-${id}`) {
-            supabase.removeChannel(ch);
-          }
-        });
+      // Safety net for Next.js Fast Refresh: 
+      // Remove any leftover channels with this exact name before creating a new one
+      supabase.getChannels().forEach((ch) => {
+        if (ch.topic === `realtime:notifs-${id}`) {
+          supabase.removeChannel(ch);
+        }
+      });
 
-        activeChannel = supabase.channel(`notifs-${id}`);
-        
-        activeChannel
-          .on('postgres_changes', { 
-            event: 'INSERT', 
-            schema: 'public', 
-            table: 'notifications',
-            filter: `user_id=eq.${id}` 
-          }, () => {
-            if (isMounted) {
-              setUnreadCount(prev => prev + 1);
+      activeChannel = supabase.channel(`notifs-${id}`);
+
+      activeChannel
+        .on('postgres_changes', { 
+          event: '*', 
+          schema: 'public', 
+          table: 'notifications' 
+        }, (payload: any) => {
+          if (isMounted) {
+            if (payload.eventType === 'DELETE') {
+              // When deleted, just refresh the list. 
+              // Do NOT increment the count.
+              fetchNotifications(id);
+            } else if (payload.eventType === 'INSERT') {
+              // Only increment if it's a new notification for this user
+              if (payload.new && payload.new.user_id === id) {
+                setUnreadCount(prev => prev + 1);
+                fetchNotifications(id);
+              }
+            } else {
+              // For updates or other events, just refresh
               fetchNotifications(id);
             }
-          })
-          .on('postgres_changes', {
-            event: 'INSERT',
-            schema: 'public',
-            table: 'friendships',
-            filter: `receiver_id=eq.${id}`
-          }, () => {
-            if (isMounted) fetchNotifications(id);
-          })
-          .subscribe();
+          }
+        })
+        .on('postgres_changes', {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'friendships',
+          filter: `receiver_id=eq.${id}`
+        }, () => {
+          if (isMounted) fetchNotifications(id);
+        })
+        .subscribe();
       }
     };
 
