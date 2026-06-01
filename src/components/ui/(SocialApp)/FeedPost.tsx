@@ -76,9 +76,10 @@ export default function FeedPost({
     useEffect(() => {
       const checkPrivacyAndFetchData = async () => {
         console.log("DEBUG: Checking post_id:", post_id);
-        const { data: { user: viewer } } = await supabase.auth.getUser();
-        if (!viewer) return;
-
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) return;
+        
+        const viewer = session.user; // Use the user object from the local session
         setCurrentUserId(viewer.id);
 
         // Fetch user KP balance from your 'kindness' table
@@ -295,6 +296,16 @@ if (missionError) {
       if (!error) {
         setLocalLikes(prev => Math.max(0, prev - 1));
         setIsLiked(false);
+
+        if (authorId !== user.id) {
+          await supabase.rpc('increment_mission_progress', { 
+              u_id: user.id, 
+              m_key: 'daily_likes', 
+              t_goal: -1, // Use -1 to subtract progress
+              target_post_id: post_id 
+          });
+        }
+
         await supabase
           .from('notifications')
           .delete()
@@ -708,41 +719,51 @@ if (missionError) {
               </div>
             )} */}
 
-            {/* INTERACTION SECTION (Now aligned with the caption) */}
+            {/* INTERACTION SECTION */}
             {!isEditing && (
               <div className="px-4 pt-3">
-                
                 <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center gap-4"> {/* Consistent gap like IG */}
-                    <Heart 
-                      size={26} 
-                      onClick={handleLike}
-                      className={`cursor-pointer transition-all duration-200 active:scale-125 ${isLiked ? 'text-red-500 fill-red-500' : 'text-gray-300 hover:text-gray-500'}`} 
-                    />
-                    <MessageCircle 
-                      size={26} 
-                      className="hover:text-gray-500 text-gray-300 cursor-pointer transition-colors" 
-                      onClick={onOpenComments} 
-                    />
+                  <div className="flex items-center gap-6"> {/* Increased gap for layout */}
+                    
+                    {/* Like Button + Count */}
+                    <div className="flex items-center gap-2 group cursor-pointer" onClick={handleLike}>
+                      <Heart 
+                        size={26} 
+                        className={`transition-all duration-200 active:scale-125 ${isLiked ? 'text-red-500 fill-red-500' : 'text-gray-300 group-hover:text-gray-500'}`} 
+                      />
+                      {localLikes > 0 && (
+                        <span className="text-sm font-bold text-white tabular-nums">
+                          {localLikes}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Comment Button + Count */}
+                    <div className="flex items-center gap-2 group cursor-pointer" onClick={onOpenComments}>
+                      <MessageCircle 
+                        size={26} 
+                        className="text-gray-300 group-hover:text-gray-500 transition-colors" 
+                      />
+                      {comments > 0 && (
+                        <span className="text-sm font-bold text-white tabular-nums">
+                          {comments}
+                        </span>
+                      )}
+                    </div>
+
                   </div>
-                  {/* <Bookmark size={26} className="hover:text-gray-500 text-gray-300 cursor-pointer transition-colors" /> */}
                 </div>
 
                 {/* Likes and Caption Area */}
-                {/* Likes and Caption Area */}
                 <div className="space-y-1 mt-1">
-                  
                   {/* State 1: No likes at all */}
                   {localLikes === 0 && (
                     <p className="text-[13px] font-bold text-white">Be the first to like this</p>
                   )}
 
-                  {/* State 2: Has likes AND avatars fetched successfully from Supabase */}
+                  {/* State 2: Has likes AND avatars */}
                   {localLikes > 0 && previewLikers && previewLikers.length > 0 && (
-                    <div 
-                      className="flex items-center gap-2 cursor-pointer group" 
-                      onClick={handleOpenLikesModal}
-                    >
+                    <div className="flex items-center gap-2 cursor-pointer group" onClick={handleOpenLikesModal}>
                       <div className="flex -space-x-1.5">
                         {previewLikers.slice(0, 3).map((liker: any, i: number) => (
                           <img 
@@ -763,16 +784,7 @@ if (missionError) {
                     </div>
                   )}
 
-                  {/* State 3: Has likes, but avatars failed to fetch (Missing Foreign Key) */}
-                  {localLikes > 0 && (!previewLikers || previewLikers.length === 0) && (
-                    <p 
-                      className="text-[13px] font-bold text-white cursor-pointer hover:text-gray-300 transition-colors" 
-                      onClick={handleOpenLikesModal}
-                    >
-                      {localLikes.toLocaleString()} {localLikes === 1 ? 'like' : 'likes'}
-                    </p>
-                  )}
-
+                  {/* View all comments link */}
                   {comments > 0 && (
                     <p className="text-sm text-gray-500 cursor-pointer hover:text-gray-400 transition-colors pt-1" onClick={onOpenComments}>
                       View all {comments} comments
@@ -780,7 +792,7 @@ if (missionError) {
                   )}
                 </div>
               </div>
-            )} 
+            )}
           </>
         )}   
       </div>

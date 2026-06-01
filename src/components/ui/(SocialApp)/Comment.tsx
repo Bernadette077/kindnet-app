@@ -344,7 +344,7 @@ export default function CommentDrawer({
               if (oldProgress >= 3) {
                 triggerToast("Comment published.", "success");
               } else {
-                triggerToast("Comment published. Tip: Comment on different posts for progress!", "info");
+                triggerToast("Comment published. Tip: Comment on different posts for progress!", "mission");
               }
             }
           } else {
