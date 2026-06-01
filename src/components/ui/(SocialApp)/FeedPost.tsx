@@ -275,135 +275,138 @@ if (missionError) {
     }, [isSparked, expiresAt]);
 
     const handleLike = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return alert("Please log in!");
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return alert("Please log in!");
 
-      if (isLiked) {
-        // --- 1. UNLIKE LOGIC ---
-        const { error } = await supabase
-          .from('likes')
+    if (isLiked) {
+      // --- 1. UNLIKE LOGIC ---
+      const { error } = await supabase
+        .from('likes')
+        .delete()
+        .eq('post_id', post_id)
+        .eq('user_id', user.id);
+
+      if (!error) {
+        setLocalLikes(prev => Math.max(0, prev - 1));
+        setIsLiked(false);
+        await supabase
+          .from('notifications')
           .delete()
-          .eq('post_id', post_id)
-          .eq('user_id', user.id);
+          .eq('user_id', authorId)
+          .eq('sender_id', user.id)
+          .eq('target_id', post_id)
+          .eq('type', 'like');
+      }
+    } else {
+      // --- 2. LIKE LOGIC ---
+      const { error } = await supabase
+        .from('likes')
+        .insert({ post_id, user_id: user.id });
 
-        if (!error) {
-          setLocalLikes(prev => Math.max(0, prev - 1));
-          setIsLiked(false);
+      if (!error) {
+        setLocalLikes(prev => prev + 1);
+        setIsLiked(true);
 
-          // Remove the notification since you unliked it
-          await supabase
-            .from('notifications')
-            .delete()
-            .eq('user_id', authorId)
-            .eq('sender_id', user.id)
-            .eq('target_id', post_id)
-            .eq('type', 'like');
+        // --- 3. MISSION PROGRESS (New Smart Logic) ---
+        if (authorId !== user.id) {
+          const today = new Date().toISOString().split('T')[0];
           
-          // Note: We do NOT decrease mission progress on unlike. 
-          // Once a kind act is done, it stays on the scoreboard!
-        }
-      } else {
-        // --- 2. LIKE LOGIC ---
-        const { error } = await supabase
-          .from('likes')
-          .insert({ post_id, user_id: user.id });
+          // A. Get old progress
+          const { data: oldData } = await supabase
+            .from('mission_progress')
+            .select('current_progress')
+            .eq('user_id', user.id)
+            .eq('mission_key', 'daily_likes')
+            .eq('day_date', today)
+            .single();
+          const oldProgress = oldData?.current_progress || 0;
 
-        if (!error) {
-          setLocalLikes(prev => prev + 1);
-          setIsLiked(true);
+          // B. Increment
+          const { error: rpcError } = await supabase.rpc('increment_mission_progress', { 
+            u_id: user.id, 
+            m_key: 'daily_likes', 
+            t_goal: 3,
+            target_post_id: post_id 
+          });
 
-          // --- 3. MISSION PROGRESS (Only for Friend's Posts) ---
-          if (authorId !== user.id) {
-            console.log("Attempting to update mission for post:", post_id);
+          // C. Get new progress and Toast
+          if (!rpcError) {
+            const { data: newData } = await supabase
+              .from('mission_progress')
+              .select('current_progress')
+              .eq('user_id', user.id)
+              .eq('mission_key', 'daily_likes')
+              .eq('day_date', today)
+              .single();
             
-            const { error: rpcError } = await supabase.rpc('increment_mission_progress', { 
-              u_id: user.id, 
-              m_key: 'daily_likes', 
-              t_goal: 3,
-              target_post_id: post_id // Double check this matches your SQL variable name!
-            });
-
-            if (rpcError) {
-              console.error("RPC Error Details:", rpcError.message, rpcError.details, rpcError.hint);
-            } else {
-              console.log("Mission progress updated successfully in DB!");
+            const newProgress = newData?.current_progress || oldProgress;
+            if (newProgress > oldProgress) {
+              triggerToast(newProgress >= 3 
+                ? "Mission Completed! 3 Likes done." 
+                : `3 Likes: Progress ${newProgress}/3`, "mission");
             }
           }
+        }
 
-          // --- 4. NOTIFICATION LOGIC ---
-          // Ensure we have authorId (it's fetched in useEffect)
-          if (authorId && authorId !== user.id) {
-            await supabase.from('notifications').insert({
-              user_id: authorId,
-              sender_id: user.id,
-              type: 'like',
-              message: 'liked your post.',
-              target_id: post_id, // Keep the UUID link for reference
-              metadata: { 
-                thumb: imagePreview // Save the image URL here!
-              }
-            });
-          }
+        // --- 4. NOTIFICATION LOGIC ---
+        if (authorId && authorId !== user.id) {
+        // 1. DELETE any previous notification for this specific like
+        await supabase
+          .from('notifications')
+          .delete()
+          .eq('user_id', authorId)
+          .eq('sender_id', user.id)
+          .eq('target_id', post_id)
+          .eq('type', 'like');
 
-          // --- 5. SPARK LIKE LOGIC ---
-          const { data: spark } = await supabase
-            .from('sparks')
-            .select('id, user_id')
-            .eq('post_id', post_id)
-            .gt('expires_at', 'now()')
-            .maybeSingle();
+        // 2. INSERT the new, fresh notification
+        await supabase.from('notifications').insert({
+          user_id: authorId,
+          sender_id: user.id,
+          type: 'like',
+          message: 'liked your post.',
+          target_id: post_id,
+          metadata: { thumb: imagePreview }
+        });
+      }
 
-          if (spark) {
-            // Use authorId from state, but fallback to a fetch if it's missing
-            const currentAuthorId = authorId; 
-            const isSelfLike = (user.id === currentAuthorId || user.id === spark.user_id);
+        // --- 5. SPARK LIKE LOGIC (Kept as is) ---
+        const { data: spark } = await supabase
+          .from('sparks')
+          .select('id, user_id')
+          .eq('post_id', post_id)
+          .gt('expires_at', 'now()')
+          .maybeSingle();
 
-            if (!isSelfLike && currentAuthorId) {
-              const { data: existingLog } = await supabase
-                .from('spark_log')
-                .select('id')
-                .eq('spark_id', spark.id)
-                .eq('recipient_id', user.id)
-                .eq('reward_type', 'liker_check');
+        if (spark) {
+          const currentAuthorId = authorId; 
+          const isSelfLike = (user.id === currentAuthorId || user.id === spark.user_id);
+          if (!isSelfLike && currentAuthorId) {
+            const { count } = await supabase
+              .from('spark_log')
+              .select('id', { count: 'exact', head: true })
+              .eq('spark_id', spark.id)
+              .eq('reward_type', 'liker_check');
 
-              if (!existingLog || existingLog.length === 0) {
-                const { count } = await supabase
-                  .from('spark_log')
-                  .select('id', { count: 'exact', head: true })
-                  .eq('spark_id', spark.id)
-                  .eq('reward_type', 'liker_check');
-
-                if ((count || 0) < 5) {
-                  const { error: insertErr } = await supabase.from('spark_log').insert({
-                    spark_id: spark.id, 
-                    target_id: post_id, 
-                    recipient_id: user.id,
-                    reward_type: 'liker_check', 
-                    amount_granted: 0
-                  });
-
-                  if (!insertErr) {
-                    // Fetch author name safely
-                    const { data: authorProfile } = await supabase
-                      .from('profiles')
-                      .select('account_tag')
-                      .eq('id', currentAuthorId)
-                      .maybeSingle(); // Changed from .single() to maybeSingle()
-
-                    const tag = authorProfile?.account_tag || "the author";
-                    triggerToast(`✨ Your like helped @${tag} earn a kindness point!`, "success");
-                  } else {
-                    console.error("Insert failed:", insertErr);
-                  }
-                } else {
-                  triggerToast("Daily KP cap reached for this post! 🌟", "warning"); 
-                }
-              }
+            if ((count || 0) < 5) {
+              await supabase.from('spark_log').insert({
+                spark_id: spark.id, target_id: post_id, recipient_id: user.id,
+                reward_type: 'liker_check', amount_granted: 0
+              });
+              const { data: authorProfile } = await supabase
+                .from('profiles')
+                .select('account_tag')
+                .eq('id', currentAuthorId)
+                .maybeSingle();
+              triggerToast(`✨ Your like helped @${authorProfile?.account_tag || "the author"} earn a kindness point!`, "success");
+            } else {
+              triggerToast("Daily KP cap reached for this post! 🌟", "warning"); 
             }
           }
         }
       }
-    };
+    }
+  };
 
   const handleSaveEdit = async () => {
     // 1. Compare values
