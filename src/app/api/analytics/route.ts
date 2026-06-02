@@ -162,7 +162,7 @@ export async function GET(req: NextRequest) {
     const totalToxic = bData.filter(c => Number(c.toxicity_score) >= 0.31).length;
     const totalConstructive = bData.filter(c => Number(c.toxicity_score) > 0.30 && Number(c.toxicity_score) < 0.61).length;
 
-    // 4. Bar Chart Category Logic (Uses combined comments for overall category analysis)
+    // 4. Bar Chart Category Logic
     const categoryDefinition = [
       { label: "Neutral", dbKey: "NEUTRAL" },
       { label: "Threat", dbKey: "THREAT" }, 
@@ -174,15 +174,30 @@ export async function GET(req: NextRequest) {
       { label: "Racist", dbKey: "RACIST" }
     ];
 
-    const barChartData = categoryDefinition.map(cat => ({
-      category: cat.label,
-      count: [...bData, ...vData].filter(c => {
-        const score = Number(c.toxicity_score);
-        const categoryFromDB = c.toxicity_category?.toUpperCase();
-        if (cat.dbKey === "NEUTRAL") return score <= 0.30; 
-        return categoryFromDB === cat.dbKey && score >= 0.31;
-      }).length || 0
-    }));
+    // 4. Bar Chart Category Logic (DEBUG VERSION)
+    const barChartData = categoryDefinition.map(cat => {
+  const getCount = (dataset: any[]) => dataset.filter(c => {
+    const score = Number(c.toxicity_score || 0);
+    const categoryFromDB = (c.toxicity_category || "").toString().trim().toUpperCase();
+    
+    // Neutral logic: score 0.30 or below
+    if (cat.dbKey === "NEUTRAL") return score <= 0.30;
+    
+    // Toxic logic: match exact category name
+    return categoryFromDB === cat.dbKey && score >= 0.31;
+  }).length;
+
+  return {
+    category: cat.label,
+    // Victim page only cares about vData, Bully page only cares about bData
+    victimCount: getCount(vData), 
+    bullyCount: getCount(bData)
+  };
+});
+
+    // CRITICAL: Log the actual data coming from Supabase
+    console.log("FINAL BAR DATA:", barChartData);
+    if (vData.length > 0) console.log("SAMPLE VICTIM COMMENT:", vData[0])
 
     // 5. Ratio Logic
     const vToxicList = vData.filter(c => Number(c.toxicity_score) >= 0.31);

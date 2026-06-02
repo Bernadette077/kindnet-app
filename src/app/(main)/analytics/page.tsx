@@ -9,19 +9,24 @@ import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, BarChart, Bar, Legend, Cell, Radar, RadarChart, PolarGrid, PolarAngleAxis } from 'recharts';
 import { useRouter } from 'next/navigation';
 
-const CustomBarTooltip = ({ active, payload }: any) => {
+const CustomBarTooltip = ({ active, payload, activeTab }: any) => { 
   if (active && payload && payload?.length) {
     const category = payload[0].payload.category;
-    const isNeutral = category === 'Neutral';
+    const value = payload[0].value;
+    
+    // Now 'activeTab' is available because it was passed as a prop!
+    let textColor = '#10b981'; // Default Green (Neutral)
+    
+    if (category !== 'Neutral') {
+      textColor = activeTab === 'victim' ? '#3b82f6' : '#D436EF';
+    }
 
     return (
       <div className="bg-[#1a1a1a] border border-gray-700 p-4 rounded-2xl shadow-2xl">
-        <p className="text-sm font-bold text-white mb-2">
-          {category}
-        </p>
+        <p className="text-sm font-bold text-white mb-2">{category}</p>
         <div className="space-y-1">
-          <p className={`text-[11px] font-bold ${isNeutral ? 'text-[#10b981]' : 'text-[#B620C4]'}`}>
-            {category} Comments : {payload[0].value}
+          <p style={{ color: textColor }} className="text-[11px] font-bold">
+            {category} Comments : {value}
           </p>
         </div>
       </div>
@@ -565,7 +570,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
               </section>
 
               {/* 4. INTERACTION STATISTICS */}
-              <section className="bg-[#121212]/80 mt-4 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
+              {/* <section className="bg-[#121212]/80 mt-4 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
               <h3 className="text-sm font-bold mb-6">Interaction Quality</h3>
                 <div className="space-y-6">
                   <ProgressBar 
@@ -587,7 +592,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                     color="bg-[#B620C4]" 
                   />
               </div>
-            </section>  
+            </section>   */}
 
             {/* <div className="sticky top-24 space-y-6">
               <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-5 mt-4">
@@ -886,7 +891,10 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                 <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
                   <div className="mb-1">
                     <h3 className="text-sm font-bold text-gray-300">
-                      Comments by Cyberbullying Category
+                      {activeTab === 'victim' 
+                        ? 'Incoming Harassment by Category (Victim)' 
+                        : 'Outgoing Toxicity by Category (Bully)'
+                      }
                     </h3>
                     <p className="text-[10px] text-gray-500 font-medium mt-1">
                       {timeframe === '7D' ? 'Last Week' : 
@@ -896,41 +904,31 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                   </div>
                   <div className="h-[300px] w-full">
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={stats.barChartData} margin={{ top: 20, right: 20, bottom: 10, left: -30 }}>
-                        <defs>
-                          {/* TOXIC */}
-                          <linearGradient id="barGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#D436EF" />
-                            <stop offset="100%" stopColor="#B620C4" />
-                          </linearGradient>
-                          {/* NEUTRAL */}
-                          <linearGradient id="neutralGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#10b981" />
-                            <stop offset="100%" stopColor="#10b981" />
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#ffffff" strokeOpacity={0.1} vertical={false} />
-                        <XAxis 
-                          dataKey="category" 
-                          fontSize={10} 
-                          axisLine={false}
-                          tickLine={false}
-                          // label={{ value: 'Category Type', position: 'insideBottom', offset: -10, fill: '#4b5563', fontSize: 10, fontWeight: 'bold' }}
-                        />
-                        <YAxis stroke="#4b5563" fontSize={10} axisLine={false} tickLine={false} allowDecimals={false} />
-                        <Tooltip 
-                          cursor={{ fill: 'rgba(255,255,255,0.03)' }} 
-                          content={<CustomBarTooltip />} 
-                        />
-                        <Bar dataKey="count" barSize={28} radius={[4, 4, 0, 0]}>
-                          {stats.barChartData.map((entry: any, index: number) => (
-                            <Cell 
-                              key={`cell-${index}`} 
-                              fill={entry.category === 'Neutral' ? 'url(#neutralGrad)' : 'url(#barGrad)'} 
-                            />
-                          ))}
-                        </Bar>
-                      </BarChart>
+                     <BarChart data={stats.barChartData} margin={{ top: 20, right: 20, bottom: 10, left: -30 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#ffffff" strokeOpacity={0.1} vertical={false} />
+                      <XAxis dataKey="category" fontSize={10} stroke="#4b5563" axisLine={false} tickLine={false} />
+                      <YAxis stroke="#4b5563" fontSize={10} axisLine={false} tickLine={false} allowDecimals={false} />
+                     <Tooltip 
+                        cursor={{ fill: 'rgba(255,255,255,0.05)' }} 
+                        content={<CustomBarTooltip activeTab={activeTab} />} // Pass it here as a prop
+                      />
+                      
+                      <Bar 
+                        dataKey={activeTab === 'victim' ? 'victimCount' : 'bullyCount'} 
+                        barSize={28} 
+                        radius={[4, 4, 0, 0]}
+                      >
+                        {stats.barChartData.map((entry: any, index: number) => (
+                          <Cell 
+                            key={`cell-${index}`} 
+                            fill={entry.category === 'Neutral' 
+                              ? '#10b981' // Always Green for Neutral
+                              : (activeTab === 'victim' ? '#3b82f6' : '#D436EF') // Blue or Purple otherwise
+                            } 
+                          />
+                        ))}
+                      </Bar>
+                    </BarChart>
                     </ResponsiveContainer>
                   </div>
                 </section>

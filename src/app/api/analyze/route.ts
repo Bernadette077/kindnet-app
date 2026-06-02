@@ -42,7 +42,7 @@ export async function POST(request: Request) {
 
     const whitelist = [
       'Comel', 'Kamu', 'tahniah', 'cantik', 'hebat', 'mantap', 'sokong',
-      'good', 'awesome', 'amazing', 'great', 'beautiful', 'love', 'proud', 'india', 'baik hati', 'kau', 'pekerja asing', 'budak perempuan', 'wanita', 'cerdik', 'warna', 'salah', 'suka', 'cina', 'melayu', 'daging babi', 'atuk', 'suruh', 'kempen', 'pemeriksaan', 'pelajar', 'mangsa'
+      'good', 'awesome', 'amazing', 'great', 'beautiful', 'love', 'proud', 'india', 'baik hati', 'kau', 'pekerja asing', 'budak perempuan', 'wanita', 'cerdik', 'warna', 'salah', 'suka', 'cina', 'melayu', 'daging babi', 'atuk', 'suruh', 'kempen', 'pemeriksaan', 'pelajar', 'mangsa', 'tak', 'panas', 'kegemaran', 'makcik', 'pakcik', 'ibu', 'bapa', 'gadis'
     ];
 
     const lowerText = text.toLowerCase();
