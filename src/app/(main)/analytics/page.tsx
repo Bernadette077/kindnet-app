@@ -753,7 +753,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                 <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
                 <div className="mb-1">
                   <h3 className="text-sm font-bold flex items-center gap-2 text-gray-300">
-                    {activeTab === 'victim' ? 'Incoming' : 'Outgoing'} Safe and Cyberbullying Comments
+                    Safe and Cyberbullying Comments {activeTab === 'victim' ? '(Victim)' : '(Bully)'} 
                   </h3>
                   <p className="text-[10px] text-gray-500 font-medium mt-1">
                     {timeframe === '7D' ? 'Last Week' : 
@@ -833,9 +833,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                           }}
                         />
 
-                        {/* ========================================================= */}
-                        {/* CYBERBULLYING LINE                                        */}
-                        {/* ========================================================= */}
+                        {/* CYBERBULLYING LINE*/}
                         <Area 
                           key={`toxic-${focusedLine}`} /* THIS SECRET KEY FORCES THE SWEEPING ANIMATION! */
                           type="monotone" 
@@ -857,9 +855,8 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                           animationDuration={1200}
                         />
 
-                        {/* ========================================================= */}
-                        {/* SAFE COMMENTS LINE                                        */}
-                        {/* ========================================================= */}
+                      
+                        {/* SAFE COMMENTS LINE*/}
                         <Area 
                           key={`safe-${focusedLine}`} /* THIS SECRET KEY FORCES THE SWEEPING ANIMATION! */
                           type="monotone" 
@@ -880,10 +877,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                           isAnimationActive={true}
                           animationDuration={1200}
                         />
-
                       </AreaChart>
-
-                      
                     </ResponsiveContainer>
                   </div>
                 </section>

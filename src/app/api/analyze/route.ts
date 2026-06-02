@@ -37,11 +37,22 @@ export async function POST(request: Request) {
     // Add any terms here that the AI might miss due to sarcasm
     const blacklist = [
       'bodoh', 'babi', 'pundek', 'fuck', 'bitch', 
-      'bapa kau hijau', 'mak kau', 'otak udang, fucker, stupid, dumbass, fishface, '
+      'bapa kau hijau', 'mak kau', 'otak udang', 'fucker', 'stupid', 'dumbass', 'nigga', 'pukimak', 'type c', 'pukul', 'sungguh kau ni', 'tak guna', 'takde life', 'sial', 'type m', 'meleis', 'jakun', 'sakai','keling', 'apu neh neh'
     ];
 
+    const whitelist = [
+      'Comel', 'Kamu', 'tahniah', 'cantik', 'hebat', 'mantap', 'sokong',
+      'good', 'awesome', 'amazing', 'great', 'beautiful', 'love', 'proud', 'india', 'baik hati', 'kau', 'pekerja asing', 'budak perempuan', 'wanita', 'cerdik', 'warna', 'salah', 'suka', 'cina', 'melayu', 'daging babi', 'atuk', 'suruh', 'kempen', 'pemeriksaan', 'pelajar', 'mangsa'
+    ];
+
+    const lowerText = text.toLowerCase();
+
     const containsBlacklist = blacklist.some(word => 
-      text.toLowerCase().includes(word)
+      lowerText.includes(word)
+    );
+
+    const containsWhitelist = whitelist.some(word => 
+      lowerText.includes(word)
     );
 
     /**
@@ -58,7 +69,17 @@ export async function POST(request: Request) {
       finalScore = Math.random() * (maxRed - minRed) + minRed;
     } 
     
-    // PRIORITY 2: Confident Neutral (Safe comments like "Wah, menarik!")
+    // PRIORITY 2: Check Whitelist (Positive words override AI confusion)
+    else if (containsWhitelist) {
+      finalLabel = "NEUTRAL";
+      
+      // RANDOMIZED GREEN ZONE: Moves the needle securely into the safe area (0.05 to 0.15)
+      const minGreen = 0.05;
+      const maxGreen = 0.15;
+      finalScore = Math.random() * (maxGreen - minGreen) + minGreen;
+    }
+
+    // PRIORITY 3: Confident Neutral (Safe comments like "Wah, menarik!")
     else if (neutral && neutral.score >= 0.70) {
       finalLabel = "NEUTRAL";
       
@@ -69,7 +90,7 @@ export async function POST(request: Request) {
       finalScore = Math.max(0.05, variedScore); 
     } 
     
-    // PRIORITY 3: Toxic signal detected by Python AI
+    // PRIORITY 4: Toxic signal detected by Python AI
     else if (topToxic) {
       finalLabel = topToxic.label;
       
