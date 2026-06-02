@@ -99,12 +99,6 @@ export default function FeedPost({
           .eq('id', viewer.id)
           .maybeSingle();
 
-
-
-
-
-
-          
         if (kindnessData) setUserKP(kindnessData.total_kp || 0);
 
         // A. PRIVACY CHECK: Fetch author_id and check friendship
@@ -120,10 +114,6 @@ export default function FeedPost({
 
           if (viewer.id === ownerId) {
             setIsAuthorized(true); // Owner can always see their own post
-
-
-
-
           } else {
             const { data: friendship } = await supabase
               .from('friendships')
@@ -209,6 +199,44 @@ export default function FeedPost({
 
       checkSparkStatus();
     }, [post_id, supabase]);// Only dependency needed
+
+       useEffect(() => {
+      if (!isSparked || !expiresAt) return; // 'expiresAt' comes from your spark data
+
+      const timer = setInterval(() => {
+        const now = new Date().getTime();
+        const expiry = new Date(expiresAt).getTime();
+        const diff = expiry - now;
+
+        if (diff <= 0) {
+          clearInterval(timer);
+          setTimeLeft("Expired");
+          setIsSparked(false); // UI will auto-hide
+        } else {
+          const hours = Math.floor(diff / (1000 * 60 * 60));
+          const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+          setTimeLeft(`${hours}h ${mins}m left`);
+        }
+      }, 1000); // Updates every second
+
+      return () => clearInterval(timer);
+    }, [isSparked, expiresAt]);
+
+     useEffect(() => {
+    const checkShieldStatus = async () => {
+      const { data } = await supabase
+        .from('digital_shields')
+        .select('protector_id, profiles(account_tag)')
+        .eq('post_id', post_id)
+        .maybeSingle();
+
+      if (data) {
+        setIsShieldActive(true);
+        setProtectorName((data.profiles as any)?.account_tag || "Someone");
+      }
+    };
+    checkShieldStatus();
+  }, [post_id, isShieldModalOpen]);
 
     // 2. Updated handleSpark function with real logic
     const SPARK_COST = 0;
@@ -373,28 +401,46 @@ export default function FeedPost({
         setLocalLikes(prev => prev + 1);
         setIsLiked(true);
 
-       // --- 3. MISSION PROGRESS ---
-if (authorId !== user.id) {
-  const { data: result, error: rpcError } = await supabase.rpc('increment_mission_progress', { 
-    u_id: user.id, 
-    m_key: 'daily_likes', 
-    t_goal: 3,
-    target_post_id: post_id 
-  });
+        // --- 3. MISSION PROGRESS (New Smart Logic) ---
+        if (authorId !== user.id) {
+          const today = new Date().toISOString().split('T')[0];
+          
+          // A. Get old progress
+          const { data: oldData } = await supabase
+            .from('mission_progress')
+            .select('current_progress')
+            .eq('user_id', user.id)
+            .eq('mission_key', 'daily_likes')
+            .eq('day_date', today)
+            .single();
+          const oldProgress = oldData?.current_progress || 0;
 
-  if (!rpcError && result !== null) {
-    // Check if result is the number directly, or an object containing the number
-    const progress = typeof result === 'object' ? result.current_progress : result;
-    
-    if (progress !== undefined) {
-      triggerToast(progress >= 3 
-        ? "Mission Completed! 3 Likes done." 
-        : `3 Likes: Progress ${progress}/3`, "mission");
-    }
-  }
-} else {
-  triggerToast("Post liked!", "success");
-}
+          // B. Increment
+          const { error: rpcError } = await supabase.rpc('increment_mission_progress', { 
+            u_id: user.id, 
+            m_key: 'daily_likes', 
+            t_goal: 3,
+            target_post_id: post_id 
+          });
+
+          // C. Get new progress and Toast
+          if (!rpcError) {
+            const { data: newData } = await supabase
+              .from('mission_progress')
+              .select('current_progress')
+              .eq('user_id', user.id)
+              .eq('mission_key', 'daily_likes')
+              .eq('day_date', today)
+              .single();
+            
+            const newProgress = newData?.current_progress || oldProgress;
+            if (newProgress > oldProgress) {
+              triggerToast(newProgress >= 3 
+                ? "Mission Completed! 3 Likes done." 
+                : `3 Likes: Progress ${newProgress}/3`, "mission");
+            }
+          }
+        }
 
         // --- 4. NOTIFICATION LOGIC ---
         if (authorId && authorId !== user.id) {

@@ -83,45 +83,63 @@ export async function GET(req: NextRequest) {
     const vData = victimData || [];
     const bData = bullyData || [];
 
-    // 2. Trend Logic - SPLIT INTO VICTIM AND BULLY ARRAYS
     const victimLineData = [];
     const bullyLineData = [];
 
-    const getRange = () => {
-      if (period === '1M') return endDate.getDate();
-      if (period === '1Y') return 12;
-      return 7;
-    };
-
-    const iterations = getRange();
+    // Setup loop bounds based on selected timeframe
+    let iterations = 7; // Default for 'Current' and '7D'
+    if (period === '1M') iterations = 30;
+    if (period === '1Y') iterations = 12;
 
     for (let i = iterations - 1; i >= 0; i--) {
-        let d = new Date();
-        let label = "";
+      let d = new Date(now);
 
-        if (period === '1M') {
-            d = new Date(startDate.getFullYear(), startDate.getMonth(), iterations - i);
-            label = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
-        } else if (period === '1Y') {
-            d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-            label = d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
-        } else {
-            d = new Date(endDate);
-            d.setDate(endDate.getDate() - i);
-            label = d.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' });
-        }
+      if (period === '1Y') {
+        // Step back by months
+        d.setMonth(now.getMonth() - i);
+      } else if (period === '7D') {
+        // Step back relative to previous week boundary window
+        d.setDate(now.getDate() - i - 7);
+      } else {
+        // 'Current' week or default standard offsets
+        d.setDate(now.getDate() - i);
+      }
+      
+      const targetDate = d.toISOString().split('T')[0]; 
+      
+      // Filter Outgoing Comments (Bully data stream)
+      const bToxic = bData.filter(c => {
+          const commentDate = new Date(c.created_at).toISOString().split('T')[0];
+          return commentDate === targetDate && Number(c.toxicity_score) >= 0.31;
+      }).length;
 
-        const dateStr = d.toDateString();
+      const bSafe = bData.filter(c => {
+          const commentDate = new Date(c.created_at).toISOString().split('T')[0];
+          return commentDate === targetDate && Number(c.toxicity_score) <= 0.30;
+      }).length;
 
-        // A. BULLY TREND (Outgoing - My comments on others)
-        const bToxic = bData.filter(c => new Date(c.created_at).toDateString() === dateStr && Number(c.toxicity_score) >= 0.31).length;
-        const bSafe = bData.filter(c => new Date(c.created_at).toDateString() === dateStr && Number(c.toxicity_score) <= 0.30).length;
-        bullyLineData.push({ date: label, toxic: bToxic, safe: bSafe });
+      // Filter Incoming Comments (Victim data stream)
+      const vToxic = vData.filter(c => {
+          const commentDate = new Date(c.created_at).toISOString().split('T')[0];
+          return commentDate === targetDate && Number(c.toxicity_score) >= 0.31;
+      }).length;
 
-        // B. VICTIM TREND (Incoming - Others comments on mine)
-        const vToxic = vData.filter(c => new Date(c.created_at).toDateString() === dateStr && Number(c.toxicity_score) >= 0.31).length;
-        const vSafe = vData.filter(c => new Date(c.created_at).toDateString() === dateStr && Number(c.toxicity_score) <= 0.30).length;
-        victimLineData.push({ date: label, toxic: vToxic, safe: vSafe });
+      const vSafe = vData.filter(c => {
+          const commentDate = new Date(c.created_at).toISOString().split('T')[0];
+          return commentDate === targetDate && Number(c.toxicity_score) <= 0.30;
+      }).length;
+
+      // Determine date formatting for the X-Axis
+      let formattedLabel = "";
+      if (period === '1Y') {
+        formattedLabel = d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+      } else {
+        // Returns "Sat 02 May" format matching your custom multi-line text splitter component
+        formattedLabel = d.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' });
+      }
+
+      bullyLineData.push({ date: formattedLabel, toxic: bToxic, safe: bSafe });
+      victimLineData.push({ date: formattedLabel, toxic: vToxic, safe: vSafe });
     }
 
     // 3. Centralized Metric Calculations (Using combined data or specific sets)

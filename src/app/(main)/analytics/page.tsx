@@ -147,9 +147,6 @@ export default function ReimaginedAnalyticsPage() {
         if (!data.error) {
           setStats({
             ...data,
-            // We map the main lineChartData to both so they are not empty
-            victimLineData: data.lineChartData || [],
-            bullyLineData: data.lineChartData || [],
             // Do the same for the bars
             victimBarData: data.barChartData || [],
             bullyBarData: data.barChartData || [],
@@ -247,25 +244,28 @@ export default function ReimaginedAnalyticsPage() {
 };
 
 const getDateRangeLabel = () => {
-    if (!stats.lineChartData || stats.lineChartData.length === 0) return '---';
-    
-    const firstEntry = stats.lineChartData[0] as any;
-    const lastEntry = stats.lineChartData[stats.lineChartData.length - 1] as any;
-    
-    if (timeframe === '1Y') {
-        return `${firstEntry.date} - ${lastEntry.date}`;
-    }
+  // 1. Grab the active array matching your chart's data source
+  const activeData = activeTab === 'victim' ? stats.victimLineData : stats.bullyLineData;
+  
+  if (!activeData || activeData.length === 0) return '---';
+  
+  const firstEntry = activeData[0] as any;
+  const lastEntry = activeData[activeData.length - 1] as any;
+  
+  if (timeframe === '1Y') {
+      return `${firstEntry.date} - ${lastEntry.date}`;
+  }
 
-    const formatLabel = (dateStr: string) => {
-        const parts = dateStr.split(' ');
-        // If it starts with a weekday (e.g., "Tue 28 Apr"), remove the weekday
-        if (isNaN(Number(parts[0])) && parts.length === 3) {
-            return parts.slice(1).join(' ');
-        }
-        return dateStr;
-    };
+  const formatLabel = (dateStr: string) => {
+      const parts = dateStr.split(' ');
+      // If it starts with a weekday text string, strip it for cleaner display
+      if (isNaN(Number(parts[0])) && parts.length === 3) {
+          return parts.slice(1).join(' ');
+      }
+      return dateStr;
+  };
 
-    return `${formatLabel(firstEntry.date)} - ${formatLabel(lastEntry.date)}`;
+  return `${formatLabel(firstEntry.date)} - ${formatLabel(lastEntry.date)}`;
 };
 
 const kpiData = {
