@@ -677,9 +677,11 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                 >
                   <Calendar size={14} className="text-purple-400 shrink-0" />
                   <span className="flex-1 text-left">
-                    {timeframe === '7D' ? 'Last Week' : 
+                    {timeframe === 'ALL' ? 'All Time' :
+                    timeframe === '7D' ? 'Last Week' : 
                     timeframe === '1M' ? 'Last Month' : 
-                    timeframe === '1Y' ? 'Last Year' : 'Current Week'}
+                    timeframe === '1Y' ? 'Last Year' : 
+                    'Current Week'}
                   </span>
                   <ChevronDown size={14} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
                 </button>
@@ -687,6 +689,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                 {isOpen && (
                   <div className="absolute right-0 mt-2 w-full bg-[#121212] border border-gray-800 rounded-xl overflow-hidden shadow-2xl z-50">
                     {[
+                      { id: 'ALL', label: 'All Time' }, // ADD THIS LINE
                       { id: 'Current', label: 'Current Week' },
                       { id: '7D', label: 'Last Week' },
                       { id: '1M', label: 'Last Month' },

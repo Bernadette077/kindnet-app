@@ -29,14 +29,17 @@ export async function GET(req: NextRequest) {
     let endDate = new Date(now);
 
     if (period === '7D') {
-      startDate.setDate(now.getDate() - 13); 
-      endDate.setDate(now.getDate() - 7);
+      startDate.setDate(now.getDate() - 7); 
     } else if (period === '1M') {
-      startDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      endDate = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
+      startDate.setMonth(now.getMonth() - 1);
     } else if (period === '1Y') {
       startDate.setFullYear(now.getFullYear() - 1);
+    } else if (period === 'ALL') {
+      // SETTING START DATE TO OCTOBER 1, 2025
+      startDate = new Date(2025, 9, 1); // Months are 0-indexed (9 = October)
+      endDate = new Date(); // Today
     } else {
+      // Default case (Current week)
       startDate.setDate(now.getDate() - 6);
     }
 
@@ -80,77 +83,68 @@ export async function GET(req: NextRequest) {
       .eq('author_id', userId)
       .not('posts.author_id', 'eq', userId);
 
-    const vData = victimData || [];
-    const bData = bullyData || [];
+    // --- PASTE THE FILTER LOGIC HERE ---
+    const filterByPeriod = (data: any[]) => {
+      if (period === 'ALL') return data;
+      return data.filter(c => {
+        const cDate = new Date(c.created_at);
+        return cDate >= startDate && cDate <= endDate;
+      });
+    };
+
+    const vData = filterByPeriod(victimData || []);
+    const bData = filterByPeriod(bullyData || []);
+
+    // const vData = victimData || [];
+    // const bData = bullyData || [];
 
     const victimLineData = [];
     const bullyLineData = [];
 
     // Setup loop bounds based on selected timeframe
-    let iterations = 7; // Default for 'Current' and '7D'
+    // 1. Calculate months between Oct 2025 and now
+    const startMonth = new Date(2025, 9, 1);
+    const monthsDiff = (now.getFullYear() - startMonth.getFullYear()) * 12 + (now.getMonth() - startMonth.getMonth()) + 1;
+    
+    let iterations = 7; 
     if (period === '1M') iterations = 30;
     if (period === '1Y') iterations = 12;
+    if (period === 'ALL') iterations = monthsDiff; 
 
     for (let i = iterations - 1; i >= 0; i--) {
       let d = new Date(now);
 
-      if (period === '1Y') {
+      if (period === 'ALL' || period === '1Y') {
         // Step back month-by-month
-        d.setMonth(now.getMonth() - i);
+        d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       } else if (period === '7D') {
-        // Step back relative to previous week boundary window
         d.setDate(now.getDate() - i - 7);
       } else {
-        // 'Current' week or default standard offsets
         d.setDate(now.getDate() - i);
       }
       
-      // Target matching variables for comparison
       const targetYear = d.getFullYear();
       const targetMonth = d.getMonth();
       const targetDateStr = d.toISOString().split('T')[0]; 
       
-      // --- BULLY TREND LOGIC ---
-      const bToxic = bData.filter(c => {
+      // Helper to match dates
+      const isMatch = (c: any) => {
         const cDate = new Date(c.created_at);
-        if (period === '1Y') {
-          return cDate.getFullYear() === targetYear && cDate.getMonth() === targetMonth && Number(c.toxicity_score) >= 0.31;
+        if (period === 'ALL' || period === '1Y') {
+          return cDate.getFullYear() === targetYear && cDate.getMonth() === targetMonth;
         }
-        return cDate.toISOString().split('T')[0] === targetDateStr && Number(c.toxicity_score) >= 0.31;
-      }).length;
+        return cDate.toISOString().split('T')[0] === targetDateStr;
+      };
 
-      const bSafe = bData.filter(c => {
-        const cDate = new Date(c.created_at);
-        if (period === '1Y') {
-          return cDate.getFullYear() === targetYear && cDate.getMonth() === targetMonth && Number(c.toxicity_score) <= 0.30;
-        }
-        return cDate.toISOString().split('T')[0] === targetDateStr && Number(c.toxicity_score) <= 0.30;
-      }).length;
+      const bToxic = bData.filter(c => isMatch(c) && Number(c.toxicity_score) >= 0.31).length;
+      const bSafe = bData.filter(c => isMatch(c) && Number(c.toxicity_score) <= 0.30).length;
+      const vToxic = vData.filter(c => isMatch(c) && Number(c.toxicity_score) >= 0.31).length;
+      const vSafe = vData.filter(c => isMatch(c) && Number(c.toxicity_score) <= 0.30).length;
 
-      // --- VICTIM TREND LOGIC ---
-      const vToxic = vData.filter(c => {
-        const cDate = new Date(c.created_at);
-        if (period === '1Y') {
-          return cDate.getFullYear() === targetYear && cDate.getMonth() === targetMonth && Number(c.toxicity_score) >= 0.31;
-        }
-        return cDate.toISOString().split('T')[0] === targetDateStr && Number(c.toxicity_score) >= 0.31;
-      }).length;
-
-      const vSafe = vData.filter(c => {
-        const cDate = new Date(c.created_at);
-        if (period === '1Y') {
-          return cDate.getFullYear() === targetYear && cDate.getMonth() === targetMonth && Number(c.toxicity_score) <= 0.30;
-        }
-        return cDate.toISOString().split('T')[0] === targetDateStr && Number(c.toxicity_score) <= 0.30;
-      }).length;
-
-      // Determine date formatting for the X-Axis
-      let formattedLabel = "";
-      if (period === '1Y') {
-        formattedLabel = d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
-      } else {
-        formattedLabel = d.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' });
-      }
+      let formattedLabel = d.toLocaleDateString('en-GB', { 
+        month: 'short', 
+        year: (period === 'ALL' || period === '1Y') ? '2-digit' : undefined 
+      });
 
       bullyLineData.push({ date: formattedLabel, toxic: bToxic, safe: bSafe });
       victimLineData.push({ date: formattedLabel, toxic: vToxic, safe: vSafe });
@@ -176,24 +170,24 @@ export async function GET(req: NextRequest) {
 
     // 4. Bar Chart Category Logic (DEBUG VERSION)
     const barChartData = categoryDefinition.map(cat => {
-  const getCount = (dataset: any[]) => dataset.filter(c => {
-    const score = Number(c.toxicity_score || 0);
-    const categoryFromDB = (c.toxicity_category || "").toString().trim().toUpperCase();
-    
-    // Neutral logic: score 0.30 or below
-    if (cat.dbKey === "NEUTRAL") return score <= 0.30;
-    
-    // Toxic logic: match exact category name
-    return categoryFromDB === cat.dbKey && score >= 0.31;
-  }).length;
+      const getCount = (dataset: any[]) => dataset.filter(c => {
+        const score = Number(c.toxicity_score || 0);
+        const categoryFromDB = (c.toxicity_category || "").toString().trim().toUpperCase();
+        
+        // Neutral logic: score 0.30 or below
+        if (cat.dbKey === "NEUTRAL") return score <= 0.30;
+        
+        // Toxic logic: match exact category name
+        return categoryFromDB === cat.dbKey && score >= 0.31;
+      }).length;
 
-  return {
-    category: cat.label,
-    // Victim page only cares about vData, Bully page only cares about bData
-    victimCount: getCount(vData), 
-    bullyCount: getCount(bData)
-  };
-});
+      return {
+        category: cat.label,
+        // Victim page only cares about vData, Bully page only cares about bData
+        victimCount: getCount(vData), 
+        bullyCount: getCount(bData)
+      };
+    });
 
     // CRITICAL: Log the actual data coming from Supabase
     console.log("FINAL BAR DATA:", barChartData);
