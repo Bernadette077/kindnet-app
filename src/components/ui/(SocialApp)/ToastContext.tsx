@@ -10,7 +10,7 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
 
   const triggerToast = useCallback((message: string, type: ToastType = 'success') => {
     setToast({ isVisible: true, message, type });
-    setTimeout(() => setToast({ isVisible: false, message: '', type: 'success' }), 5000);
+    setTimeout(() => setToast({ isVisible: false, message: '', type: 'success'}), 7000);
   }, []); 
 
   return (

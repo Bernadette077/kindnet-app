@@ -58,6 +58,8 @@ export default function ReimaginedKindnessPage() {
   const [leaderboard, setLeaderboard] = useState<any[]>([]);
   const [activeActionModal, setActiveActionModal] = useState<'spark' | 'shield' | null>(null);
   const [topSparkedPosts, setTopSparkedPosts] = useState<any[]>([]);
+  const [transactions, setTransactions] = useState<any[]>([]);
+  const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
 
   // ADD THIS DATA DICTIONARY:
   const actionInfo: any = {
@@ -139,7 +141,8 @@ export default function ReimaginedKindnessPage() {
         progressResponse, 
         leaderboardResponse, 
         defResponse,
-        postsResponse // <--- 1. NEW: Add this response variable
+        postsResponse, // <--- 1. NEW: Add this response variablehistoryResponse
+        historyResponse
       ] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', userId).single(),
         supabase.from('kindness').select('*').eq('id', userId).single(),
@@ -151,11 +154,13 @@ export default function ReimaginedKindnessPage() {
         supabase.from('mission_definition').select('*'),
         
         // 2. NEW: Fetch this user's posts and join the sparks table to count them
-        supabase.from('posts').select(`post_id, caption, image_url, sparks(id)`).eq('author_id', userId)
+        supabase.from('posts').select(`post_id, caption, image_url, sparks(id)`).eq('author_id', userId),
+        supabase.from('kp_transactions').select('*').eq('user_id', userId)
       ]);
 
       // 1. Handle Profile & Kindness Data (Your original features)
       if (profResponse.data) setProfile(profResponse.data);
+      if (historyResponse.data) setTransactions(historyResponse.data);
       
       // 2. Handle Missions (New Dynamic Logic)
       const definitions = defResponse.data || [];
@@ -305,6 +310,11 @@ export default function ReimaginedKindnessPage() {
   // Check for button state
   const isTodayDone = kindnessData?.last_check_in && 
   new Date(kindnessData.last_check_in).toDateString() === new Date().toDateString();
+
+  const calculateTotalByType = (type: string) => 
+  transactions
+    .filter(t => t.transaction_type === type)
+    .reduce((sum, t) => sum + t.amount, 0);
   
 
   return (
@@ -376,7 +386,7 @@ export default function ReimaginedKindnessPage() {
                 </div>
 
                 <button 
-                  onClick={() => router.push('/analytics')} 
+                  onClick={() => setIsHistoryModalOpen(true)} // Changed from router.push
                   className="w-full py-2.5 bg-white/5 hover:bg-white/10 text-white rounded-xl font-bold transition-all border border-white/10 text-[10px] uppercase tracking-widest"
                 >
                   View Detailed Stats
@@ -938,6 +948,32 @@ export default function ReimaginedKindnessPage() {
           </div>
         </div>
       )}
+      {/* TRANSACTION HISTORY MODAL */}
+{isHistoryModalOpen && (
+  <div className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-in fade-in duration-300">
+    <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" onClick={() => setIsHistoryModalOpen(false)} />
+    <div className="relative w-full max-w-md bg-[#121212] border border-white/10 rounded-3xl p-6 shadow-2xl animate-in zoom-in-95 duration-300">
+      <div className="flex justify-between items-center mb-6">
+        <h2 className="text-sm font-black uppercase tracking-widest text-white">Transaction History</h2>
+        <X size={20} className="text-gray-500 hover:text-white cursor-pointer" onClick={() => setIsHistoryModalOpen(false)} />
+      </div>
+
+      <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-2 custom-scrollbar">
+        {transactions.length > 0 ? transactions.map((t) => (
+          <div key={t.id} className="p-4 bg-black/40 rounded-2xl border border-white/5 flex justify-between items-center">
+            <div>
+              <p className="text-sm font-bold text-gray-200">{t.description}</p>
+              <p className="text-[10px] font-bold text-gray-600 uppercase mt-1">{new Date(t.created_at).toLocaleDateString()}</p>
+            </div>
+            <div className={`text-lg font-black ${t.amount > 0 ? 'text-green-500' : 'text-red-500'}`}>
+              {t.amount > 0 ? `+${t.amount}` : t.amount} KP
+            </div>
+          </div>
+        )) : <p className="text-center text-gray-600 py-10">No transactions found.</p>}
+      </div>
+    </div>
+  </div>
+)}
     </div>
   );
 }
@@ -1031,6 +1067,7 @@ function MissionCard({ icon, title, desc, progress, total, reward, isComplete, l
           )}
         </div>
       </div>
+      
     </div>
   );
 }

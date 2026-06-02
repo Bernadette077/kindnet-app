@@ -270,28 +270,35 @@ export default function CommentDrawer({
 
     const parent_comment_id = replyingTo?.id || null;
 
-    // 1. SAVE TO SUPABASE
-    const { error } = await supabase.from('comments').insert({
-      post_id,
-      author_id: user.id,
-      content: content,
-      parent_id: parent_comment_id,
-      status: 'active',
-      category: topResult.label,
-      toxicity_category: topResult.label,
-      toxicity_score: topResult.score
+    // 1. SAVE TO SUPABASE USING THE NEW RPC FUNCTION
+    const { data: commentStatus, error } = await supabase.rpc('handle_comment_submission', {
+      p_post_id: post_id,
+      p_author_id: user.id,
+      p_content: content,
+      p_toxicity_score: topResult.score,
+      p_toxicity_category: topResult.label
     });
 
     if (error) {
       alert("Database Error: " + error.message);
+      setIsLoading(false);
+      return;
+    } 
+
+    // 2. CHECK SHIELD STATUS AND TRIGGER TOASTS
+    if (commentStatus === 'shielded') {
+      // The Empathy Case: If the person commenting is the author of the post
+      if (user.id === postData.author_id) {
+        triggerToast("Comment hidden for toxicity. As the author, please keep this space safe.", "warning");
+      } else {
+        triggerToast("🛡️ Comment is hidden by Digital Shield! -2 KP deducted.", "error");
+      }
     } else {
-      // 2. GAMIFICATION LOGIC (UPDATED FOR PERFECT SYNC)
+      // 3. GAMIFICATION LOGIC (Only runs if the comment is NOT shielded / Safe)
       
-      // Get the date
       const today = new Date().toISOString().split('T')[0];
-      
-      // Step A: Check old progress BEFORE the update
       let oldProgress = 0;
+      
       const { data: oldMissionData } = await supabase
         .from('mission_progress')
         .select('current_progress')
@@ -302,7 +309,6 @@ export default function CommentDrawer({
       
       if (oldMissionData) oldProgress = oldMissionData.current_progress;
 
-      // Step B: Check rules
       if (topResult.score < 0.3) {
         const post_author_id = postData.author_id;
         const current_user_id = user.id;
@@ -311,7 +317,6 @@ export default function CommentDrawer({
         const isReplyOnOwnPost = (post_author_id === current_user_id) && (parent_comment_id !== null);
 
         if (isOthersPost || isReplyOnOwnPost) {
-          // Trigger the increment
           const { error: missionError } = await supabase.rpc('increment_mission_progress', { 
             u_id: current_user_id, 
             m_key: 'daily_comments', 
@@ -320,7 +325,6 @@ export default function CommentDrawer({
           });
 
           if (!missionError) {
-            // Step C: FETCH NEW PROGRESS DIRECTLY FROM DATABASE!
             const { data: newMissionData } = await supabase
               .from('mission_progress')
               .select('current_progress')
@@ -331,16 +335,13 @@ export default function CommentDrawer({
 
             const newProgress = newMissionData?.current_progress || oldProgress;
 
-            // Step D: Show the exact correct toast
             if (newProgress > oldProgress) {
-              // The database actually gave them a point!
               if (newProgress >= 3) {
                 triggerToast("Mission Completed! 3 Positive Comments done.", "mission");
               } else {
                 triggerToast(`3 Positive Comments: Progress ${newProgress}/3`, "mission");
               }
             } else {
-              // The database DID NOT give them a point (e.g., they maxed out or duplicated a post)
               if (oldProgress >= 3) {
                 triggerToast("Comment published.", "success");
               } else {
@@ -352,7 +353,6 @@ export default function CommentDrawer({
           }
           
         } else {
-          // SAFE, BUT INVALID (Own post, not a reply)
           if (oldProgress < 3) {
             triggerToast("Comment published. Tip: Reply to peers for mission progress!", "mission");
           } else {
@@ -360,25 +360,26 @@ export default function CommentDrawer({
           }
         }
       } else {
-        // TOXICITY DETECTED
+        // High toxicity but somehow bypassed the shield (e.g. no shield active)
         if (oldProgress < 3) {
            triggerToast("Comment published. No mission progress for flagged content.", "warning");
         } else {
            triggerToast("Comment published.", "success");
         }
       }
-
-      // 4. CLEANUP & REFRESH
-      setCommentText('');
-      setReplyingTo(null);
-      await fetchComments(true); 
-
-      setTimeout(() => {
-        if (scrollContainerRef.current) {
-          scrollContainerRef.current.scrollTo({ top: scrollContainerRef.current.scrollHeight, behavior: 'smooth' });
-        }
-      }, 80);
     }
+
+    // 4. CLEANUP & REFRESH
+    setCommentText('');
+    setReplyingTo(null);
+    await fetchComments(true); 
+
+    setTimeout(() => {
+      if (scrollContainerRef.current) {
+        scrollContainerRef.current.scrollTo({ top: scrollContainerRef.current.scrollHeight, behavior: 'smooth' });
+      }
+    }, 80);
+    
     setIsLoading(false);
   };
 

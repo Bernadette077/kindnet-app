@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { createClient } from '../../../../utils/supabase/client';
 import ReportModal from '@/components/ui/(SocialApp)/ReportModal';
-import { Heart, MessageCircle, Bookmark, Share2, MoreHorizontal, Image as ImageIcon, X, Sparkles, Loader2 } from 'lucide-react';
+import { Heart, MessageCircle, Bookmark, Share2, MoreHorizontal, Image as ImageIcon, X, Sparkles, Loader2, Shield } from 'lucide-react';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { useToast } from '../../../components/ui/(SocialApp)/ToastContext';
 import SparkModal from './SparkModal';
+import ShieldModal from './ShieldModal';
 
 interface PostCardProps {
   post_id: string;
@@ -18,6 +19,12 @@ interface PostCardProps {
   comments: number;
   onOpenComments: () => void;
   onDelete: () => void;
+}
+
+interface ShieldProfile {
+  profiles: {
+    account_tag: string;
+  } | null;
 }
 
 export default function FeedPost({
@@ -61,6 +68,9 @@ export default function FeedPost({
   const [isLikesModalOpen, setIsLikesModalOpen] = useState(false);
   const [fullLikersList, setFullLikersList] = useState<any[]>([]);
   const [isLoadingLikers, setIsLoadingLikers] = useState(false);
+  const [isShieldModalOpen, setIsShieldModalOpen] = useState(false);
+  const [isShieldActive, setIsShieldActive] = useState(false);
+  const [protectorName, setProtectorName] = useState<string | null>(null);
 
  // 1. Format the time (e.g., "5m", "2h")
   const timeAgo = formatDistanceToNowStrict(new Date(timestamp), { addSuffix: false })
@@ -72,7 +82,7 @@ export default function FeedPost({
     .replace(' months', 'mo')
     .replace(' years', 'y');
 
-    // 2. Add this inside your PostCard component
+     // 2. Add this inside your PostCard component
     useEffect(() => {
       const checkPrivacyAndFetchData = async () => {
         console.log("DEBUG: Checking post_id:", post_id);
@@ -88,6 +98,12 @@ export default function FeedPost({
           .select('total_kp')
           .eq('id', viewer.id)
           .maybeSingle();
+
+
+
+
+
+
           
         if (kindnessData) setUserKP(kindnessData.total_kp || 0);
 
@@ -104,6 +120,10 @@ export default function FeedPost({
 
           if (viewer.id === ownerId) {
             setIsAuthorized(true); // Owner can always see their own post
+
+
+
+
           } else {
             const { data: friendship } = await supabase
               .from('friendships')
@@ -188,7 +208,7 @@ export default function FeedPost({
       };
 
       checkSparkStatus();
-    }, [post_id, supabase]);
+    }, [post_id, supabase]);// Only dependency needed
 
     // 2. Updated handleSpark function with real logic
     const SPARK_COST = 0;
@@ -228,13 +248,13 @@ export default function FeedPost({
 
         // 4. Update Mission Progress
         const { error: missionError } = await supabase.rpc('increment_mission_progress', { 
-  u_id: user.id, 
-  m_key: 'super_spark' 
-});
+        u_id: user.id, 
+        m_key: 'super_spark' 
+      });
 
-if (missionError) {
-  console.error("Mission update failed:", missionError);
-}
+      if (missionError) {
+        console.error("Mission update failed:", missionError);
+      }
 
         // 5. SUCCESS: Update UI ONCE
         setIsSparked(true);
@@ -255,31 +275,60 @@ if (missionError) {
         className="w-full text-left px-4 py-2 text-xs text-yellow-400 hover:bg-yellow-500/10 transition-colors"
         onClick={() => { setIsSparkModalOpen(true); setShowMenu(false); }}
       >
-        ✨ Spark Post (5 KP)
+        Spark Post
       </button>
     )}
 
-    useEffect(() => {
-      if (!isSparked || !expiresAt) return; // 'expiresAt' comes from your spark data
+    {!isShieldActive && authorId !== currentUserId && (
+      <button 
+        className="w-full text-left px-4 py-2 text-xs text-blue-400 hover:bg-blue-500/10 transition-colors"
+        onClick={() => { setIsShieldModalOpen(true); setShowMenu(false); }}
+      >
+        Activate Digital Shield
+      </button>
+    )}
 
-      const timer = setInterval(() => {
-        const now = new Date().getTime();
-        const expiry = new Date(expiresAt).getTime();
-        const diff = expiry - now;
+    //SHIELD LOGIC
 
-        if (diff <= 0) {
-          clearInterval(timer);
-          setTimeLeft("Expired");
-          setIsSparked(false); // UI will auto-hide
-        } else {
-          const hours = Math.floor(diff / (1000 * 60 * 60));
-          const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-          setTimeLeft(`${hours}h ${mins}m left`);
+    const SHIELD_COST = 5;
+
+    const handleActivateShield = async () => {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) {
+          triggerToast("Please log in to protect posts!", "error");
+          return;
         }
-      }, 1000); // Updates every second
 
-      return () => clearInterval(timer);
-    }, [isSparked, expiresAt]);
+        // 1. Deduct KP balance
+        const { error: rpcError } = await supabase.rpc('deduct_user_kp', {
+          u_id: user.id,
+          amount: SHIELD_COST
+        });
+        if (rpcError) throw new Error(rpcError.message || "Insufficient KP balance.");
+
+        // 2. Insert the shield record
+        const { error: shieldError } = await supabase.from('digital_shields').insert({
+          post_id: post_id,
+          protector_id: user.id
+        });
+        if (shieldError) throw shieldError;
+
+        // 3. Update UI state
+        setIsShieldActive(true);
+        // Fetch user tag for the UI banner
+        const { data: profile } = await supabase.from('profiles').select('account_tag').eq('id', user.id).single();
+        setProtectorName(profile?.account_tag || "You");
+        
+        setIsShieldModalOpen(false);
+        triggerToast("🛡️ Digital Shield activated! Post protected.", "success");
+
+      } catch (err: any) {
+        console.error("Shielding failed:", err);
+        triggerToast(err.message || "Failed to activate shield.", "error");
+        setIsShieldModalOpen(false);
+      }
+    };
 
     const handleLike = async () => {
     const { data: { user } } = await supabase.auth.getUser();
@@ -324,46 +373,28 @@ if (missionError) {
         setLocalLikes(prev => prev + 1);
         setIsLiked(true);
 
-        // --- 3. MISSION PROGRESS (New Smart Logic) ---
-        if (authorId !== user.id) {
-          const today = new Date().toISOString().split('T')[0];
-          
-          // A. Get old progress
-          const { data: oldData } = await supabase
-            .from('mission_progress')
-            .select('current_progress')
-            .eq('user_id', user.id)
-            .eq('mission_key', 'daily_likes')
-            .eq('day_date', today)
-            .single();
-          const oldProgress = oldData?.current_progress || 0;
+       // --- 3. MISSION PROGRESS ---
+if (authorId !== user.id) {
+  const { data: result, error: rpcError } = await supabase.rpc('increment_mission_progress', { 
+    u_id: user.id, 
+    m_key: 'daily_likes', 
+    t_goal: 3,
+    target_post_id: post_id 
+  });
 
-          // B. Increment
-          const { error: rpcError } = await supabase.rpc('increment_mission_progress', { 
-            u_id: user.id, 
-            m_key: 'daily_likes', 
-            t_goal: 3,
-            target_post_id: post_id 
-          });
-
-          // C. Get new progress and Toast
-          if (!rpcError) {
-            const { data: newData } = await supabase
-              .from('mission_progress')
-              .select('current_progress')
-              .eq('user_id', user.id)
-              .eq('mission_key', 'daily_likes')
-              .eq('day_date', today)
-              .single();
-            
-            const newProgress = newData?.current_progress || oldProgress;
-            if (newProgress > oldProgress) {
-              triggerToast(newProgress >= 3 
-                ? "Mission Completed! 3 Likes done." 
-                : `3 Likes: Progress ${newProgress}/3`, "mission");
-            }
-          }
-        }
+  if (!rpcError && result !== null) {
+    // Check if result is the number directly, or an object containing the number
+    const progress = typeof result === 'object' ? result.current_progress : result;
+    
+    if (progress !== undefined) {
+      triggerToast(progress >= 3 
+        ? "Mission Completed! 3 Likes done." 
+        : `3 Likes: Progress ${progress}/3`, "mission");
+    }
+  }
+} else {
+  triggerToast("Post liked!", "success");
+}
 
         // --- 4. NOTIFICATION LOGIC ---
         if (authorId && authorId !== user.id) {
@@ -531,7 +562,9 @@ if (missionError) {
     <div className={`backdrop-blur-md rounded-2xl overflow-hidden transition-all duration-500 relative mb-6 border ${
       isSparked 
         ? 'bg-[#1a0a1c]/90 border-[#B620C4] shadow-[0_0_20px_rgba(182,32,196,0.15)]' 
-        : 'bg-[#121212]/80 border-gray-800 shadow-xl hover:border-gray-700'
+        : isShieldActive 
+          ? 'bg-[#0a131a]/90 border-[#3b82f6] shadow-[0_0_20px_rgba(59,130,246,0.2)]'
+          : 'bg-[#121212]/80 border-gray-800 shadow-xl hover:border-gray-700'
     }`}>
       
       {isSparked && (
@@ -542,8 +575,18 @@ if (missionError) {
             {timeLeft && <span className="ml-2 opacity-70">• {timeLeft}</span>}
           </span>
         </div>
-        
       )}
+
+      {/* SHIELD BANNER (Priority 2) */}
+      {isShieldActive && (
+        <div className="bg-gradient-to-r from-[#3b82f6]/20 to-transparent px-4 py-2 border-b border-[#3b82f6]/20 flex items-center gap-2">
+          <Shield size={14} className="text-[#3b82f6]" />
+          <span className="text-[11px] font-bold text-[#3b82f6] uppercase tracking-wider">
+            Shield Active • Protected by @{protectorName}
+          </span>
+        </div>
+      )}
+      
 
       {/* ✨ INTEGRATED CURATOR NOTE ✨ */}
             {/* {isSparked && sparkNote && (
@@ -560,24 +603,6 @@ if (missionError) {
               </div>
             )} */}
 
-      
-
-      {/* GOLDEN BANNER */}
-      {/* <div className={`backdrop-blur-md rounded-2xl overflow-hidden transition-all duration-500 relative mb-6 border ${
-      isSparked 
-        ? 'bg-[#1a170a]/90 border-[#EAB308] shadow-[0_0_20px_rgba(234,179,8,0.15)]' 
-        : 'bg-[#121212]/80 border-gray-800 shadow-xl hover:border-gray-700'
-    }`}>
-      
-      {isSparked && (
-        <div className="bg-gradient-to-r from-[#EAB308]/20 to-transparent px-4 py-2 border-b border-[#EAB308]/20 flex items-center gap-2">
-          <Sparkles size={14} className="text-[#EAB308]" />
-          <span className="text-[11px] font-bold text-[#EAB308] uppercase tracking-wider">
-            Sparked by @{sparkerName}
-          </span>
-        </div>
-      )} */}
-      
       {/* HEADER SECTION */}
       <div className="p-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -626,6 +651,15 @@ if (missionError) {
                         Spark Post
                       </button>
                     )}
+
+                    {/* NEW: THIS IS THE SHIELD BUTTON (Only for Visitors) */}
+                    <button 
+                      className="w-full text-left px-4 py-2 text-xs text-white hover:bg-zinc-500/10 transition-colors"
+                      onClick={() => { setIsShieldModalOpen(true); setShowMenu(false); }}
+                    >
+                      Digital Shield
+                    </button>
+
                     {/* FLAG BUTTON */}
                     <button 
                       className="w-full text-left px-4 py-2 text-xs text-red-500 hover:bg-red-500/10 transition-colors"
@@ -804,6 +838,14 @@ if (missionError) {
           cost={SPARK_COST}
           currentBalance={userKP}
         />
+
+        <ShieldModal 
+          isOpen={isShieldModalOpen} 
+          onClose={() => setIsShieldModalOpen(false)} 
+          onConfirm={handleActivateShield} // Use the new function
+          cost={SHIELD_COST}              // Pass the 5 KP cost
+          currentBalance={userKP}         // Pass your existing userKP state
+        />
         {/* <ReportModal 
           isOpen={isReportModalOpen} 
           onClose={() => setIsReportModalOpen(false)} 
@@ -869,3 +911,159 @@ if (missionError) {
     </div>
   );
 }
+
+// 2. Add this inside your PostCard component
+  //   useEffect(() => {
+  //     const checkPrivacyAndFetchData = async () => {
+  //       console.log("DEBUG: Checking post_id:", post_id);
+  //       const { data: { session } } = await supabase.auth.getSession();
+  //       if (!session) return;
+
+  //       const viewer = session.user; // Use the user object from the local session
+  //       setCurrentUserId(viewer.id);
+
+  //       // Fetch user KP balance from your 'kindness' table
+  //       const { data: kindnessData } = await supabase
+  //         .from('kindness')
+  //         .select('total_kp')
+  //         .eq('id', viewer.id)
+  //         .maybeSingle();
+          
+  //       if (kindnessData) setUserKP(kindnessData.total_kp || 0);
+
+  //       // A. PRIVACY CHECK: Fetch author_id and check friendship
+  //       const { data: postData } = await supabase
+  //         .from('posts')
+  //         .select('author_id')
+  //         .eq('post_id', post_id)
+  //         .single();
+
+  //       if (postData) {
+  //         const ownerId = postData.author_id;
+  //         setAuthorId(ownerId);
+
+  //         if (viewer.id === ownerId) {
+  //           setIsAuthorized(true); // Owner can always see their own post
+  //         } else {
+  //           const { data: friendship } = await supabase
+  //             .from('friendships')
+  //             .select('status')
+  //             .or(`and(sender_id.eq.${viewer.id},receiver_id.eq.${ownerId}),and(sender_id.eq.${ownerId},receiver_id.eq.${viewer.id})`)
+  //             .eq('status', 'accepted')
+  //             .maybeSingle();
+
+  //           setIsAuthorized(!!friendship); // true if accepted, false otherwise
+  //         }
+  //       }
+
+  //       // B. LIKE DATA: Only fetch if we are likely authorized or still checking
+  //       // TOTAL likes count
+  //       const { data: recentLikes, count } = await supabase
+  //         .from('likes')
+  //         .select('user_id, profiles:user_id(account_tag, avatar_url)', { count: 'exact' })
+  //         .eq('post_id', post_id)
+  //         .limit(3);
+        
+  //       setLocalLikes(count || 0);
+  //       setPreviewLikers(recentLikes || []);
+
+  //       // Check if current viewer liked it
+  //       const { data: likeRecord } = await supabase
+  //         .from('likes')
+  //         .select('id')
+  //         .eq('post_id', post_id)
+  //         .eq('user_id', viewer.id)
+  //         .maybeSingle();
+        
+  //       if (likeRecord) setIsLiked(true);
+  //     };
+
+  //     checkPrivacyAndFetchData();
+  //   }, [post_id]);
+
+  //   // 1. Updated useEffect to check spark status
+  //   useEffect(() => {
+  //     const checkSparkStatus = async () => {
+  //       // STEP 1: Ask for an array of active sparks, max 1, sorted newest first
+  //       const { data: sparkDataArray, error: sparkError } = await supabase
+  //         .from('sparks')
+  //         .select('id, user_id, expires_at, spark_note')
+  //         .eq('post_id', post_id)
+  //         .gt('expires_at', new Date().toISOString())
+  //         .order('created_at', { ascending: false }) 
+  //         .limit(1); // ✨ REMOVED .maybeSingle() to prevent the empty object crash!
+          
+  //       if (sparkError) {
+  //         console.error("Error fetching spark:", sparkError.message || sparkError);
+  //         return; 
+  //       }
+
+  //       // STEP 2: Check if our array has at least one spark inside it
+  //       if (sparkDataArray && sparkDataArray.length > 0) {
+  //         const activeSpark = sparkDataArray[0]; // Grab the newest spark from the array
+          
+  //         setIsSparked(true); 
+  //         setSparkNote(activeSpark.spark_note || ""); // ✨ Save the note to state! 
+  //         setExpiresAt(activeSpark.expires_at);
+          
+  //         // Now safely fetch the name of the person who sparked it
+  //         const { data: profileData } = await supabase
+  //           .from('profiles')
+  //           .select('account_tag')
+  //           .eq('id', activeSpark.user_id)
+  //           .maybeSingle(); // This is safe here because id is a strict Primary Key
+            
+  //         if (profileData && profileData.account_tag) {
+  //           setSparkerName(profileData.account_tag);
+  //         } else {
+  //           setSparkerName("a Curator"); 
+  //         }
+  //       } else {
+  //        // Reset states if no active spark found
+  //         setIsSparked(false);
+  //         setSparkNote("");
+  //         setSparkerName(null);
+  //         setExpiresAt(null);
+  //       }
+  //     };
+
+  //     checkSparkStatus();
+  //   }, [post_id, supabase]);
+
+  //   useEffect(() => {
+  //     if (!isSparked || !expiresAt) return; // 'expiresAt' comes from your spark data
+
+  //     const timer = setInterval(() => {
+  //       const now = new Date().getTime();
+  //       const expiry = new Date(expiresAt).getTime();
+  //       const diff = expiry - now;
+
+  //       if (diff <= 0) {
+  //         clearInterval(timer);
+  //         setTimeLeft("Expired");
+  //         setIsSparked(false); // UI will auto-hide
+  //       } else {
+  //         const hours = Math.floor(diff / (1000 * 60 * 60));
+  //         const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+  //         setTimeLeft(`${hours}h ${mins}m left`);
+  //       }
+  //     }, 1000); // Updates every second
+
+  //     return () => clearInterval(timer);
+  //   }, [isSparked, expiresAt]);
+
+  //    useEffect(() => {
+  //   const checkShieldStatus = async () => {
+  //     const { data } = await supabase
+  //       .from('digital_shields')
+  //       .select('protector_id, profiles(account_tag)')
+  //       .eq('post_id', post_id)
+  //       .maybeSingle();
+
+  //     if (data) {
+  //       setIsShieldActive(true);
+  //       setProtectorName((data.profiles as any)?.account_tag || "Someone");
+  //     }
+  //   };
+  //   checkShieldStatus();
+  // }, [post_id, isShieldModalOpen]);
