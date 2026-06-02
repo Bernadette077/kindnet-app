@@ -95,7 +95,7 @@ export async function GET(req: NextRequest) {
       let d = new Date(now);
 
       if (period === '1Y') {
-        // Step back by months
+        // Step back month-by-month
         d.setMonth(now.getMonth() - i);
       } else if (period === '7D') {
         // Step back relative to previous week boundary window
@@ -105,28 +105,43 @@ export async function GET(req: NextRequest) {
         d.setDate(now.getDate() - i);
       }
       
-      const targetDate = d.toISOString().split('T')[0]; 
+      // Target matching variables for comparison
+      const targetYear = d.getFullYear();
+      const targetMonth = d.getMonth();
+      const targetDateStr = d.toISOString().split('T')[0]; 
       
-      // Filter Outgoing Comments (Bully data stream)
+      // --- BULLY TREND LOGIC ---
       const bToxic = bData.filter(c => {
-          const commentDate = new Date(c.created_at).toISOString().split('T')[0];
-          return commentDate === targetDate && Number(c.toxicity_score) >= 0.31;
+        const cDate = new Date(c.created_at);
+        if (period === '1Y') {
+          return cDate.getFullYear() === targetYear && cDate.getMonth() === targetMonth && Number(c.toxicity_score) >= 0.31;
+        }
+        return cDate.toISOString().split('T')[0] === targetDateStr && Number(c.toxicity_score) >= 0.31;
       }).length;
 
       const bSafe = bData.filter(c => {
-          const commentDate = new Date(c.created_at).toISOString().split('T')[0];
-          return commentDate === targetDate && Number(c.toxicity_score) <= 0.30;
+        const cDate = new Date(c.created_at);
+        if (period === '1Y') {
+          return cDate.getFullYear() === targetYear && cDate.getMonth() === targetMonth && Number(c.toxicity_score) <= 0.30;
+        }
+        return cDate.toISOString().split('T')[0] === targetDateStr && Number(c.toxicity_score) <= 0.30;
       }).length;
 
-      // Filter Incoming Comments (Victim data stream)
+      // --- VICTIM TREND LOGIC ---
       const vToxic = vData.filter(c => {
-          const commentDate = new Date(c.created_at).toISOString().split('T')[0];
-          return commentDate === targetDate && Number(c.toxicity_score) >= 0.31;
+        const cDate = new Date(c.created_at);
+        if (period === '1Y') {
+          return cDate.getFullYear() === targetYear && cDate.getMonth() === targetMonth && Number(c.toxicity_score) >= 0.31;
+        }
+        return cDate.toISOString().split('T')[0] === targetDateStr && Number(c.toxicity_score) >= 0.31;
       }).length;
 
       const vSafe = vData.filter(c => {
-          const commentDate = new Date(c.created_at).toISOString().split('T')[0];
-          return commentDate === targetDate && Number(c.toxicity_score) <= 0.30;
+        const cDate = new Date(c.created_at);
+        if (period === '1Y') {
+          return cDate.getFullYear() === targetYear && cDate.getMonth() === targetMonth && Number(c.toxicity_score) <= 0.30;
+        }
+        return cDate.toISOString().split('T')[0] === targetDateStr && Number(c.toxicity_score) <= 0.30;
       }).length;
 
       // Determine date formatting for the X-Axis
@@ -134,7 +149,6 @@ export async function GET(req: NextRequest) {
       if (period === '1Y') {
         formattedLabel = d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
       } else {
-        // Returns "Sat 02 May" format matching your custom multi-line text splitter component
         formattedLabel = d.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' });
       }
 

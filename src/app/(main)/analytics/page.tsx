@@ -783,7 +783,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                         <XAxis 
                           dataKey="date" 
                           tick={<CustomXAxisTick />} 
-                          interval={timeframe === '1M' ? 4 : 0}
+                          interval={timeframe === '1M' ? 4 : timeframe === '1Y' ? 0 : 0}
                           height={60}
                           axisLine={false} 
                           tickLine={false}
@@ -808,86 +808,82 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                           height={36} 
                           iconType="circle"
                           onClick={(e) => {
-                            const clickedKey = e.dataKey === 'Safe Comments' ? 'safe' : 'toxic';
-                            setFocusedLine((prev: any) => prev === clickedKey ? 'none' : clickedKey)
+                            if (e.dataKey === 'safe' || e.dataKey === 'Safe Comments') {
+                              setFocusedLine((prev: any) => prev === 'safe' ? 'none' : 'safe');
+                            } else if (e.dataKey === 'toxic' || e.dataKey === 'Cyberbullying Comments') {
+                              setFocusedLine((prev: any) => prev === 'toxic' ? 'none' : 'toxic');
+                            }
                           }}
                           style={{ cursor: 'pointer' }}
-                          formatter={(value, entry) => (
-                            <span style={{ 
-                              fontSize: '10px', 
-                              fontWeight: 'bold', 
-                              color: focusedLine === 'none' || focusedLine === entry.dataKey ? '#9ca3af' : '#4b5563',
-                              textDecoration: focusedLine === entry.dataKey ? 'underline' : 'none'
-                            }} className="uppercase tracking-wider">
-                              {value}
-                            </span>
-                          )}
+                          formatter={(value, entry) => {
+                            const isCurrentFocused = focusedLine === 'none' || 
+                              (focusedLine === 'safe' && (entry.dataKey === 'safe' || value === 'Safe Comments')) || 
+                              (focusedLine === 'toxic' && (entry.dataKey === 'toxic' || value === 'Cyberbullying Comments'));
+                            
+                            return (
+                              <span style={{ 
+                                fontSize: '10px', 
+                                fontWeight: 'bold', 
+                                color: isCurrentFocused ? '#9ca3af' : '#4b5563',
+                                textDecoration: focusedLine !== 'none' && isCurrentFocused ? 'underline' : 'none'
+                              }} className="uppercase tracking-wider select-none">
+                                {value}
+                              </span>
+                            );
+                          }}
                         />
 
-                        {/* 1. SAFE LINE (Always Green) */}
-                        {/* {(focusedLine === 'none' || focusedLine === 'safe') && ( */}
-                          <Area 
-                            type="monotone" 
-                            dataKey="safe" 
-                            stroke="#10b981" 
-                            fill="url(#colorSafe)" 
-                            strokeWidth={focusedLine === 'safe' ? 5 : 3} 
-                            strokeOpacity={focusedLine === 'toxic' ? 0.2 : 1}
-                            fillOpacity={focusedLine === 'toxic' ? 0.1 : 1}
-                            name="Safe Comments" 
-                            dot={{ r: 3, fill: '#10b981', strokeWidth: 0, opacity: focusedLine === 'toxic' ? 0.7 : 1 }}
-                            activeDot={{ r: 5, strokeWidth: 0 }}
-                          />
-                        {/* )} */}
+                        {/* ========================================================= */}
+                        {/* CYBERBULLYING LINE                                        */}
+                        {/* ========================================================= */}
+                        <Area 
+                          key={`toxic-${focusedLine}`} /* THIS SECRET KEY FORCES THE SWEEPING ANIMATION! */
+                          type="monotone" 
+                          dataKey="toxic" 
+                          stroke={activeTab === 'victim' ? '#3b82f6' : '#B620C4'} 
+                          fill="url(#colorToxic)" 
+                          strokeWidth={focusedLine === 'toxic' ? 5 : 3} 
+                          strokeOpacity={focusedLine === 'safe' ? 0.15 : 1}
+                          fillOpacity={focusedLine === 'safe' ? 0.05 : 0.4}
+                          name="Cyberbullying Comments"
+                          dot={{ 
+                            r: focusedLine === 'toxic' ? 5 : 3, 
+                            fill: activeTab === 'victim' ? '#3b82f6' : '#B620C4', 
+                            strokeWidth: 0, 
+                            opacity: focusedLine === 'safe' ? 0.15 : 1 
+                          }}
+                          activeDot={{ r: 6, strokeWidth: 2, stroke: '#ffffff' }} /* BIGGER HOVER DOT HERE */
+                          isAnimationActive={true}
+                          animationDuration={1200}
+                        />
 
-                        {/* 2. TOXIC LINE */}
-                        {/* {(focusedLine === 'none' || focusedLine === 'toxic') && ( */}
-                          <Area 
-                            type="monotone" 
-                            dataKey="toxic" 
-                            stroke={activeTab === 'victim' ? '#3b82f6' : '#B620C4'} 
-                            fill="url(#colorToxic)" 
-                            strokeWidth={focusedLine === 'toxic' ? 5 : 3} 
-                            strokeOpacity={focusedLine === 'safe' ? 0.2 : 1}
-                            fillOpacity={focusedLine === 'safe' ? 0.1 : 1}
-                            name="Cyberbullying Comments"
-                            dot={{ 
-                              r: 3, 
-                              fill: activeTab === 'victim' ? '#3b82f6' : '#B620C4', 
-                              strokeWidth: 0, 
-                              opacity: focusedLine === 'safe' ? 0.7 : 1 
-                            }}
-                            activeDot={{ r: 5, strokeWidth: 0 }} 
-                          />
-                        {/* )}  */}
-
-                        {/* Finally, render the focused one last so it's on top */}
-                        {focusedLine === 'safe' && (
-                          <Area 
-                            type="monotone" 
-                            dataKey="safe" 
-                            stroke="#10b981" 
-                            fill="url(#colorSafe)" 
-                            strokeWidth={5} 
-                            dot={{ r: 4, fill: '#10b981' }} 
-                            name="Safe Comments" 
-                            legendType="none"
-                          />
-                        )}
-                        {focusedLine === 'toxic' && (
-                          <Area 
-                            type="monotone" 
-                            dataKey="toxic" 
-                            stroke={activeTab === 'victim' ? '#3b82f6' : '#B620C4'} 
-                            fill="url(#colorToxic)" 
-                            strokeWidth={5} 
-                            dot={{ r: 4, fill: '#B620C4' }} 
-                            name="Cyberbullying Comments"
-                            legendType="none"
-                          />
-                        )}
+                        {/* ========================================================= */}
+                        {/* SAFE COMMENTS LINE                                        */}
+                        {/* ========================================================= */}
+                        <Area 
+                          key={`safe-${focusedLine}`} /* THIS SECRET KEY FORCES THE SWEEPING ANIMATION! */
+                          type="monotone" 
+                          dataKey="safe" 
+                          stroke="#10b981" 
+                          fill="url(#colorSafe)" 
+                          strokeWidth={focusedLine === 'safe' ? 5 : 3} 
+                          strokeOpacity={focusedLine === 'toxic' ? 0.15 : 1}
+                          fillOpacity={focusedLine === 'toxic' ? 0.05 : 0.4}
+                          name="Safe Comments" 
+                          dot={{ 
+                            r: focusedLine === 'safe' ? 5 : 0, 
+                            fill: '#10b981', 
+                            strokeWidth: 0, 
+                            opacity: focusedLine === 'toxic' ? 0.15 : 1 
+                          }}
+                          activeDot={{ r: 6, strokeWidth: 2, stroke: '#ffffff' }} /* BIGGER HOVER DOT HERE */
+                          isAnimationActive={true}
+                          animationDuration={1200}
+                        />
 
                       </AreaChart>
+
+                      
                     </ResponsiveContainer>
                   </div>
                 </section>
