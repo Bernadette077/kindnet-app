@@ -514,29 +514,42 @@ export default function CommentDrawer({
     );
   };
 
-  const ReactButtonTooltip = ({ commentId }: { commentId: string }) => (
-    <div className="relative group/react flex items-center">
-      <button className="hover:text-white transition-colors cursor-pointer py-1">React</button>
-      {/* Increased tracking elevation styles to match absolute alignment bounds */}
-      <div className="absolute bottom-[100%] left-0 pb-2 hidden group-hover/react:flex flex-col z-[200] animate-in fade-in duration-150">
-        <div className="bg-zinc-900 border border-white/10 p-1.5 rounded-full flex items-center gap-2 shadow-2xl w-max">
-          {['❤️', '😂', '😢', '😠', '😞'].map((emoji) => (
-            <button 
-              key={emoji} 
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation(); // Stops event bubbling triggers
-                handleReact(commentId, emoji);
-              }} 
-              className="hover:scale-125 transition-transform text-base px-0.5 active:scale-95 cursor-pointer"
-            >
-              {emoji}
-            </button>
-          ))}
-        </div>
+  const ReactButtonTooltip = ({ commentId, isEnabled }: { commentId: string, isEnabled: boolean }) => (
+  <div className="relative group/react flex items-center">
+    <button 
+      disabled={!isEnabled} 
+      // Force text color and style when disabled
+      className={`transition-colors py-1 ${
+        isEnabled 
+          ? 'text-gray-500 hover:text-white cursor-pointer' 
+          : 'text-zinc-800 cursor-not-allowed pointer-events-none' 
+      }`}
+    >
+      React
+    </button>
+    
+    {/* Only show the emoji picker popup if enabled */}
+    {isEnabled && (
+      <div className="absolute bottom-[100%] left-0 pb-2 hidden group-hover/react:flex flex-col z-[200]">
+         <div className="bg-zinc-900 border border-white/10 p-1.5 rounded-full flex items-center gap-2 shadow-2xl w-max">
+            {['❤️', '😂', '😢', '😠', '😞'].map((emoji) => (
+              <button 
+                key={emoji} 
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleReact(commentId, emoji);
+                }} 
+                className="hover:scale-125 transition-transform text-base px-0.5 active:scale-95 cursor-pointer"
+              >
+                {emoji}
+              </button>
+            ))}
+         </div>
       </div>
-    </div>
-  );
+    )}
+  </div>
+);
 
 
   return (
@@ -697,60 +710,80 @@ export default function CommentDrawer({
                             />
                             
                             {activeMenuId === comment.comment_id && (
-                              <div className="absolute right-0 mt-2 w-28 bg-zinc-900 border border-white/10 rounded-xl shadow-2xl z-20 py-1 overflow-hidden">
-                                {/* 🛡️ PERMISSION CHECK: Show Edit/Delete for Author, Flag for others */}
-                                {currentUserId === comment.author_id ? (
-                                  <>
-                                    <button 
-                                      className="w-full text-left px-4 py-2 text-[10px] text-gray-300 hover:bg-purple-500 font-bold" 
-                                      onClick={() => { setEditingCommentId(comment.comment_id); setEditText(comment.content); setActiveMenuId(null); }}
-                                    >
-                                      Edit
-                                    </button>
-                                    <button 
-                                      className="w-full text-left px-4 py-2 text-[10px] text-red-500 hover:bg-red-500/10 font-bold" 
-                                      onClick={() => { 
-                                        setDeleteConfirmId(comment.comment_id); // This triggers the custom popup
-                                        setActiveMenuId(null); 
-                                      }}
-                                    >
-                                      Delete
-                                  </button>
-                                  </>
-                                ) : (
-                                // IF NOT AUTHOR
-                                !userReports.includes(comment.comment_id) ? (
-                                  <button 
-                                    className="w-full text-left px-4 py-2 text-[10px] text-gray-400 hover:bg-zinc-800 font-bold" 
-                                    onClick={() => { setReportedCommentId(comment.comment_id); setIsReportModalOpen(true); setActiveMenuId(null); }}
-                                  >
-                                    Flag Comment
-                                  </button>
-                                ) : (
-                                  // THE NEW "TRACK REPORT" OPTION
-                                  <button 
-                                    className="w-full text-left px-4 py-2 text-[10px] text-purple-400 hover:bg-zinc-800 font-bold"
-                                    onClick={() => {
-                                      // You could open a "Track Report" modal here
-                                      triggerToast("This report is currently pending admin review.", "success");
-                                      setActiveMenuId(null);
-                                    }}
-                                  >
-                                    Track Report
-                                  </button>
-                                )
+                            <div className="absolute right-0 mt-2 w-28 bg-zinc-900 border border-white/10 rounded-xl shadow-2xl z-20 py-1 overflow-hidden">
+                              
+                              {/* 🛡️ MODERATION CHECK: If comments are disabled, only allow Flag/Track Report, or show Locked */}
+                              {postData.comments_enabled ? (
+                                <>
+                                  {currentUserId === comment.author_id ? (
+                                    <>
+                                      <button 
+                                        className="w-full text-left px-4 py-2 text-[10px] text-gray-300 hover:bg-purple-500 font-bold" 
+                                        onClick={() => { setEditingCommentId(comment.comment_id); setEditText(comment.content); setActiveMenuId(null); }}
+                                      >
+                                        Edit
+                                      </button>
+                                      <button 
+                                        className="w-full text-left px-4 py-2 text-[10px] text-red-500 hover:bg-red-500/10 font-bold" 
+                                        onClick={() => { setDeleteConfirmId(comment.comment_id); setActiveMenuId(null); }}
+                                      >
+                                        Delete
+                                      </button>
+                                    </>
+                                  ) : (
+                                    !userReports.includes(comment.comment_id) ? (
+                                      <button 
+                                        className="w-full text-left px-4 py-2 text-[10px] text-gray-400 hover:bg-zinc-800 font-bold" 
+                                        onClick={() => { setReportedCommentId(comment.comment_id); setIsReportModalOpen(true); setActiveMenuId(null); }}
+                                      >
+                                        Flag Comment
+                                      </button>
+                                    ) : (
+                                      <button 
+                                        className="w-full text-left px-4 py-2 text-[10px] text-purple-400 hover:bg-zinc-800 font-bold"
+                                        onClick={() => { triggerToast("This report is currently pending admin review.", "success"); setActiveMenuId(null); }}
+                                      >
+                                        Track Report
+                                      </button>
+                                    )
+                                  )}
+                                </>
+                              ) : (
+                                // When comments are disabled, provide no author actions, only show a locked state
+                                <div className="px-4 py-2 text-[10px] text-zinc-500 font-bold text-center italic">
+                                  Locked
+                                </div>
                               )}
                             </div>
                           )}
                         </div>
                         </div>
                         <div className="flex items-center gap-4 mt-2 text-[9px] text-gray-500 font-bold uppercase tracking-tighter">
-                          <span>{formatTimeShort(comment.created_at)}</span>
-                          {comment.is_edited && <span className="text-gray-600 italic normal-case font-semibold tracking-normal ml-[-2px]"> (Edited)</span>}
-                          <ReactButtonTooltip commentId={comment.comment_id || comment.comment_id} />
-                          <button onClick={() => { setReplyingTo({ id: comment.comment_id, user: comment.profiles.account_tag }); setCommentText(`@${comment.profiles.account_tag} `); inputRef.current?.focus(); }}>Reply</button>
-                          <ReactionDisplay reactions={comment.reactions} />
-                        </div>
+  <span>{formatTimeShort(comment.created_at)}</span>
+  {comment.is_edited && <span className="text-gray-600 italic normal-case font-semibold tracking-normal ml-[-2px]"> (Edited)</span>}
+  
+  {/* Pass the comments_enabled status down to the Tooltip */}
+  <ReactButtonTooltip 
+    commentId={comment.comment_id} 
+    isEnabled={postData.comments_enabled} 
+  />
+  
+  <button 
+    disabled={!postData.comments_enabled}
+    onClick={() => { 
+      setReplyingTo({ id: comment.comment_id, user: comment.profiles.account_tag }); 
+      setCommentText(`@${comment.profiles.account_tag} `); 
+      inputRef.current?.focus(); 
+    }}
+    className={`transition-colors ${
+      postData.comments_enabled ? 'hover:text-purple-400 cursor-pointer' : 'text-gray-700 cursor-not-allowed opacity-50'
+    }`}
+  >
+    Reply
+  </button>
+  
+  <ReactionDisplay reactions={comment.reactions} />
+</div>
 
                         {/* PERSISTENT REPLY TOGGLE */}
                         {replies.length > 0 && (
@@ -808,7 +841,10 @@ export default function CommentDrawer({
                               <div className="flex items-center gap-4 mt-1 text-[8px] text-gray-600 font-bold uppercase">
                                 <span>{formatTimeShort(reply.created_at)}</span>
                                 {reply.is_edited && <span className="text-zinc-700 italic normal-case ml-[-2px]"> (edited)</span>}
-                                <ReactButtonTooltip commentId={reply.comment_id} />
+                                <ReactButtonTooltip 
+                                  commentId={reply.comment_id}
+                                  isEnabled={postData.comments_enabled} 
+                                />
                                 <ReactionDisplay reactions={reply.reactions} />
                               </div>
                             </div>
