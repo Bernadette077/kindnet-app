@@ -6,7 +6,7 @@ import { formatDistanceToNowStrict } from 'date-fns';
 import { ArrowLeft, Lock } from 'lucide-react';
 import Link from 'next/link';
 import Dropdown from "@/components/ui/(SocialApp)/Dropdown";
-
+import CategoryDropdown from "@/components/ui/(SocialApp)/CategoryDropdown";
 export default async function PostDetailPage({ 
   params, 
   searchParams 
@@ -41,7 +41,7 @@ export default async function PostDetailPage({
 
   const { data: commentData } = await supabase
     .from('comments')
-    .select('comment_id, content, created_at, toxicity_score, toxicity_category, author_id, profiles!author_id(account_tag, avatar_url)')
+    .select('comment_id, content, created_at, toxicity_score, toxicity_category, original_ai_score, original_toxicity_category, author_id, profiles!author_id(account_tag, avatar_url)')
     .eq('post_id', id)
     .order('created_at', { ascending: true });
 
@@ -92,8 +92,8 @@ export default async function PostDetailPage({
         <div className="absolute top-[-40%] left-[-10%] w-[600px] h-[600px] bg-[#B620C4] opacity-[0.4] blur-[120px] rounded-full" />
       </div>
 
-      <div className="flex-1 flex items-center justify-center p-4 pt-24 pb-10 z-10">
-        <div className="flex bg-[#121212] rounded-3xl overflow-hidden border border-white/10 w-full max-w-5xl h-full max-h-[620px] shadow-2xl">
+      <div className="flex-1 flex items-center justify-center p-4 pt-22 pb-10 z-10">
+        <div className="flex bg-[#121212] rounded-3xl overflow-hidden border border-white/10 w-full max-w-5xl h-full max-h-[580px] shadow-2xl">
 
           {/* LEFT side: Post Image */} 
           <div className="hidden md:flex w-[50%] bg-[#0d0d0d] items-center justify-center border-r border-white/5 relative overflow-hidden">
@@ -156,65 +156,85 @@ export default async function PostDetailPage({
               </div>
 
               {/* COMMENTS LIST */}
-<div className="w-full space-y-4">
-  {comments.map((comment: any) => {
-    const isToxic = Number(comment.toxicity_score) >= 0.31;
-    const isMyComment = comment.author_id === currentUserId;
-    const shouldShowScore = type === 'victim' || isMyComment;
+              <div className="w-full space-y-4">
+                {comments.map((comment: any) => {
+                  const isToxic = Number(comment.toxicity_score) >= 0.31;
+                  const isMyComment = comment.author_id === currentUserId;
+                  const shouldShowScore = type === 'victim' || isMyComment;
 
-    // DYNAMIC HIGHLIGHT LOGIC
-    // 1. If I am the Bully, highlight MY toxic comments in Purple.
-    // 2. If I am the Victim, highlight ALL toxic comments in Red.
-    const getHighlightClass = () => {
-      if (!isToxic) return 'bg-white/[0.02] border-white/5';
-      if (type === 'bully' && isMyComment) return 'bg-purple-500/[0.05] border-purple-500/30 shadow-[0_0_15px_rgba(182,32,196,0.1)]';
-      if (type === 'victim') return 'bg-red-600/[0.05] border-red-500/30 shadow-[0_0_5px_rgba(239,68,68,0.1)]';
-      return 'bg-white/[0.02] border-white/5';
-    };
-    // bg-red-500/[0.05] bg-white/[0.02]
+                // DYNAMIC HIGHLIGHT LOGIC
+                const getHighlightClass = (comment: any) => {
+                  // Check if it is explicitly marked as neutral by the human
+                  const isHumanNeutral = comment.toxicity_category === 'NEUTRAL';
+                  
+                  // A comment is only visually toxic if it's high score AND not marked neutral
+                  const isVisuallyToxic = Number(comment.toxicity_score) >= 0.31 && !isHumanNeutral;
+                  
+                  if (!isVisuallyToxic) return 'bg-white/[0.02] border-white/5';
+                  
+                  if (type === 'bully' && isMyComment) {
+                    return 'bg-purple-500/[0.05] border-purple-500/30';
+                  }
+                  
+                  if (type === 'victim') {
+                    return 'bg-red-600/[0.05] border-red-500/30 shadow-[0_0_5px_rgba(239,68,68,0.1)]';
+                  }
+                  
+                  return 'bg-white/[0.02] border-white/5';
+                };
+                  // bg-red-500/[0.05] bg-white/[0.02]
 
-    return (
-      <div 
-        key={comment.comment_id} 
-        className={`group p-4 rounded-2xl border transition-all duration-300 w-full ${getHighlightClass()}`}
-      >
-        <div className="flex gap-3 items-start">
-          <img src={comment.profiles?.avatar_url} className="w-8 h-8 rounded-full bg-zinc-900 shrink-0 border border-white/5" />
-          <div className="flex-1">
-            <div className="flex justify-between items-start">
-              <div className="flex items-center gap-2">
-                  <p className={`text-[13px] font-black ${isToxic && isMyComment ? 'text-purple-400' : 'text-purple-400/80'}`}>
-                    @{comment.profiles?.account_tag}
-                  </p>
-                  <span className="text-[10px] text-zinc-600">• {formatTimeShort(comment.created_at)}</span>
+                  return (
+                    <div 
+                      key={comment.comment_id} 
+                      className={`group p-4 rounded-2xl border transition-all duration-300 w-full ${getHighlightClass(comment)}`}
+                    >
+                      <div className="flex gap-3 items-start">
+                        <img src={comment.profiles?.avatar_url} className="w-8 h-8 rounded-full bg-zinc-900 shrink-0 border border-white/5" />
+                        <div className="flex-1">
+                          <div className="flex justify-between items-start">
+                            <div className="flex items-center gap-2">
+                                <p className={`text-[13px] font-black ${isToxic && isMyComment ? 'text-purple-400' : 'text-purple-400/80'}`}>
+                                  @{comment.profiles?.account_tag}
+                                </p>
+                                <span className="text-[10px] text-zinc-600">• {formatTimeShort(comment.created_at)}</span>
+                            </div>
+                            {/* <Dropdown /> */}
+                          </div>  
+                          <p className="text-[12px] text-gray-300 mt-1 leading-relaxed">
+                            {comment.content}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* DYNAMIC SCORE BADGE */}
+                      {/* We removed {isToxic && shouldShowScore && ...} so the badge is always visible for the user to edit */}
+                      {shouldShowScore && (
+                        <div className="mt-3 flex items-center gap-2 justify-start">
+                          {isMyComment ? (
+                            <span className={`text-[9px] font-black uppercase px-2 py-1 rounded-md border ${
+                              comment.toxicity_category === 'NEUTRAL'
+                                ? 'bg-zinc-800 text-zinc-400 border-zinc-700'
+                                : 'bg-purple-500/10 text-purple-400 border-purple-500/20'
+                            }`}>
+                              Flagged: {comment.toxicity_category}
+                            </span>
+                          ) : (
+                            <CategoryDropdown 
+                              commentId={comment.comment_id} 
+                              currentCategory={comment.toxicity_category} 
+                            />
+                          )}
+                          
+                          <span className="text-[9.5px] text-gray-600 font-bold">
+                            Score: {Number(comment.toxicity_score).toFixed(2)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
-              <Dropdown />
-            </div>  
-            <p className="text-[12px] text-gray-300 mt-1 leading-relaxed">
-              {comment.content}
-            </p>
-          </div>
-        </div>
-
-        {/* DYNAMIC SCORE BADGE */}
-        {isToxic && shouldShowScore && (
-          <div className="mt-3 flex items-center gap-2 justify-start">
-            <span className={`text-[9px] font-black uppercase px-2 py-1 rounded-md border animate-pulse ${
-              isMyComment 
-                ? 'bg-purple-500/10 text-purple-400 border-purple-500/20' 
-                : 'bg-red-500/10 text-red-500 border-red-500/20'
-            }`}>
-              Flagged: {comment.toxicity_category}
-            </span>
-            <span className="text-[9.5px] text-gray-600 font-bold">
-              Score: {Number(comment.toxicity_score).toFixed(2)}
-            </span>
-          </div>
-        )}
-      </div>
-    );
-  })}
-</div>
             </div>
 
             <div className="p-3 border-t border-white/5 bg-[#0d0d0d]">
