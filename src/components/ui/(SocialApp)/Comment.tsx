@@ -1,7 +1,7 @@
 'use client'
 import React, { useState, useEffect, useRef } from 'react';
 import ToxicityScore from './ToxicityScore';
-import { X, Smile, Loader2, MoreHorizontal, ChevronDown, ChevronUp, AlertTriangle, AlertCircle } from 'lucide-react';
+import { X, Smile, Loader2, MoreHorizontal, ChevronDown, ChevronUp, AlertTriangle, AlertCircle, Lock } from 'lucide-react';
 import { createClient } from '../../../../utils/supabase/client';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { analyzeComment } from './utils/toxicity';
@@ -120,12 +120,14 @@ export default function CommentDrawer({
     created_at: string;
     avatar_url: string | null; // Tells TS this can be a string or null
     author_id: string | null;
+    comments_enabled: boolean;
   }>({ 
     image: initialImage || '', 
     caption: initialCaption || '',
     created_at: postDate || '',
     avatar_url: null, // Added comma before this line
-    author_id: null
+    author_id: null,
+    comments_enabled: true
   });
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -193,6 +195,7 @@ export default function CommentDrawer({
           caption, 
           created_at,
           author_id,
+          comments_enabled,
           profiles!author_id (avatar_url)
         `)
         .eq('post_id', post_id)
@@ -205,7 +208,8 @@ export default function CommentDrawer({
           created_at: data.created_at,
           author_id: data.author_id,
           // Extract the avatar from the joined profiles table
-          avatar_url: (data.profiles as any)?.avatar_url || null
+          avatar_url: (data.profiles as any)?.avatar_url || null,
+          comments_enabled: data.comments_enabled
         });
       }
     } catch (err) { 
@@ -820,78 +824,88 @@ export default function CommentDrawer({
           
           
           {/* FOOTER INPUT AREA */}
-          <div className="p-4 border-t border-white/0 bg-black/10 pb-6 shrink-0 relative">
-            
-            {replyingTo && (
-              <div className="flex items-center justify-between text-[10px] text-gray-500 mb-2 px-1">
-                <span>Replying to <span className="text-purple-500">@{replyingTo.user}</span></span>
-                <button onClick={() => setReplyingTo(null)} className="text-white/30 hover:text-white transition-colors">Cancel</button>
-              </div>
-            )}
+<div className="p-4 border-t border-white/0 bg-black/10 pb-6 shrink-0 relative">
+  {postData.comments_enabled ? (
+    // ONLY SHOW IF ENABLED
+    <>
+      {replyingTo && (
+        <div className="flex items-center justify-between text-[10px] text-gray-500 mb-2 px-1">
+          <span>Replying to <span className="text-purple-500">@{replyingTo.user}</span></span>
+          <button onClick={() => setReplyingTo(null)} className="text-white/30 hover:text-white transition-colors">Cancel</button>
+        </div>
+      )}
 
-            <div 
-              className="relative"
-              onMouseEnter={() => {
-                // Cancel the 2s timer if mouse returns
-                if (emojiTimerRef.current) {
-                  clearTimeout(emojiTimerRef.current);
-                  emojiTimerRef.current = null;
-                }
-              }}
-              onMouseLeave={() => {
-                // Disappear after 2 seconds
-                emojiTimerRef.current = setTimeout(() => {
-                  setShowCommentEmojis(false);
-                }, 200); 
-              }}
-            >
-              {/* COMPACT SINGLE ROW EMOJI BAR */}
-              {showCommentEmojis && (
-                <div className="absolute bottom-full left-0 mb-3 bg-zinc-900/90 border border-white/10 rounded-full p-1.5 shadow-2xl animate-in slide-in-from-bottom-2 duration-300 backdrop-blur-md z-[120] w-fit max-w-full">
-                  <div className="flex items-center gap-1 overflow-x-auto no-scrollbar px-1">
-                    {commentEmojis.map(emoji => (
-                      <button 
-                        key={emoji} 
-                        onClick={() => setCommentText(prev => prev + emoji)} 
-                        className="text-lg hover:scale-150 transition-transform p-1 active:scale-90"
-                      >
-                        {emoji}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* MAIN INPUT BAR */}
-              <div className="flex items-center gap-3 bg-white/[0.04] rounded-xl px-4 py-3 border border-white/10 focus-within:border-purple-500/50 transition-colors">
+      <div 
+        className="relative"
+        onMouseEnter={() => {
+          if (emojiTimerRef.current) {
+            clearTimeout(emojiTimerRef.current);
+            emojiTimerRef.current = null;
+          }
+        }}
+        onMouseLeave={() => {
+          emojiTimerRef.current = setTimeout(() => {
+            setShowCommentEmojis(false);
+          }, 200); 
+        }}
+      >
+        {/* EMOJI BAR */}
+        {showCommentEmojis && (
+          <div className="absolute bottom-full left-0 mb-3 bg-zinc-900/90 border border-white/10 rounded-full p-1.5 shadow-2xl animate-in slide-in-from-bottom-2 duration-300 backdrop-blur-md z-[120] w-fit max-w-full">
+            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar px-1">
+              {commentEmojis.map(emoji => (
                 <button 
-                  onClick={() => setShowCommentEmojis(!showCommentEmojis)}
-                  className={`transition-colors outline-none ${showCommentEmojis ? 'text-yellow-500' : 'text-gray-500 hover:text-white'}`}
+                  key={emoji} 
+                  onClick={() => setCommentText(prev => prev + emoji)} 
+                  className="text-lg hover:scale-150 transition-transform p-1 active:scale-90"
                 >
-                  <Smile size={18} />
+                  {emoji}
                 </button>
-                
-                <input 
-                  ref={inputRef} 
-                  value={commentText} 
-                  onChange={(e) => setCommentText(e.target.value)} 
-                  onKeyDown={(e) => e.key === 'Enter' && handlePostComment()} 
-                  placeholder={replyingTo ? "Add a reply..." : "Add a comment..."} 
-                  className="bg-transparent border-none outline-none text-[13px] w-full text-white placeholder:text-gray-600" 
-                />
-
-                <button 
-                  onClick={handlePostComment} 
-                  disabled={isLoading} 
-                  className={`text-[10px] font-black uppercase tracking-widest transition-colors shrink-0 ${isLoading ? 'text-gray-500' : 'text-purple-500 hover:text-purple-400'}`}
-                >
-                  {isLoading ? "..." : "Post"}
-                </button>
-              </div>
+              ))}
             </div>
           </div>
+        )}
+
+        {/* MAIN INPUT BAR */}
+        <div className="flex items-center gap-3 bg-white/[0.04] rounded-xl px-4 py-3 border border-white/10 focus-within:border-purple-500/50 transition-colors">
+          <button 
+            onClick={() => setShowCommentEmojis(!showCommentEmojis)}
+            className={`transition-colors outline-none ${showCommentEmojis ? 'text-yellow-500' : 'text-gray-500 hover:text-white'}`}
+          >
+            <Smile size={18} />
+          </button>
+          
+          <input 
+            ref={inputRef} 
+            value={commentText} 
+            onChange={(e) => setCommentText(e.target.value)} 
+            onKeyDown={(e) => e.key === 'Enter' && handlePostComment()} 
+            placeholder={replyingTo ? "Add a reply..." : "Add a comment..."} 
+            className="bg-transparent border-none outline-none text-[13px] w-full text-white placeholder:text-gray-600" 
+          />
+
+          <button 
+            onClick={handlePostComment} 
+            disabled={isLoading} 
+            className={`text-[10px] font-black uppercase tracking-widest transition-colors shrink-0 ${isLoading ? 'text-gray-500' : 'text-purple-500 hover:text-purple-400'}`}
+          >
+            {isLoading ? "..." : "Post"}
+          </button>
         </div>
       </div>
+    </>
+  ) : (
+    // SHOW THIS IF DISABLED
+    <div className="py-2 text-center border border-white/5 rounded-xl bg-zinc-900/20">
+      <p className="text-[10px] text-zinc-600 uppercase font-bold tracking-widest flex items-center justify-center gap-2">
+        <Lock size={12} /> Comment section disabled
+      </p>
+    </div>
+  )}
+</div>
+        </div>
+      </div>
+
       {/* ADD THIS HERE */}
       <ToxicityScore 
         isOpen={showToxicity}

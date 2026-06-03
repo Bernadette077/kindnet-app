@@ -835,12 +835,12 @@ export default function ReimaginedKindnessPage() {
                         <p className="text-xs font-bold text-gray-400 mb-1">No Sparks Yet</p>
                         <p className="text-[10px] text-gray-600 leading-relaxed">Share kindness with the community to earn your first spark!</p>
                       </div>
-                      <button 
+                      {/* <button 
                         onClick={() => router.push('/create-post')}
                         className="mt-1 px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg text-[9px] font-black uppercase tracking-widest text-white transition-colors border border-white/10"
                       >
                         Create Post
-                      </button>
+                      </button> */}
                     </div>
                   )}
                 </div>

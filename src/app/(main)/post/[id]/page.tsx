@@ -5,7 +5,7 @@ import Navbar from "@/components/ui/(SocialApp)/Navbar";
 import { formatDistanceToNowStrict } from 'date-fns';
 import { ArrowLeft, Lock } from 'lucide-react';
 import Link from 'next/link';
-import Dropdown from "@/components/ui/(SocialApp)/Dropdown";
+import DisableToggleButton from "@/components/ui/(SocialApp)/DisableToggleButton";
 import CategoryDropdown from "@/components/ui/(SocialApp)/CategoryDropdown";
 export default async function PostDetailPage({ 
   params, 
@@ -35,7 +35,7 @@ export default async function PostDetailPage({
 
   const { data: post, error: postError } = await supabase
     .from('posts')
-    .select('*, profiles!author_id(account_tag, avatar_url)')
+    .select('*, profiles!author_id(account_tag, avatar_url), comments_enabled')
     .eq('post_id', id) 
     .single();
 
@@ -238,10 +238,8 @@ export default async function PostDetailPage({
             </div>
 
             <div className="p-3 border-t border-white/5 bg-[#0d0d0d]">
-                <button className="w-full py-2 bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white text-[8.5px] font-black uppercase tracking-widest rounded-xl border border-red-500/20 transition-all flex items-center justify-center gap-2">
-                  <Lock size={10} /> Disable Comment Section
-                </button>
-            </div>
+  <DisableToggleButton postId={id} isEnabled={post.comments_enabled} />
+</div>
           </div>
         </div>
       </div>
