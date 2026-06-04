@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { createClient } from '../../../../utils/supabase/client';
 import { ShieldAlert, X, Eye, Search } from 'lucide-react';
+import { useToast } from '@/components/ui/(SocialApp)/ToastContext';
 
 export default function FlaggedCommentsAdminPage() {
   const supabase = createClient();
@@ -12,6 +13,7 @@ export default function FlaggedCommentsAdminPage() {
   
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
+  const triggerToast = useToast();
 
   useEffect(() => { fetchReports(); }, []);
 
@@ -57,30 +59,40 @@ export default function FlaggedCommentsAdminPage() {
   }, [search, statusFilter, reports]);
 
   const handleAction = async (action: 'resolve' | 'hide', commentId?: string, reportId?: string) => {
-  if (commentId) {
-    if (action === 'hide') {
-      // Mark as Hidden: Status becomes 'admin_hidden', is_hidden becomes true
-      await supabase
-        .from('comments')
-        .update({ status: 'admin_hidden', is_hidden: true })
-        .eq('comment_id', commentId);
-    } else if (action === 'resolve') {
-      // Mark as Safe: Status becomes 'active', is_hidden becomes false
-      await supabase
-        .from('comments')
-        .update({ status: 'active', is_hidden: false })
-        .eq('comment_id', commentId);
+    try {
+      if (commentId) {
+        const { error: commentError } = await supabase
+          .from('comments')
+          .update({ 
+            status: action === 'hide' ? 'admin_hidden' : 'active', 
+            is_hidden: action === 'hide' 
+          })
+          .eq('comment_id', commentId);
+
+        // If RLS blocks this, commentError will be populated!
+        if (commentError) throw commentError;
+      }
+
+      if (reportId) {
+        const { error: reportError } = await supabase
+          .from('reports')
+          .update({ report_status: 'resolved', resolution_action: action })
+          .eq('report_id', reportId);
+          
+        if (reportError) throw reportError;
+      }
+
+      // THIS IS WHERE THE TOAST HAPPENS
+      triggerToast(`Comment marked as ${action === 'hide' ? 'hidden' : 'safe'}!`, "success");
+      
+      setSelectedReport(null);
+      fetchReports();
+    } catch (err: any) {
+      // THIS IS WHERE YOU SEE THE RLS ERROR
+      console.error("Action failed:", err);
+      triggerToast(`Error: ${err.message}`, "error");
     }
-  }
-
-  // Always mark the report as resolved
-  if (reportId) {
-    await supabase.from('reports').update({ report_status: 'resolved' }).eq('report_id', reportId);
-  }
-
-  setSelectedReport(null);
-  fetchReports();
-};
+  };
 
   return (
     <div className="min-h-screen bg-[#050505] text-white pt-24 pb-8 px-6 font-sans relative overflow-x-hidden">
@@ -121,7 +133,7 @@ export default function FlaggedCommentsAdminPage() {
             <thead>
               <tr className="bg-white/[0.02] border-b border-white/5 uppercase tracking-widest text-gray-100">
                 <th className="p-4 w-[8%]">Status</th>
-                <th className="p-4 w-[30%]">Reported Comment</th> {/* Increased width */}
+                <th className="p-4 w-[30%]">Reported Comment</th> 
                 <th className="p-4 w-[15%]">Reason</th>
                 <th className="p-4 w-[10%]">Reporter</th>
                 <th className="p-4 w-[12%]">Bully (Author)</th>
@@ -244,16 +256,32 @@ export default function FlaggedCommentsAdminPage() {
             <DetailField label="Report Reason" value={selectedReport.report_reason} />
             <DetailField label="Additional Comments" value={selectedReport.report_details || "No further details."} />
             
-            {selectedReport.report_status !== 'resolved' && (
+            {selectedReport.report_status === 'resolved' ? (
+              <div className="pt-2">
+                <div className={`p-4 rounded-xl flex items-center justify-center gap-2 border ${
+                  selectedReport.resolution_action === 'hide' 
+                    ? 'bg-red-500/10 border-red-500/50 text-red-400' 
+                    : 'bg-green-500/10 border-green-500/50 text-green-400'
+                }`}>
+                  <ShieldAlert size={16} />
+                  <span className="text-[11px] font-black uppercase tracking-widest">
+                    Marked as {selectedReport.resolution_action === 'hide' ? "Hidden" : "Safe"}
+                  </span>
+                </div>
+                <p className="text-[9px] text-gray-500 text-center mt-2 uppercase font-bold">
+                  Report Resolved
+                </p>
+              </div>
+            ) : (
               <div className="flex gap-3 pt-2">
                 <button 
-                  onClick={() => handleAction('resolve', selectedReport.comments?.comment_id, selectedReport.report_id)} 
+                  onClick={() => handleAction('resolve', selectedReport.reported_comment?.comment_id, selectedReport.report_id)} 
                   className="flex-1 bg-green-500/20 text-green-400 py-3 rounded-lg font-black text-[10px] hover:bg-green-500 hover:text-white"
                 >
                   MARK AS SAFE
                 </button>
                 <button 
-                  onClick={() => handleAction('hide', selectedReport.comments?.comment_id, selectedReport.report_id)} 
+                  onClick={() => handleAction('hide', selectedReport.reported_comment?.comment_id, selectedReport.report_id)} 
                   className="flex-1 bg-red-500/20 text-red-400 py-3 rounded-lg font-black text-[10px] hover:bg-red-500 hover:text-white"
                 >
                   HIDE CONTENT
