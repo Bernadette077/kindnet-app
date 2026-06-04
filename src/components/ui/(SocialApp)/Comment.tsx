@@ -27,6 +27,7 @@ interface Comment {
     avatar_url?: string | null;
   };
   is_hidden?: boolean; // Add this line!
+  status?: string;
 }
 
 interface CommentDrawerProps {
@@ -167,7 +168,8 @@ export default function CommentDrawer({
         // Added is_hidden explicitly to the select string
         .select(`
           *, 
-          is_hidden, 
+          is_hidden,
+          status, 
           profiles!author_id (account_tag, first_name, last_name, avatar_url)
         `)
         .eq('post_id', post_id)
@@ -640,14 +642,30 @@ export default function CommentDrawer({
               <div className="py-5 flex justify-center"><Loader2 className="animate-spin text-white/20" /></div> 
             ) : (
               comments
-                .filter(c => !c.parent_id) // Still filter out parents for the map
+                .filter(c => !c.parent_id) 
+                .filter(c => {
+                  // 1. Admin-hidden: Completely remove from UI for everyone
+                  if (c.status === 'admin_hidden') return false;
+                  
+                  // 2. Shield-hidden: Keep in UI ONLY if it's the author
+                  // If it's normal (not hidden), keep it for everyone.
+                  return !c.is_hidden || c.author_id === currentUserId;
+                })
                 .map((comment) => {
+
+                  // ADMIN HIDDEN
+                  const isAdminHidden = comment.status === 'admin_hidden' && comment.is_hidden === true;
+
+                  // SHIELD HIDDEN
+                  const isAuthor = comment.author_id === currentUserId;
+                  const isShieldHidden = comment.status === 'shield_hidden' && comment.is_hidden === true;
+
                   const replies = comments.filter(r => r.parent_id === comment.comment_id);
                   const isExpanded = expandedThreads[comment.comment_id];
                   
                   // Define states for hiding
                   const isReportedByMe = userReports.includes(comment.comment_id);
-                  const isAdminHidden = comment.is_hidden;
+                  // const isAdminHidden = comment.is_hidden;
 
                   return (
                     <div key={comment.comment_id} className="space-y-4">
@@ -657,7 +675,9 @@ export default function CommentDrawer({
                           {comment.profiles?.avatar_url ? (
                             <img src={comment.profiles.avatar_url} alt="profile" className="w-full h-full object-cover" />
                           ) : (
-                            <span>{comment.profiles?.account_tag?.substring(0, 2)}</span>
+                            <span>
+                              {comment.profiles?.account_tag?.substring(0, 2)}
+                            </span>
                           )}
                         </div>
                       <div className="flex flex-col flex-1">
@@ -686,7 +706,14 @@ export default function CommentDrawer({
                                     <AlertTriangle size={16} className="text-orange-500 shrink-0" />
                                     <span className="text-[11px] text-gray-400 italic">This comment contains cyberbullying elements and is hidden by admin.</span>
                                   </div>
-                                ) : isReportedByMe ? (
+                                ) : (comment.status === 'shield_hidden' && comment.is_hidden && !isAuthor) ? (
+                                  <div className="bg-zinc-900 border border-orange-500/20 rounded-lg p-3 my-2 flex items-center gap-3">
+                                    <AlertTriangle size={16} className="text-orange-500 shrink-0" />
+                                    <span className="text-[11px] text-gray-400 italic">
+                                      This comment was hidden by Digital Shield due to high toxicity.
+                                    </span>
+                                  </div>
+                                ) :isReportedByMe ? (
                                   <div className="bg-zinc-900/90 border border-white/5 rounded-lg p-3 my-2 flex items-center gap-3">
                                     <AlertCircle size={16} className="text-gray-500 shrink-0" />
                                     <span className="text-[11px] text-gray-500 italic">Comment has been reported for admin review.</span>
@@ -759,31 +786,31 @@ export default function CommentDrawer({
                         </div>
                         </div>
                         <div className="flex items-center gap-4 mt-2 text-[9px] text-gray-500 font-bold uppercase tracking-tighter">
-  <span>{formatTimeShort(comment.created_at)}</span>
-  {comment.is_edited && <span className="text-gray-600 italic normal-case font-semibold tracking-normal ml-[-2px]"> (Edited)</span>}
-  
-  {/* Pass the comments_enabled status down to the Tooltip */}
-  <ReactButtonTooltip 
-    commentId={comment.comment_id} 
-    isEnabled={postData.comments_enabled} 
-  />
-  
-  <button 
-    disabled={!postData.comments_enabled}
-    onClick={() => { 
-      setReplyingTo({ id: comment.comment_id, user: comment.profiles.account_tag }); 
-      setCommentText(`@${comment.profiles.account_tag} `); 
-      inputRef.current?.focus(); 
-    }}
-    className={`transition-colors ${
-      postData.comments_enabled ? 'hover:text-purple-400 cursor-pointer' : 'text-gray-700 cursor-not-allowed opacity-50'
-    }`}
-  >
-    Reply
-  </button>
-  
-  <ReactionDisplay reactions={comment.reactions} />
-</div>
+                          <span>{formatTimeShort(comment.created_at)}</span>
+                          {comment.is_edited && <span className="text-gray-600 italic normal-case font-semibold tracking-normal ml-[-2px]"> (Edited)</span>}
+                          
+                          {/* Pass the comments_enabled status down to the Tooltip */}
+                          <ReactButtonTooltip 
+                            commentId={comment.comment_id} 
+                            isEnabled={postData.comments_enabled} 
+                          />
+                          
+                          <button 
+                            disabled={!postData.comments_enabled}
+                            onClick={() => { 
+                              setReplyingTo({ id: comment.comment_id, user: comment.profiles.account_tag }); 
+                              setCommentText(`@${comment.profiles.account_tag} `); 
+                              inputRef.current?.focus(); 
+                            }}
+                            className={`transition-colors ${
+                              postData.comments_enabled ? 'hover:text-purple-400 cursor-pointer' : 'text-gray-700 cursor-not-allowed opacity-50'
+                            }`}
+                          >
+                            Reply
+                          </button>
+                          
+                          <ReactionDisplay reactions={comment.reactions} />
+                        </div>
 
                         {/* PERSISTENT REPLY TOGGLE */}
                         {replies.length > 0 && (

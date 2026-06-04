@@ -478,23 +478,52 @@ export default function FeedPost({
         if (spark) {
           const currentAuthorId = authorId; 
           const isSelfLike = (user.id === currentAuthorId || user.id === spark.user_id);
+          
           if (!isSelfLike && currentAuthorId) {
-            const { count } = await supabase
+            
+            // A. REWARD THE LIKER (2KP)
+            const { count: likerRewardCount } = await supabase
+              .from('spark_log')
+              .select('id', { count: 'exact', head: true })
+              .eq('spark_id', spark.id)
+              .eq('recipient_id', user.id)
+              .eq('reward_type', 'spark_like_reward');
+
+            if ((likerRewardCount || 0) === 0) {
+              const { error: rpcError } = await supabase.rpc('reward_spark_like', {
+                p_user_id: user.id,
+                p_spark_id: spark.id,
+                p_post_id: post_id
+              });
+
+              if (!rpcError) {
+                setUserKP(prev => prev + 2);
+                triggerToast("✨ You earned 2KP for liking this Spark post!", "success");
+              }
+            }
+
+            // B. REWARD THE AUTHOR (Existing Milestone Logic)
+            const { count: authorBonusCount } = await supabase
               .from('spark_log')
               .select('id', { count: 'exact', head: true })
               .eq('spark_id', spark.id)
               .eq('reward_type', 'liker_check');
 
-            if ((count || 0) < 5) {
+            if ((authorBonusCount || 0) < 5) {
               await supabase.from('spark_log').insert({
-                spark_id: spark.id, target_id: post_id, recipient_id: user.id,
-                reward_type: 'liker_check', amount_granted: 0
+                spark_id: spark.id, 
+                target_id: post_id, 
+                recipient_id: user.id,
+                reward_type: 'liker_check', 
+                amount_granted: 0
               });
+              
               const { data: authorProfile } = await supabase
                 .from('profiles')
                 .select('account_tag')
                 .eq('id', currentAuthorId)
                 .maybeSingle();
+                
               triggerToast(`✨ Your like helped @${authorProfile?.account_tag || "the author"} earn a kindness point!`, "success");
             } else {
               triggerToast("Daily KP cap reached for this post! 🌟", "warning"); 
