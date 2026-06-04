@@ -75,9 +75,9 @@ const clearTimer = () => {
       }
     `}</style>
 
-      <div className="absolute inset-0 bg-black/40 " onClick={onClose} />
+      <div className="absolute inset-0 bg-black/25 " onClick={onClose} />
       
-      <div className="relative bg-[#0d0d0d] border border-white/10 w-full max-w-[540px] h-fit rounded-3xl shadow-[0_0_50px_-12px_rgba(168,85,247,0.15)] overflow-hidden flex flex-col animate-in fade-in zoom-in duration-300">
+      <div className="relative bg-[#0d0d0d] border border-gray-600 w-full max-w-[540px] h-fit rounded-3xl shadow-[0_0_50px_-12px_rgba(168,85,247,0.15)] overflow-hidden flex flex-col animate-in fade-in zoom-in duration-300">
         
         {/* HEADER */}
         <div className="relative flex items-center justify-center p-5 border-b border-white/[0.08] shrink-0">
@@ -93,7 +93,7 @@ const clearTimer = () => {
         </div>
 
         {/* CONTENT AREA */}
-        <div className="p-6 bg-[#121212]">
+        <div className="p-6 bg-[#1a1a1a]">
           <div className="flex items-center gap-3 ml-1 mb-6">
             <div className="w-11 h-11 rounded-full overflow-hidden ring-2 ring-purple-500/50"><img src={pfp || "https://wallpaperaccess.com/full/1128330.jpg"} className="w-full h-full object-cover" /></div>
             <div>
@@ -106,7 +106,7 @@ const clearTimer = () => {
             value={postText}
             onChange={(e) => setPostText(e.target.value)}
             placeholder="What's on your mind? (Kindness counts! ✨)"
-            className="w-full bg-[#0a0a0a] border border-white/[0.06] rounded-2xl p-4 text-gray-100 placeholder:text-zinc-700 resize-none h-[90px] outline-none focus:border-purple-500/50"
+            className="w-full bg-[#0a0a0a] border border-white/[0.06] rounded-2xl p-4 text-gray-100 placeholder:text-gray-400 resize-none h-[90px] outline-none focus:border-purple-500/50"
           />
 
           {previewUrl && (

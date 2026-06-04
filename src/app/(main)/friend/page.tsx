@@ -173,8 +173,8 @@ export default function FriendsPage() {
       
       {/* --- AMBIENT BACKGROUND ORBS --- */}
       <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-[-40%] left-[-10%] w-[600px] h-[600px] bg-[#B620C4] opacity-[0.5] blur-[120px] rounded-full" />
-        <div className="absolute bottom-[-40%] right-[-10%] w-[500px] h-[500px] bg-purple-900 opacity-[0.5] blur-[100px] rounded-full" />
+        <div className="absolute top-[-40%] left-[-10%] w-[700px] h-[700px] bg-[#B620C4] opacity-[0.5] blur-[120px] rounded-full" />
+        <div className="absolute bottom-[-40%] right-[-10%] w-[1000px] h-[500px] bg-purple-900 opacity-[0.5] blur-[100px] rounded-full" />
       </div>
 
       <div className="relative z-10">
@@ -182,7 +182,7 @@ export default function FriendsPage() {
         <div className="max-w-[1400px] mx-auto pt-24 pb-10 px-4 flex flex-row justify-center gap-8">
           
           <aside className="hidden lg:block w-[280px] shrink-0">
-              <div className="sticky top-24 bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-6 text-center shadow-2xl">
+              <div className="sticky top-24 bg-[#1a1a1a] backdrop-blur-md rounded-2xl border border-gray-600 p-6 text-center shadow-2xl">
 
               {/* --- NEW TITLE ADDED HERE --- */}
               <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-white mb-4">
@@ -210,18 +210,18 @@ export default function FriendsPage() {
               {/* --- PULSING PROFILE SECTION END --- */}
               <h3 className="font-bold text-lg">{profile?.first_name} {profile?.last_name}</h3>
               {/* <p className="text-gray-400 text-sm mb-6">@{profile?.account_tag || 'user'}</p> */}
-              <p className="text-gray-500 text-[10px] italic mt-1 font-medium tracking-wide mb-4">
+              <p className="text-gray-400 text-[10px] italic mt-1 font-medium tracking-wide mb-4">
                 Your Social Network
               </p>
              
               <div className="flex justify-around mb-6 py-4 border-y border-white/5">
                 <div>
                   <p className="text-white font-bold text-sm">{myFriends.length}</p>
-                  <p className="text-[10px] text-gray-500 uppercase font-bold tracking-widest">Friends</p>
+                  <p className="text-[10px] text-gray-400 uppercase font-bold tracking-widest">Friends</p>
                 </div>
                 <div>
                   <p className="text-white font-bold text-sm">{pendingRequests.length}</p>
-                  <p className="text-[10px] text-gray-500 uppercase font-bold tracking-widest">Requests</p>
+                  <p className="text-[10px] text-gray-400 uppercase font-bold tracking-widest">Requests</p>
                 </div>
               </div>
 
@@ -247,13 +247,13 @@ export default function FriendsPage() {
               </div> */}
 
           <main className="w-full max-w-[650px] space-y-8">
-            <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-5 shadow-2xl relative overflow-hidden group">
-              <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-[#B620C4]/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+            <div className="bg-[#1a1a1a] backdrop-blur-md rounded-2xl border border-gray-600 p-5 shadow-2xl relative overflow-hidden group">
+              <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-[#B620C4] to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
               <div className="relative py-1 px- center">
                 <h1 className="text-3xl font-black tracking-tight flex items-center justify-center gap-3 ">
                   Connect with a Friend<Sparkles className="text-[#B620C4]" size={24} />
                 </h1>
-                <p className="text-gray-500 text-center text-sm mt-1">Discover new people and manage your friend requests.</p>
+                <p className="text-gray-400 text-center text-sm mt-1">Discover new people and manage your friend requests.</p>
               </div>
               <div className="relative max-w-[700px] mx-auto mt-4">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
@@ -264,7 +264,7 @@ export default function FriendsPage() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search by name or @tag..." 
-                  className="w-full bg-black/40 border border-white/5 rounded-xl py-3 pl-11 pr-4 outline-none focus:border-[#B620C4]/30 focus:bg-black/60 transition-all text-sm placeholder:text-gray-700"
+                  className="w-full bg-black/40 border border-white/5 rounded-xl py-3 pl-11 pr-4 outline-none focus:border-[#B620C4]/30 focus:bg-black/60 transition-all text-sm placeholder:text-gray-400"
                 />
               </div>
             </div>
@@ -341,7 +341,7 @@ export default function FriendsPage() {
 
                 <section className="space-y-4">
                   <div className="flex items-center justify-between mb-4 px-2">
-                    <h4 className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em]">People You May Know</h4>
+                    <h4 className="text-[10px] font-black text-gray-300 uppercase tracking-[0.2em]">People You May Know</h4>
                   </div>
                   <div className="grid grid-cols-1 gap-3">
                     {suggestions.map((person) => (
@@ -361,8 +361,8 @@ export default function FriendsPage() {
           </main>
 
           <aside className="hidden xl:block w-[320px] shrink-0">
-            <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-5 shadow-2xl mb-5">
-              <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-4">
+            <div className="bg-[#1a1a1a] backdrop-blur-md rounded-2xl border border-gray-600 p-5 shadow-2xl mb-5">
+              <h4 className="text-xs font-bold text-gray-300 uppercase tracking-widest mb-4">
                 Friend Requests ({pendingRequests.length})
               </h4>
               
@@ -385,12 +385,12 @@ export default function FriendsPage() {
                   ))}
                 </div>
               ) : (
-                <p className="text-gray-600 text-[10px] italic">No pending requests</p>
+                <p className="text-gray-400 text-[10px] italic">No pending requests</p>
               )}
             </div>
 
-            <div className="sticky top-24 bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-6 shadow-2xl">
-              <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-4">
+            <div className="sticky top-24 bg-[#1a1a1a]/80 backdrop-blur-md rounded-2xl border border-gray-600 p-6 shadow-2xl">
+              <h4 className="text-xs font-bold text-gray-200 uppercase tracking-widest mb-4">
                 Friend List ({myFriends.length})
               </h4>
               <div className="space-y-5">
@@ -404,7 +404,7 @@ export default function FriendsPage() {
                       </div>
                     </div>
                     <div className="relative">
-                      <button onClick={() => setActiveMenu(activeMenu === friend.id ? null : friend.id)} className="p-1.5 text-gray-600 hover:text-white rounded-lg transition-colors">
+                      <button onClick={() => setActiveMenu(activeMenu === friend.id ? null : friend.id)} className="p-1.5 text-gray-300 hover:text-white rounded-lg transition-colors">
                         <MoreVertical size={16} />
                       </button>
                       {activeMenu === friend.id && (
@@ -430,10 +430,10 @@ export default function FriendsPage() {
 
 function FriendListRow({ name, tag, avatar, isFriend, isSent, isIncoming, onAdd, onCancel, onClick }: any) {
   return (
-    <div className="bg-[#121212]/60 backdrop-blur-sm border border-white/5 rounded-2xl p-4 flex items-center justify-between hover:bg-[#1a1a1a] transition-all group shadow-sm">
+    <div className="bg-[#1a1a1a] backdrop-blur-sm border border-gray-700 rounded-2xl p-4 flex items-center justify-between hover:bg-[#1a1a1a] transition-all group shadow-sm">
       <div className="flex items-center gap-4 cursor-pointer" onClick={onClick}>
         <div className="relative">
-          <img src={avatar || `https://i.pravatar.cc/150?u=${tag}`} className="w-12 h-12 rounded-full object-cover border border-white/10 group-hover:border-[#B620C4]/50 transition-all" alt={name} />
+          <img src={avatar || `https://i.pravatar.cc/150?u=${tag}`} className="w-12 h-12 rounded-full object-cover border border-white/10 group-hover:border-[#B620C4] transition-all" alt={name} />
         </div>
         <div>
           <h4 className="font-bold text-sm text-white group-hover:text-[#B620C4] transition-colors">{name}</h4>

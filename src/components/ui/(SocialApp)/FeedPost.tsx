@@ -71,6 +71,7 @@ export default function FeedPost({
   const [isShieldModalOpen, setIsShieldModalOpen] = useState(false);
   const [isShieldActive, setIsShieldActive] = useState(false);
   const [protectorName, setProtectorName] = useState<string | null>(null);
+  const [isCommentsEnabled, setIsCommentsEnabled] = useState(true);
 
  // 1. Format the time (e.g., "5m", "2h")
   const timeAgo = formatDistanceToNowStrict(new Date(timestamp), { addSuffix: false })
@@ -104,13 +105,15 @@ export default function FeedPost({
         // A. PRIVACY CHECK: Fetch author_id and check friendship
         const { data: postData } = await supabase
           .from('posts')
-          .select('author_id')
+          .select('author_id, comments_enabled')
           .eq('post_id', post_id)
           .single();
 
         if (postData) {
           const ownerId = postData.author_id;
           setAuthorId(ownerId);
+
+          setIsCommentsEnabled(postData.comments_enabled);
 
           if (viewer.id === ownerId) {
             setIsAuthorized(true); // Owner can always see their own post
@@ -610,7 +613,7 @@ export default function FeedPost({
         ? 'bg-[#1a0a1c]/90 border-[#B620C4] shadow-[0_0_20px_rgba(182,32,196,0.15)]' 
         : isShieldActive 
           ? 'bg-[#0a131a]/90 border-[#3b82f6] shadow-[0_0_20px_rgba(59,130,246,0.2)]'
-          : 'bg-[#121212]/80 border-gray-800 shadow-xl hover:border-gray-700'
+          : 'bg-[#1a1a1a]/80 border-gray-600 shadow-xl hover:border-gray-700'
     }`}>
       
       {isSparked && (
@@ -652,7 +655,7 @@ export default function FeedPost({
       {/* HEADER SECTION */}
       <div className="p-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-full bg-[#B620C4]/20 border border-[#B620C4]/30 overflow-hidden">
+          <div className="w-10 h-10 rounded-full bg-[#B620C4] border border-[#B620C4]/30 overflow-hidden">
             {/* UPDATED: Uses the pfp prop with a fallback */}
             <img 
               src={pfp || "https://wallpaperaccess.com/full/1128330.jpg"} 
@@ -663,9 +666,9 @@ export default function FeedPost({
           <div className="flex flex-col">
             <h4 className="font-bold text-sm text-white leading-tight">{author}</h4>
            <div className="flex items-center gap-2 mt-0.5">
-              <span className="text-gray-500 text-xs font-medium">{username}</span>
-              <span className="text-gray-600 text-[10px]">•</span>
-              <span className="text-gray-500 text-[10px]">{timeAgo} ago</span>
+              <span className="text-gray-400 text-xs font-medium">{username}</span>
+              <span className="text-gray-400 text-[10px]">•</span>
+              <span className="text-gray-400 text-[10px]">{timeAgo} ago</span>
             </div>
           </div>
         </div>

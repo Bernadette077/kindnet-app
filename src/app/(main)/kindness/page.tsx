@@ -336,7 +336,7 @@ export default function ReimaginedKindnessPage() {
             <div className="sticky top-24 space-y-4">
 
               {/* MISSIONS PROGRESS CARD (LEFT SIDE) */}
-              <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-6 shadow-2xl space-y-6">
+              <div className="bg-[#1a1a1a]/80 backdrop-blur-md rounded-2xl border border-gray-600 p-6 shadow-2xl space-y-6">
                 <div className="text-center">
                   {/* MISSION TITLE (From old code) */}
                   <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-white mb-4">
@@ -385,12 +385,12 @@ export default function ReimaginedKindnessPage() {
                   </div> */}
                 </div>
 
-                <button 
+                {/* <button 
                   onClick={() => setIsHistoryModalOpen(true)} // Changed from router.push
                   className="w-full py-2.5 bg-white/5 hover:bg-white/10 text-white rounded-xl font-bold transition-all border border-white/10 text-[10px] uppercase tracking-widest"
                 >
                   View Detailed Stats
-                </button>
+                </button> */}
               </div>
 
               <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-4">

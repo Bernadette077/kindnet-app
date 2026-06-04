@@ -238,8 +238,8 @@ export default async function PostDetailPage({
             </div>
 
             <div className="p-3 border-t border-white/5 bg-[#0d0d0d]">
-  <DisableToggleButton postId={id} isEnabled={post.comments_enabled} />
-</div>
+              <DisableToggleButton postId={id} isEnabled={post.comments_enabled} />
+            </div>
           </div>
         </div>
       </div>

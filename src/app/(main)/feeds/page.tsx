@@ -9,6 +9,7 @@ import { createPost } from './actions';
 import { createClient } from '../../../../utils/supabase/client'; 
 import { formatDistanceToNowStrict } from 'date-fns';
 import { useToast } from '../../../components/ui/(SocialApp)/ToastContext';
+import { analyzeComment } from '@/components/ui/(SocialApp)/utils/toxicity';
 
 import { 
   Heart, MoreHorizontal, MessageCircle, Bookmark, Image as ImageIcon, Smile, AlertCircle, Sparkles
@@ -398,8 +399,8 @@ const userPfp = profile?.avatar_url || user?.user_metadata?.avatar_url || "https
 
   return (
     // <div className="min-h-screen bg-[#050505] text-white font-sans selection:bg-[#B620C4]/50 relative overflow-x-hidden">
-    <div className="min-h-screen bg-[#050505] text-white font-sans relative overflow-x-hidden">
-      
+    <div className="min-h-screen bg-[#000000] text-white font-sans relative overflow-x-hidden">
+      {/* //#0F1020 */}
       {/* --- MODAL COMPONENT --- */}
       <CreatePostModal 
         isOpen={isPostModalOpen}
@@ -421,8 +422,8 @@ const userPfp = profile?.avatar_url || user?.user_metadata?.avatar_url || "https
 
       {/* --- AMBIENT BACKGROUND ORBS --- */}
       <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-[-40%] left-[-10%] w-[600px] h-[600px] bg-[#B620C4] opacity-[0.5] blur-[120px] rounded-full" />
-        <div className="absolute bottom-[-40%] right-[-10%] w-[500px] h-[500px] bg-purple-900 opacity-[0.5] blur-[100px] rounded-full" />
+        <div className="absolute top-[-40%] left-[-10%] w-[700px] h-[700px] bg-[#B620C4] opacity-[0.5] blur-[120px] rounded-full" />
+        <div className="absolute bottom-[-40%] right-[-10%] w-[1000px] h-[500px] bg-purple-900 opacity-[0.5] blur-[100px] rounded-full" />
       </div>
 
       <div className="relative z-10">
@@ -432,7 +433,7 @@ const userPfp = profile?.avatar_url || user?.user_metadata?.avatar_url || "https
           
           {/* LEFT COLUMN: USER PROFILE */}
         <aside className="hidden lg:block w-[280px] shrink-0">
-          <div className="sticky top-24 bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-6 text-center shadow-2xl space-y-4">
+          <div className="sticky top-24 bg-[#1a1a1a] backdrop-blur-md rounded-2xl border border-gray-600 p-6 text-center shadow-2xl space-y-4">
             
             <div className="text-center">
               {/* SECTION TITLE - Matches your other pages */}
@@ -464,7 +465,7 @@ const userPfp = profile?.avatar_url || user?.user_metadata?.avatar_url || "https
                   ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() 
                   : userDisplayName}
               </h3>
-              <p className="text-gray-500 text-[11px] mt-1 font-medium tracking-wide">
+              <p className="text-gray-400 text-[11px] mt-1 font-medium tracking-wide">
                 @{profile?.account_tag || 'user'}
               </p>
             </div>
@@ -473,7 +474,7 @@ const userPfp = profile?.avatar_url || user?.user_metadata?.avatar_url || "https
             <div className="flex justify-around py-4 border-y border-white/5 mt-4">
               <div className="text-center">
                 <p className="font-bold text-white text-sm">{friendsCount}</p>
-                <p className="text-gray-500 text-[10px] uppercase font-bold tracking-widest">Friends</p>
+                <p className="text-gray-400 text-[10px] uppercase font-bold tracking-widest">Friends</p>
               </div>
 
               {/* CLICKABLE POSTS STAT */}
@@ -482,7 +483,7 @@ const userPfp = profile?.avatar_url || user?.user_metadata?.avatar_url || "https
               onClick={() => router.push('/profile#my-posts')}
             >
               <p className="font-bold text-white text-sm">{myPostCount}</p>
-              <p className="text-gray-500 text-[10px] uppercase font-bold tracking-widest">My Posts</p>
+              <p className="text-gray-400 text-[10px] uppercase font-bold tracking-widest">My Posts</p>
             </div>
             </div>
             {/* DYNAMIC BIO / CAPTION - Styled as a nice quote */}
@@ -509,18 +510,18 @@ const userPfp = profile?.avatar_url || user?.user_metadata?.avatar_url || "https
            <div className="flex justify-between items-end mb-2">
                 <div>
                     <h1 className="text-2xl font-black">My Feed</h1>
-                    <p className="text-gray-500 text-sm">Sharing kindness through stories</p>
+                    <p className="text-gray-400 text-sm">Sharing kindness through stories</p>
                 </div>
             </div>
             <div 
-              className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-4 cursor-pointer hover:bg-[#1a1a1a] transition-all group"
+              className="bg-[#1A1A1A] backdrop-blur-md rounded-2xl border border-gray-600 p-4 cursor-pointer hover:bg-[#1e1e1e] transition-all group"
               onClick={() => setIsPostModalOpen(true)}
             >
               <div className="flex gap-4">
                 <img 
                   src={profile?.avatar_url || "https://wallpaperaccess.com/full/1128330.jpg"} 
                   className="w-10 h-10 rounded-full object-cover border border-white/10" 
-                  alt="Mya Profile" 
+                  alt="My Profile" 
                 />
                 <div className="flex-1 bg-black/40 border border-white/5 rounded-full px-4 py-2 flex items-center">
                 <span className="text-sm text-gray-500">What's on your mind, {profile?.first_name || userDisplayName}?</span>
@@ -595,8 +596,8 @@ const userPfp = profile?.avatar_url || user?.user_metadata?.avatar_url || "https
             <div className="sticky top-24 space-y-6">
 
              {/* DYNAMIC FRIEND REQUESTS SECTION */}
-              <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-5">
-                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-4">
+              <div className="bg-[#1a1a1a] backdrop-blur-md rounded-2xl border border-gray-700 p-5">
+                <h4 className="text-xs font-bold text-gray-300 uppercase tracking-widest mb-4">
                   Friend Requests ({incomingRequests.length})
                 </h4>
                 
@@ -635,14 +636,14 @@ const userPfp = profile?.avatar_url || user?.user_metadata?.avatar_url || "https
                     ))}
                   </div>
                 ) : (
-                  <p className="text-gray-600 text-[10px] italic">No pending requests</p>
+                  <p className="text-gray-400 text-[10px] italic">No pending requests</p>
                 )}
               </div>
               
               {/* --- FRIEND SUGGESTION --- */}
-              <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-5">
+              <div className="bg-[#1a1a1a] backdrop-blur-md rounded-2xl border border-gray-600 p-5">
                 <div className="flex justify-between items-center mb-4">
-                  <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest">Suggestions</h4>
+                  <h4 className="text-xs font-bold text-gray-300 uppercase border-[#333333] tracking-widest">Suggestions</h4>
                   <button 
                     onClick={() => router.push('/friend')} // Link to your friends page
                     className="text-[10px] font-bold text-[#B620C4] hover:underline uppercase"
