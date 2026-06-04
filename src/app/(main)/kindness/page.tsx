@@ -322,8 +322,8 @@ export default function ReimaginedKindnessPage() {
       
       {/* --- AMBIENT BACKGROUND ORBS --- */}
       <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-[-40%] left-[-10%] w-[600px] h-[600px] bg-[#B620C4] opacity-[0.5] blur-[120px] rounded-full" />
-        <div className="absolute bottom-[-40%] right-[-10%] w-[500px] h-[500px] bg-purple-900 opacity-[0.5] blur-[100px] rounded-full" />
+        <div className="absolute top-[-40%] left-[-10%] w-[700px] h-[700px] bg-[#B620C4] opacity-[0.5] blur-[120px] rounded-full" />
+        <div className="absolute bottom-[-40%] right-[-10%] w-[1000px] h-[500px] bg-purple-900 opacity-[0.5] blur-[100px] rounded-full" />
       </div>
 
       <div className="relative z-10">
@@ -336,7 +336,7 @@ export default function ReimaginedKindnessPage() {
             <div className="sticky top-24 space-y-4">
 
               {/* MISSIONS PROGRESS CARD (LEFT SIDE) */}
-              <div className="bg-[#1a1a1a]/80 backdrop-blur-md rounded-2xl border border-gray-600 p-6 shadow-2xl space-y-6">
+              <div className="bg-[#1a1a1a] backdrop-blur-md rounded-2xl border border-gray-600 p-6 shadow-2xl space-y-6">
                 <div className="text-center">
                   {/* MISSION TITLE (From old code) */}
                   <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-white mb-4">
@@ -345,17 +345,17 @@ export default function ReimaginedKindnessPage() {
 
                   <div className="relative w-20 h-20 mx-auto mb-4">
                     {/* Outer Glow Effect */}
-                    <div className="absolute inset-0 rounded-full bg-[#B620C4] opacity-20 blur-md animate-pulse" />
+                    <div className="absolute inset-0 rounded-full bg-[#B620C4] opacity-50 blur-md animate-pulse" />
                     
                     {/* Profile Image (New logic) */}
                     <img 
                       src={profile?.avatar_url || "https://wallpaperaccess.com/full/1128330.jpg"} 
-                      className="relative w-full h-full rounded-full object-cover border-2 border-[#B620C4] p-1 bg-[#121212]" 
+                      className="relative w-full h-full rounded-full object-cover border-2 border-[#B620C4] p-1 bg-[#1a1a1a]/50" 
                       alt="Profile" 
                     />
                     
                     {/* Level Badge Overlay */}
-                    <div className="absolute -bottom-1 -right-1 bg-[#B620C4] p-1 rounded-full border-2 border-[#121212]">
+                    <div className="absolute -bottom-1 -right-1 bg-[#B620C4] p-1 rounded-full border-2 border-[#1a1a1a]">
                       <Sparkles size={12} className="text-white" />
                     </div>
                   </div>
@@ -364,7 +364,7 @@ export default function ReimaginedKindnessPage() {
                   <h3 className="font-bold text-lg leading-tight text-white">
                     {profile?.first_name} {profile?.last_name}
                   </h3>
-                  <p className="text-gray-500 text-[10px] italic mt-1 font-medium tracking-wide">
+                  <p className="text-gray-400 text-[10px] italic mt-1 font-medium tracking-wide">
                     Your Kindness Journey
                   </p>
                 </div>
@@ -393,12 +393,12 @@ export default function ReimaginedKindnessPage() {
                 </button> */}
               </div>
 
-              <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-4">
+              {/* <div className="bg-[#1a1a1a] backdrop-blur-md rounded-2xl border border-gray-800 p-4">
                 <h4 className="text-[10px] font-bold text-gray-500 uppercase mb-3 tracking-widest">Community Rules</h4>
                 <p className="text-[10px] text-gray-400 leading-relaxed italic">
                   "Kindness points are a measure of your commitment to community safety, not social rank."
                 </p>
-              </div>
+              </div> */}
             </div>
           </aside>
 
@@ -413,13 +413,13 @@ export default function ReimaginedKindnessPage() {
               </div>
 
               {/* TAB SWITCHER (TOP RIGHT) */}
-              <div className="flex p-1 bg-[#121212]/80 backdrop-blur-md rounded-xl border border-white/5 shadow-xl">
+              <div className="flex p-1 bg-[#1a1a1a] backdrop-blur-md rounded-xl border border-white/5 shadow-xl">
                 <button 
                   onClick={() => setActiveTab('missions')}
                   className={`px-4 py-1.5 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all duration-300 ${
                     activeTab === 'missions' 
                     ? 'bg-[#B620C4] text-white shadow-lg shadow-[#B620C4]/20' 
-                    : 'text-gray-500 hover:text-gray-300'
+                    : 'text-gray-400 hover:text-gray-200'
                   }`}
                 >
                   Missions
@@ -438,10 +438,10 @@ export default function ReimaginedKindnessPage() {
             </div>
 
             {/* POINTS & STREAK SECTION */}
-            <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-3xl p-6 relative overflow-hidden">
+            <section className="bg-[#1a1a1a] backdrop-blur-md border border-gray-600 rounded-3xl p-6 relative overflow-hidden">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-8">
                 <div className="flex flex-col">
-                  <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1">Total Balance</span>
+                  <span className="text-[10px] font-bold text-gray-300 uppercase tracking-widest mb-1">Total Balance</span>
                   <div className="flex items-baseline gap-2">
                     <h2 className="text-4xl font-black text-white">{kindnessData?.total_kp || 0}</h2>
                     <span className="text-lg font-bold text-white">KP</span>
@@ -450,7 +450,7 @@ export default function ReimaginedKindnessPage() {
 
                 <div className="flex-1 max-w-sm">
                   <div className="flex justify-between items-center mb-2">
-                    <h3 className="text-[10px] font-black uppercase tracking-widest text-gray-500">Weekly Streak</h3>
+                    <h3 className="text-[10px] font-black uppercase tracking-widest text-gray-300">Weekly Streak</h3>
                     <span className="text-[10px] text-[#B620C4] font-bold">{kindnessData?.current_streak || 0} Days</span>
                   </div>
                   <div className="flex justify-between gap-1.5">
@@ -462,7 +462,7 @@ export default function ReimaginedKindnessPage() {
                       const dayDisplayNumber = currentWeekStart + i + 1;
 
                       return (
-                        <div key={i} className={`h-8 flex-1 rounded-lg flex items-center justify-center border transition-all ${checked ? 'bg-[#B620C4] border-[#B620C4] text-white' : 'bg-white/5 border-white/10 text-gray-600'}`}>
+                        <div key={i} className={`h-8 flex-1 rounded-lg flex items-center justify-center border transition-all ${checked ? 'bg-[#B620C4] border-[#B620C4] text-white' : 'bg-white/10 border-white/10 text-gray-400'}`}>
                           {checked ? <CheckCircle2 size={12} /> : <span className="text-[9px] font-bold">{dayDisplayNumber}</span>}
                         </div>
                       );
@@ -478,7 +478,7 @@ export default function ReimaginedKindnessPage() {
                 disabled={false}
                 className={`w-full mt-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all shadow-lg ${
                   isTodayDone 
-                  ? 'bg-purple-900/10 text-gray-500 cursor-not-allowed' 
+                  ? 'bg-purple-900/30 text-gray-400 cursor-not-allowed' 
                   : 'bg-[#B620C4] hover:bg-[#961ba3] text-white'
                 }`}
               >
@@ -497,7 +497,7 @@ export default function ReimaginedKindnessPage() {
                 /* --- MISSIONS VIEW --- */
                 <section className="space-y-4 animate-in fade-in slide-in-from-bottom-4">
                   <div className="flex items-center justify-between px-2 mb-2">
-                    <h3 className="text-[10px] font-black tracking-[0.2em] text-gray-500 uppercase">Daily Challenges</h3>
+                    <h3 className="text-[10px] font-black tracking-[0.2em] text-gray-300 uppercase">Daily Challenges</h3>
                     <span className="text-[10px] font-bold text-gray-600">Refreshes in 14h</span>
                   </div>
 
@@ -735,11 +735,11 @@ export default function ReimaginedKindnessPage() {
           {/* RIGHT COLUMN: ACTION SHOP & TIPS */}
           <aside className="hidden xl:block w-[300px] shrink-0">
             <div className="sticky top-24 space-y-6">
-              <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-5">
-                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-4">Action Guide</h4>
+              <div className="bg-[#1a1a1a] backdrop-blur-md rounded-2xl border border-gray-600 p-5">
+                <h4 className="text-xs font-bold text-gray-200 uppercase tracking-widest mb-4">Action Guide</h4>
                 <div className="space-y-4">
                   <DetailBox 
-                    icon={<Sparkles size={18} className="text-teal-400" />}
+                    icon={<Sparkles size={18} className="text-teal-300" />}
                     title="Kindness Spark" 
                     cost="5"
                     desc="Highlight someone's post to show they are appreciated."
@@ -768,7 +768,7 @@ export default function ReimaginedKindnessPage() {
               </div> */}
 
               {/* TOP SPARKED POSTS DYNAMIC LIST */}
-              <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-5 shadow-xl">
+              <section className="bg-[#1a1a1a] backdrop-blur-md border border-gray-600 rounded-2xl p-5 shadow-xl">
                 <div className="flex justify-between items-center mb-4">
                   <h3 className="text-[11px] font-black uppercase tracking-widest text-white">
                     Top Sparked Posts
@@ -794,7 +794,7 @@ export default function ReimaginedKindnessPage() {
                         <button 
                           key={post.id || index} 
                           onClick={() => router.push(`/post/${post.id}`)} 
-                          className="relative w-full text-left p-1.5 bg-white/5 rounded-xl border border-white/5 hover:border-[#B620C4]/40 hover:bg-[#B620C4]/5 transition-all group flex justify-between items-center gap-3"
+                          className="relative w-full text-left p-1.5 bg-white/5 rounded-xl border border-white/10 hover:border-[#B620C4]/40 hover:bg-[#B620C4]/20 transition-all group flex justify-between items-center gap-3"
                         >
                           <div className={`absolute -left-1.5 -top-1.5 w-4 h-4 rounded-full flex items-center justify-center text-[8px] font-black z-10 shadow-md ${rankColor}`}>
                             {index + 1}
@@ -809,7 +809,7 @@ export default function ReimaginedKindnessPage() {
                           </div>
 
                           <div className="flex flex-col overflow-hidden flex-1">
-                            <span className="text-[9px] text-gray-500 font-bold uppercase tracking-widest mb-0.5">
+                            <span className="text-[9px] text-gray-400 font-bold uppercase tracking-widest mb-0.5">
                               Your Post
                             </span>
                             <span className="text-xs text-gray-300 truncate pr-2 font-medium group-hover:text-white transition-colors">
@@ -989,7 +989,7 @@ function MissionCard({ icon, title, desc, progress, total, reward, isComplete, l
       className={`rounded-2xl border transition-all duration-300 overflow-hidden ${
         isComplete 
           ? 'bg-green-500/10 border-green-500/30' 
-          : 'bg-[#121212]/80 border-gray-800'
+          : 'bg-[#1a1a1a]/80 border-gray-700'
       }`}
     >
       <div 
@@ -1082,8 +1082,8 @@ function DetailBox({ icon, title, cost, desc, onClick }: any) {
         </div>
         <span className="text-[10px] font-black text-[#B620C4] bg-[#B620C4]/10 px-2 py-0.5 rounded-full">{cost} KP</span>
       </div>
-      <p className="text-[10px] text-gray-500 leading-snug group-hover:text-gray-400 transition-colors">{desc}</p>
-      <div className="mt-3 flex items-center gap-1 text-[9px] font-black uppercase text-gray-600 group-hover:text-white transition-all">
+      <p className="text-[10px] text-gray-400 leading-snug group-hover:text-gray-400 transition-colors">{desc}</p>
+      <div className="mt-3 flex items-center gap-1 text-[9px] font-black uppercase text-gray-300 group-hover:text-white transition-all">
         Learn More <ArrowRight size={10} className="group-hover:translate-x-1 transition-transform" />
       </div>
       <div className="h-[1px] w-full bg-white/5 mt-4 group-last:hidden" />

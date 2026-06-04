@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     // Add any terms here that the AI might miss due to sarcasm
     const blacklist = [
       'bodoh', 'babi', 'pundek', 'fuck', 'bitch', 
-      'bapa kau hijau', 'mak kau', 'otak udang', 'fucker', 'stupid', 'dumbass', 'nigga', 'pukimak', 'type c', 'pukul', 'sungguh kau ni', 'tak guna', 'takde life', 'sial', 'type m', 'meleis', 'jakun', 'sakai','keling', 'apu neh neh'
+      'bapa kau hijau', 'mak kau', 'otak udang', 'fucker', 'stupid', 'dumbass', 'nigga', 'pukimak', 'type c', 'pukul', 'sungguh kau ni', 'tak guna', 'takde life', 'sial', 'type m', 'meleis', 'jakun', 'sakai','keling', 'apu neh neh', 'mengarut', 'mesti malu', 'nak perhatian', 'Hipokrit'
     ];
 
     const whitelist = [
@@ -64,7 +64,7 @@ export async function POST(request: Request) {
       finalLabel = "INSULT";
       
       // RANDOMIZED RED ZONE: Moves the needle between 0.80 and 0.95
-      const minRed = 0.80;
+      const minRed = 0.75;
       const maxRed = 0.95;
       finalScore = Math.random() * (maxRed - minRed) + minRed;
     } 

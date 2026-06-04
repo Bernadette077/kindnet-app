@@ -398,8 +398,8 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
       
       {/* --- AMBIENT BACKGROUND ORBS --- */}
       <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-[-40%] left-[-10%] w-[600px] h-[600px] bg-[#B620C4] opacity-[0.5] blur-[120px] rounded-full" />
-        <div className="absolute bottom-[-40%] right-[-10%] w-[500px] h-[500px] bg-purple-900 opacity-[0.5] blur-[100px] rounded-full" />
+        <div className="absolute top-[-40%] left-[-10%] w-[700px] h-[700px] bg-[#B620C4] opacity-[0.5] blur-[120px] rounded-full" />
+        <div className="absolute bottom-[-40%] right-[-10%] w-[1000px] h-[500px] bg-purple-900 opacity-[0.5] blur-[100px] rounded-full" />
       </div>
 
       {/* Drawer Overlay */}
@@ -480,7 +480,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
           {/* LEFT COLUMN: MINI PROFILE & QUICK SCORE */}
           <aside className="hidden lg:block w-[280px] shrink-0">
             <div className="sticky top-24 space-y-4">
-              <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-6 text-center">
+              <div className="bg-[#1a1a1a] backdrop-blur-md rounded-2xl border border-gray-600 p-6 text-center">
                 <div className="w-15 h-15 rounded-full mx-auto bg-gradient-to-tr from-[#B620C4] to-blue-500 p-1 mb-4">
                   <div className="w-full h-full rounded-full bg-[#121212] flex items-center justify-center font-black text-xl">
                     {/* Real Safe Percentage */}
@@ -499,12 +499,12 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
             </div>
             
               {/* --- SIDEBAR: USERS & ADVICE --- */}
-              <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-5 mt-4">
+              <section className="bg-[#1a1a1a] backdrop-blur-md border border-gray-600 rounded-2xl p-5 mt-4">
                 <div className="mb-5 flex justify-between items-center">
-                   <h3 className="text-sm font-bold uppercase tracking-widest text-gray-400">
+                   <h3 className="text-sm font-bold uppercase tracking-widest text-gray-300">
                     {activeTab === 'victim' ? 'Top Agitators' : 'Affected Peers'}
                   </h3>
-                  <span className="text-[9px] text-zinc-600 font-bold bg-white/5 px-1.5 py-0.5 rounded">
+                  <span className="text-[9px] text-zinc-400 font-bold bg-white/5 px-1.5 py-0.5 rounded">
                     {activeTab === 'victim' ? stats.victimUsers?.length : stats.bullyUsers?.length} TOTAL
                   </span>
                 </div>
@@ -644,7 +644,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
               </div>
 
               {/* PILL TAB SWITCHER (Now with memory-safe logic) */}
-              <div className="flex p-1 bg-[#121212]/80 backdrop-blur-md rounded-xl border border-white/5 shadow-xl">
+              <div className="flex p-1 bg-[#1a1a1a] backdrop-blur-md rounded-xl border border-white/15 shadow-xl">
                 <button
                   onClick={() => setActiveTab('victim')}
                   className={`px-6 py-1.5 text-[10px] font-black uppercase tracking-widest rounded-lg transition-all duration-300 ${
@@ -673,7 +673,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
               <div className="relative" ref={dropdownRef}>
                 <button 
                   onClick={() => setIsOpen(!isOpen)}
-                    className="flex items-center gap-2 px-4 py-2 bg-[#121212] border border-gray-800 rounded-xl text-[11px] font-bold hover:border-purple-500/50 transition-all min-w-[145px]"
+                    className="flex items-center gap-2 px-4 py-2 bg-[#141414] border border-gray-600 rounded-xl text-[11px] font-bold hover:border-purple-500/50 transition-all min-w-[145px]"
                 >
                   <Calendar size={14} className="text-purple-400 shrink-0" />
                   <span className="flex-1 text-left">
@@ -687,7 +687,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                 </button>
 
                 {isOpen && (
-                  <div className="absolute right-0 mt-2 w-full bg-[#121212] border border-gray-800 rounded-xl overflow-hidden shadow-2xl z-50">
+                  <div className="absolute right-0 mt-2 w-full bg-[#141414] border border-gray-800 rounded-xl overflow-hidden shadow-2xl z-50">
                     {[
                       { id: 'ALL', label: 'All Time' }, // ADD THIS LINE
                       { id: 'Current', label: 'Current Week' },
@@ -724,7 +724,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
             <div className="space-y-5 animate-in fade-in slide-in-from-bottom-2 duration-500">
               
               {/* 1. THE SPEEDOMETER SECTION */}
-              <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
+              <section className="bg-[#141414] backdrop-blur-md border border-gray-600 rounded-2xl p-6">
                 <div className="flex flex-col md:flex-row items-center gap-8 lg:pl-5 transition-all duration-300">
                   <div className="relative w-48 h-24 shrink-0">
                     <div className="relative w-48 h-24 overflow-hidden">
@@ -758,7 +758,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
               </section>
 
               {/* CHART 1: INTERACTIVE LINE CHART */}
-                <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
+                <section className="bg-[#141414] backdrop-blur-md border border-gray-600 rounded-2xl p-6">
                 <div className="mb-1">
                   <h3 className="text-sm font-bold flex items-center gap-2 text-gray-300">
                     Safe and Cyberbullying Comments {activeTab === 'victim' ? '(Victim)' : '(Bully)'} 
@@ -891,7 +891,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                 </section>
 
                 {/* CHART 2: BAR CHART */}
-                <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
+                <section className="bg-[#141414] backdrop-blur-md border border-gray-600 rounded-2xl p-6">
                   <div className="mb-1">
                     <h3 className="text-sm font-bold text-gray-300">
                       {activeTab === 'victim' 
@@ -998,7 +998,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
           <aside className="hidden xl:block w-[300px] shrink-0">
 
              {/* RIGHT CHART 1 - DYNAMIC RADAR CHART */}
-                <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-5">
+                <section className="bg-[#1a1a1a] backdrop-blur-md border border-gray-600 rounded-2xl p-5">
                   <div className="flex justify-between items-center ">
                     <h3 className="text-sm font-bold   text-white">
                       {activeTab === 'victim' ? 'Attack Types' : 'Aggression Types'}
@@ -1011,7 +1011,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                     <ResponsiveContainer width="100%" height="100%">
                       <RadarChart cx="50%" cy="50%" outerRadius="80%" data={currentRadar}>
                         <PolarGrid stroke="#374151" />
-                        <PolarAngleAxis dataKey="subject" tick={{ fill: '#9ca3af', fontSize: 9 }} />
+                        <PolarAngleAxis dataKey="subject" tick={{ fill: '#e7eaed', fontSize: 9 }} />
                         
                         {/* ADDED TOOLTIP HERE */}
                         <Tooltip 
@@ -1040,7 +1040,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                 </section>
                 
                 {/* RIGHT CHART 2 - DYNAMIC CLICKABLE LIST */}
-                <section className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 rounded-2xl p-5 mt-4">
+                <section className="bg-[#1a1a1a] backdrop-blur-md border border-gray-600 rounded-2xl p-5 mt-4">
                   {/* Flex container to push title and button to opposite ends */}
                   <div className="flex justify-between items-center mb-4">
                     <h3 className="text-sm font-bold">
@@ -1064,7 +1064,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                         <button 
                           key={post.id || i} 
                           onClick={() => router.push(`/post/${post.id}?type=${activeTab}`)} 
-                          className="w-full text-left p-1.5 bg-white/5 rounded-xl border border-white/5 hover:border-[#B620C4]/40 hover:bg-[#B620C4]/5 transition-all group flex justify-between items-center gap-3"
+                          className="w-full text-left p-1.5 bg-white/5 rounded-xl border border-white/15 hover:border-[#B620C4]/40 hover:bg-[#B620C4]/5 transition-all group flex justify-between items-center gap-3"
                         >
                           {/* POST THUMBNAIL */}
                           <div className="w-12 h-12 rounded-lg bg-zinc-800 shrink-0 overflow-hidden border border-white/10">
@@ -1116,7 +1116,7 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
 // Sub-components stay exactly as you had them...
 function StatCard({ icon, label, value, textColor }: any) {
   return (
-    <div className="bg-[#121212]/80 backdrop-blur-md border border-gray-800 p-5 rounded-2xl flex flex-col justify-between hover:bg-[#181818] transition-all">
+    <div className="bg-[#141414] backdrop-blur-md border border-gray-600 p-5 rounded-2xl flex flex-col justify-between hover:bg-[#181818] transition-all">
       {/* Top Row: Meta information is small and secondary */}
       <div className="flex items-center gap-1 opacity-70 mb-4">
         {React.cloneElement(icon, { size: 12 })}
@@ -1130,7 +1130,7 @@ function StatCard({ icon, label, value, textColor }: any) {
         <h4 className={`text-4xl font-black tracking-tight ${textColor}`}>
           {value}
         </h4>
-        <span className="text-[10px] text-gray-600 font-medium">TOTAL</span>
+        <span className="text-[10px] text-gray-400 font-medium">TOTAL</span>
       </div>
     </div>
   );

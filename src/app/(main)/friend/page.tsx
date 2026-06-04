@@ -4,10 +4,12 @@ import Navbar from "@/components/ui/(SocialApp)/Navbar";
 import { useRouter } from 'next/navigation';
 import { createClient } from '../../../../utils/supabase/client'; 
 import { Search, ChevronLeft, MoreVertical, UserPlus, UserMinus, Loader2, Users, Sparkles } from 'lucide-react';
+import {useToast} from "@/components/ui/(SocialApp)/ToastContext";
 
 export default function FriendsPage() {
   const supabase = createClient();
   const router = useRouter();
+  const triggerToast = useToast();
 
   const [profile, setProfile] = useState<any>(null);
   const [pendingRequests, setPendingRequests] = useState<any[]>([]);
@@ -106,10 +108,12 @@ export default function FriendsPage() {
     if (newStatus === 'declined') {
       await supabase.from('friendships').delete().eq('id', requestId);
       setPendingRequests(prev => prev.filter(req => req.id !== requestId));
+      triggerToast("Friend request declined.", "error"); // <--- ADDED
       fetchSuggestions(profile.id); 
     } else {
       await supabase.from('friendships').update({ status: 'accepted' }).eq('id', requestId);
       setPendingRequests(prev => prev.filter(req => req.id !== requestId));
+      triggerToast("You are now friends!", "success"); // <--- ADDED
       fetchFriends(profile.id);
     }
   };
@@ -117,6 +121,7 @@ export default function FriendsPage() {
   const unfriend = async (friendshipId: string) => {
     const { error } = await supabase.from('friendships').delete().eq('id', friendshipId);
     if (!error) {
+      triggerToast("Friend succesfully removed.", "success"); // <--- ADDED
       setMyFriends(prev => prev.filter(f => f.friendshipId !== friendshipId));
       setActiveMenu(null);
       fetchSuggestions(profile.id);
@@ -136,6 +141,7 @@ export default function FriendsPage() {
   const handleCancelRequest = async (requestId: string) => {
     const { error } = await supabase.from('friendships').delete().eq('id', requestId);
     if (!error) {
+      triggerToast("Friend request cancelled.", "success"); // <--- ADDED
       setSentRequests(prev => prev.filter(req => req.id !== requestId));
       fetchSuggestions(profile.id);
     }
@@ -147,8 +153,11 @@ export default function FriendsPage() {
     ]);
 
     if (!error) {
+      triggerToast("Friend request sent successfully!", "success"); // <--- ADDED
       setSuggestions(prev => prev.filter(s => s.id !== receiverId));
       fetchSentRequests(profile.id);
+    } else {
+      triggerToast("Failed to send request.", "error"); // <--- ADDED
     }
   };
 

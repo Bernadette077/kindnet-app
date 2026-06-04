@@ -710,12 +710,12 @@ export default function FeedPost({
                     </button>
 
                     {/* FLAG BUTTON */}
-                    <button 
+                    {/* <button 
                       className="w-full text-left px-4 py-2 text-xs text-red-500 hover:bg-red-500/10 transition-colors"
                       onClick={() => { setIsReportModalOpen(true); setShowMenu(false); }}
                     >
                       Flag Post
-                    </button>
+                    </button> */}
                   </>
                 )}
 
