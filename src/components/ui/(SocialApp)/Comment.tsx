@@ -267,16 +267,14 @@ export default function CommentDrawer({
 
   //triggerToast("Comment published successfully!", "success");
 
-  // --- ADD THIS HELPER FUNCTION ABOVE handlePostComment ---
   const saveCommentToDB = async (content: string, topResult: { score: number, label: string }) => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
 
     setIsLoading(true);
-
     const parent_comment_id = replyingTo?.id || null;
 
-    // 1. SAVE TO SUPABASE USING THE NEW RPC FUNCTION
+    // 1. SAVE TO SUPABASE
     const { data: commentStatus, error } = await supabase.rpc('handle_comment_submission', {
       p_post_id: post_id,
       p_author_id: user.id,
@@ -291,115 +289,109 @@ export default function CommentDrawer({
       return;
     } 
 
-    // 2. SPARK REWARD LOGIC (Independent of Shield)
-    // Only reward if the comment is considered 'Neutral' (Safe)
-    if (topResult.score < 0.3) {
-      const { data: activeSpark } = await supabase
-        .from('sparks')
-        .select('id')
-        .eq('post_id', post_id)
-        .gt('expires_at', new Date().toISOString())
-        .single();
+    // 2. CHECK FOR ACTIVE SPARK (Required for both Spark Reward and Mission exclusion)
+    const { data: activeSpark } = await supabase
+      .from('sparks')
+      .select('id')
+      .eq('post_id', post_id)
+      .gt('expires_at', new Date().toISOString())
+      .single();
 
-      if (activeSpark) {
-        const { error: logError } = await supabase
-          .from('spark_log')
-          .insert({
-            spark_id: activeSpark.id,
-            target_id: post_id,
-            recipient_id: user.id,
-            reward_type: 'SPARK_COMMENT_BONUS',
-            amount_granted: 2
-          });
-        
-        if (!logError) {
-          triggerToast("Sparked post! +2 KP earned for your constructive comment.", "mission");
+    // 3. LOGIC EXECUTION
+    
+    // A. SHIELD LOGIC (Penalty)
+    if (commentStatus === 'shielded') {
+        if (user.id === postData.author_id) {
+            triggerToast("Comment hidden for toxicity. As the author, please keep this space safe.", "warning");
+        } else {
+            triggerToast("🛡️ Comment is hidden by Digital Shield! -2 KP deducted.", "error");
         }
-      }
-    }
+    } 
+    // B. SPARK REWARD (Only if Safe + Sparked)
+    else if (activeSpark) {
+        if (topResult.score < 0.3) {
+            // 1. Check current progress
+            const { count, error: countError } = await supabase
+                .from('spark_log')
+                .select('id', { count: 'exact', head: true })
+                .eq('spark_id', activeSpark.id)
+                .eq('recipient_id', user.id)
+                .eq('reward_type', 'comment_reward');
 
-    // 3. SHIELD LOGIC (Handled by your existing commentStatus check)
-    if (commentStatus === 'shielded' ) {
-      // The Empathy Case: If the person commenting is the author of the post
-      if (user.id === postData.author_id) {
-        triggerToast("Comment hidden for toxicity. As the author, please keep this space safe.", "warning");
-      } else {
-        triggerToast("🛡️ Comment is hidden by Digital Shield! -2 KP deducted.", "error");
-      }
-    } else {
-      // 3. GAMIFICATION LOGIC (Only runs if the comment is NOT shielded / Safe)
-      
-      const today = new Date().toISOString().split('T')[0];
-      let oldProgress = 0;
-      
-      const { data: oldMissionData } = await supabase
-        .from('mission_progress')
-        .select('current_progress')
-        .eq('user_id', user.id)
-        .eq('mission_key', 'daily_comments')
-        .eq('day_date', today)
-        .single();
-      
-      if (oldMissionData) oldProgress = oldMissionData.current_progress;
+            const currentCount = count || 0;
 
-      if (topResult.score < 0.3) {
-        const post_author_id = postData.author_id;
-        const current_user_id = user.id;
-
-        const isOthersPost = post_author_id !== current_user_id;
-        const isReplyOnOwnPost = (post_author_id === current_user_id) && (parent_comment_id !== null);
-
-        if (isOthersPost || isReplyOnOwnPost) {
-          const { error: missionError } = await supabase.rpc('increment_mission_progress', { 
-            u_id: current_user_id, 
-            m_key: 'daily_comments', 
-            t_goal: 3, 
-            target_post_id: post_id 
-          });
-
-          if (!missionError) {
-            const { data: newMissionData } = await supabase
-              .from('mission_progress')
-              .select('current_progress')
-              .eq('user_id', user.id)
-              .eq('mission_key', 'daily_comments')
-              .eq('day_date', today)
-              .single();
-
-            const newProgress = newMissionData?.current_progress || oldProgress;
-
-            if (newProgress > oldProgress) {
-              if (newProgress >= 3) {
-                triggerToast("Mission Completed! 3 Positive Comments done.", "mission");
-              } else {
-                triggerToast(`3 Positive Comments: Progress ${newProgress}/3`, "mission");
-              }
+            if (!countError && currentCount < 3) {
+                // 2. Limit not reached: Award the point
+                const { error: logError } = await supabase.from('spark_log').insert({
+                    spark_id: activeSpark.id,
+                    target_id: post_id,
+                    recipient_id: user.id,
+                    reward_type: 'comment_reward',
+                    amount_granted: 1
+                });
+                
+                if (!logError) {
+                    triggerToast(`Sparked post! +1 KP earned (${currentCount + 1}/3 bonuses).`, "mission");
+                }
             } else {
-              if (oldProgress >= 3) {
-                triggerToast("Comment published.", "success");
-              } else {
-                triggerToast("Comment published. Tip: Comment on different posts for progress!", "mission");
-              }
+                // 3. Limit reached
+                triggerToast("You've earned the maximum bonus (3/3) for this sparked post.", "warning");
             }
-          } else {
-            triggerToast("Comment published, but sync failed.", "error");
-          }
-          
         } else {
-          if (oldProgress < 3) {
-            triggerToast("Comment published. Tip: Reply to peers for mission progress!", "mission");
-          } else {
-             triggerToast("Comment published.", "success");
-          }
+            // 4. Toxic comment on a Sparked post
+            triggerToast("Kindness matters! No KP awarded for cyberbullying comments.", "error");
         }
-      } else {
-        // High toxicity but somehow bypassed the shield (e.g. no shield active)
-        if (oldProgress < 3) {
-           triggerToast("Comment published. No mission progress for flagged content.", "warning");
+    }
+    // C. MISSION LOGIC (Only if Safe + NOT Shielded + NOT Sparked + NOT Own Post)
+    else if (topResult.score < 0.3) {
+        const isOthersPost = postData.author_id !== user.id;
+        const isReplyOnOwnPost = (postData.author_id === user.id) && (parent_comment_id !== null);
+
+        // ONLY proceed if it's a "normal" interaction (not Sparked)
+        if ((isOthersPost || isReplyOnOwnPost) && !activeSpark) {
+            const today = new Date().toISOString().split('T')[0];
+            
+            let oldProgress = 0;
+            const { data: oldMissionData } = await supabase
+                .from('mission_progress')
+                .select('current_progress')
+                .eq('user_id', user.id)
+                .eq('mission_key', 'daily_comments')
+                .eq('day_date', today)
+                .single();
+            
+            if (oldMissionData) oldProgress = oldMissionData.current_progress;
+
+            const { error: missionError } = await supabase.rpc('increment_mission_progress', { 
+                u_id: user.id, m_key: 'daily_comments', t_goal: 3, target_post_id: post_id 
+            });
+
+            if (!missionError) {
+                const { data: newMissionData } = await supabase
+                    .from('mission_progress')
+                    .select('current_progress')
+                    .eq('user_id', user.id)
+                    .eq('mission_key', 'daily_comments')
+                    .eq('day_date', today)
+                    .single();
+
+                const newProgress = newMissionData?.current_progress || oldProgress;
+
+                if (newProgress > oldProgress) {
+                    triggerToast(newProgress >= 3 ? "Mission Completed! 3 Positive Comments done." : `3 Positive Comments: Progress ${newProgress}/3`, "mission");
+                } else {
+                    triggerToast(oldProgress >= 3 ? "Comment published." : "Comment published. Tip: Comment on different posts for progress!", "mission");
+                }
+            } else {
+                triggerToast("Comment published.", "success");
+            }
         } else {
-           triggerToast("Comment published.", "success");
+            triggerToast("Comment published.", "success");
         }
-      }
+    } 
+    // D. TOXIC BUT NOT SHIELDED (Fallback)
+    else {
+        triggerToast("Comment published.", "success");
     }
 
     // 4. CLEANUP & REFRESH
