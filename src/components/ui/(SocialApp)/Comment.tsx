@@ -291,8 +291,35 @@ export default function CommentDrawer({
       return;
     } 
 
-    // 2. CHECK SHIELD STATUS AND TRIGGER TOASTS
-    if (commentStatus === 'shielded') {
+    // 2. SPARK REWARD LOGIC (Independent of Shield)
+    // Only reward if the comment is considered 'Neutral' (Safe)
+    if (topResult.score < 0.3) {
+      const { data: activeSpark } = await supabase
+        .from('sparks')
+        .select('id')
+        .eq('post_id', post_id)
+        .gt('expires_at', new Date().toISOString())
+        .single();
+
+      if (activeSpark) {
+        const { error: logError } = await supabase
+          .from('spark_log')
+          .insert({
+            spark_id: activeSpark.id,
+            target_id: post_id,
+            recipient_id: user.id,
+            reward_type: 'SPARK_COMMENT_BONUS',
+            amount_granted: 2
+          });
+        
+        if (!logError) {
+          triggerToast("Sparked post! +2 KP earned for your constructive comment.", "mission");
+        }
+      }
+    }
+
+    // 3. SHIELD LOGIC (Handled by your existing commentStatus check)
+    if (commentStatus === 'shielded' ) {
       // The Empathy Case: If the person commenting is the author of the post
       if (user.id === postData.author_id) {
         triggerToast("Comment hidden for toxicity. As the author, please keep this space safe.", "warning");

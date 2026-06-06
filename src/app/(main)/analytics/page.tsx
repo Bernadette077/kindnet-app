@@ -554,61 +554,6 @@ const currentKPIs = kpiData[activeTab as 'victim' | 'bully'];
                   </p>
                 </div>
               </section>
-
-              {/* 4. INTERACTION STATISTICS */}
-              {/* <section className="bg-[#121212]/80 mt-4 backdrop-blur-md border border-gray-800 rounded-2xl p-6">
-              <h3 className="text-sm font-bold mb-6">Interaction Quality</h3>
-                <div className="space-y-6">
-                  <ProgressBar 
-                    label="Supportive" 
-                    value={stats.comments > 0 ? Math.round((stats.supportive / stats.comments) * 100) : 0} 
-                    total={stats.supportive.toString()} 
-                    color="bg-green-500" 
-                  />
-                  <ProgressBar 
-                    label="Constructive" 
-                    value={stats.comments > 0 ? Math.round((stats.constructive / stats.comments) * 100) : 0} 
-                    total={stats.constructive.toString()} 
-                    color="bg-blue-500" 
-                  />
-                  <ProgressBar 
-                    label="Flagged Content" 
-                    value={stats.comments > 0 ? Math.round((stats.toxicCount / stats.comments) * 100) : 0} 
-                    total={stats.toxicCount.toString()} 
-                    color="bg-[#B620C4]" 
-                  />
-              </div>
-            </section>   */}
-
-            {/* <div className="sticky top-24 space-y-6">
-              <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-5 mt-4">
-                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-4">Sentiment Alerts</h4>
-                <div className="space-y-4">
-                  // Danger Alert appears only if toxicCount is high 
-                  {stats.toxicCount > 0 && (
-                    <AlertItem 
-                        title="High Toxicity Detected" 
-                        time="Recent" 
-                        desc={`${stats.toxicCount} recent comments were flagged by KindNet AI.`} 
-                        type="danger" 
-                    />
-                  )}
-                  <AlertItem 
-                    title="Positive Milestone" 
-                    time="Yesterday" 
-                    desc={`You've maintained a ${stats.safePercent}% safe score!`} 
-                    type="success" 
-                  />
-                </div>
-              </div>
-            </div> */}
-
-            {/* <div className="bg-[#121212]/80 backdrop-blur-md rounded-2xl border border-gray-800 p-4 mt-4">
-                <h4 className="text-[10px] font-bold text-gray-500 uppercase mb-3">Quick Actions</h4>
-                <button className="w-full flex items-center justify-between p-2 hover:bg-white/5 rounded-lg text-xs transition-colors">
-                  Generate Report <ArrowUpRight size={14} className="text-[#B620C4]"/>
-                </button>
-              </div> */}
           </aside>
 
           {/* MIDDLE COLUMN: ANALYTICS CARDS & CHARTS */}
