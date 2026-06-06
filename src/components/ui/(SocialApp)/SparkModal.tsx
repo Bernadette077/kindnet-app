@@ -63,15 +63,15 @@ export default function SparkModal({ isOpen, onClose, onConfirm, cost, currentBa
                   <div className="p-2 bg-green-500/10 rounded-lg"><TrendingUp size={16} className="text-green-500" /></div>
                   <div>
                     <p className="text-[11px] font-bold text-white uppercase tracking-wider">Amplify Kindness Points</p>
-                    <p className="text-[10px] text-gray-500 mt-0.5">The user will earn 2KP points for liking a Spark Post</p>
+                    <p className="text-[10px] text-gray-500 mt-0.5">The user will earn +2KP points for liking a Spark Post</p>
                   </div>
                 </div>
                 
                 <div className="flex items-start gap-4">
                   <div className="p-2 bg-blue-500/10 rounded-lg"><Award size={16} className="text-blue-400" /></div>
                   <div>
-                    <p className="text-[11px] font-bold text-white uppercase tracking-wider">Earn Curator Rewards</p>
-                    <p className="text-[10px] text-gray-500 mt-0.5">Receive a fee in KP as the community engages with this post.</p>
+                    <p className="text-[11px] font-bold text-white uppercase tracking-wider">Earn Sparker Rewards</p>
+                    <p className="text-[10px] text-gray-500 mt-0.5">Sparker receive +1KP as the community engages with this post.</p>
                   </div>
                 </div>
               </div>

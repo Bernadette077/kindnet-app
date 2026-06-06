@@ -141,10 +141,22 @@ export async function GET(req: NextRequest) {
       const vToxic = vData.filter(c => isMatch(c) && Number(c.toxicity_score) >= 0.31).length;
       const vSafe = vData.filter(c => isMatch(c) && Number(c.toxicity_score) <= 0.30).length;
 
-      let formattedLabel = d.toLocaleDateString('en-GB', { 
-        month: 'short', 
-        year: (period === 'ALL' || period === '1Y') ? '2-digit' : undefined 
-      });
+      let options: Intl.DateTimeFormatOptions = { month: 'short' };
+
+      // Replace your inside-loop formatting logic with this:
+let formattedLabel = "";
+
+// Match the 'Current' ID exactly as it is defined in your frontend dropdown
+if (period === '7D' || period === '1M' || period === 'Current') {
+  formattedLabel = `${d.getDate()} ${d.toLocaleDateString('en-GB', { month: 'short' })}`;
+} 
+else if (period === 'ALL' || period === '1Y') {
+  formattedLabel = `${d.toLocaleDateString('en-GB', { month: 'short' })} ${d.getFullYear()}`;
+}
+else {
+  // Catch-all for any other cases
+  formattedLabel = `${d.getDate()} ${d.toLocaleDateString('en-GB', { month: 'short' })}`;
+}
 
       bullyLineData.push({ date: formattedLabel, toxic: bToxic, safe: bSafe });
       victimLineData.push({ date: formattedLabel, toxic: vToxic, safe: vSafe });

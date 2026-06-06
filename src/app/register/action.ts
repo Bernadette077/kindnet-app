@@ -93,11 +93,21 @@ export async function register(prevState: any, formData: FormData) {
     return { success: false, error: "Selected handle is unavailable.", invalidFields, errorMessages }
   }
 
-  // 6. Complete primary Supabase authentication workflow
+  // 6. Complete primary Supabase authentication
   const { data: authData, error: authError } = await supabase.auth.signUp({
     email,
     password,
-  })
+    options: {
+      data: {
+        firstName, // Passed as metadata
+        lastName,
+        account_tag: cleanedTag,
+        dob_day: parseInt(day),
+        dob_month: month,
+        dob_year: parseInt(year),
+      }
+    }
+  });
 
   // UPDATED: Intercept Supabase's specific duplicate email error to highlight the box red
   if (authError) {
@@ -110,26 +120,26 @@ export async function register(prevState: any, formData: FormData) {
   }
 
   // 7. Write transactional identifiers into descriptive 'profiles' database table rows
-  if (authData.user) {
-    const { error: profileError } = await supabase
-      .from('profiles')
-      .insert([
-        {
-          id: authData.user.id,
-          first_name: firstName,
-          last_name: lastName,
-          account_tag: cleanedTag,
-          dob_day: parseInt(day),
-          dob_month: month,
-          dob_year: parseInt(year),
-        },
-      ])
+  // if (authData.user) {
+  //   const { error: profileError } = await supabase
+  //     .from('profiles')
+  //     .insert([
+  //       {
+  //         id: authData.user.id,
+  //         first_name: firstName,
+  //         last_name: lastName,
+  //         account_tag: cleanedTag,
+  //         dob_day: parseInt(day),
+  //         dob_month: month,
+  //         dob_year: parseInt(year),
+  //       },
+  //     ])
 
-    if (profileError) {
-      console.error("Supabase Profile write exception:", profileError)
-      return { success: false, error: "Auth registered cleanly, but profile document serialization timed out." }
-    }
-  }
+  //   if (profileError) {
+  //     console.error("Supabase Profile write exception:", profileError)
+  //     return { success: false, error: "Auth registered cleanly, but profile document serialization timed out." }
+  //   }
+  // }
 
   await supabase.auth.signOut()
 

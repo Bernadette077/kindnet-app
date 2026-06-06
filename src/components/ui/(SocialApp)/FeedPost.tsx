@@ -468,6 +468,7 @@ export default function FeedPost({
       }
 
         // --- 5. SPARK LIKE LOGIC (Kept as is) ---
+        // 5. COMBINED SPARK LIKE LOGIC
         const { data: spark } = await supabase
           .from('sparks')
           .select('id, user_id')
@@ -476,31 +477,41 @@ export default function FeedPost({
           .maybeSingle();
 
         if (spark) {
-          const currentAuthorId = authorId; 
+          const currentAuthorId = authorId;
           const isSelfLike = (user.id === currentAuthorId || user.id === spark.user_id);
-          
+
           if (!isSelfLike && currentAuthorId) {
             
-            // A. REWARD THE LIKER (2KP)
-            const { count: likerRewardCount } = await supabase
+            // CHECK: Has this user ALREADY been rewarded for this specific Spark?
+            const { count: previousRewardCount } = await supabase
               .from('spark_log')
               .select('id', { count: 'exact', head: true })
               .eq('spark_id', spark.id)
               .eq('recipient_id', user.id)
               .eq('reward_type', 'spark_like_reward');
 
-            if ((likerRewardCount || 0) === 0) {
-              const { error: rpcError } = await supabase.rpc('reward_spark_like', {
+            // ONLY give points if the count is 0
+            if ((previousRewardCount || 0) === 0) {
+              const { data: rpcResult, error: rpcError } = await supabase.rpc('reward_spark_like', {
                 p_user_id: user.id,
                 p_spark_id: spark.id,
                 p_post_id: post_id
               });
 
-              if (!rpcError) {
-                setUserKP(prev => prev + 2);
-                triggerToast("✨ You earned 2KP for liking this Spark post!", "success");
+              if (rpcError) {
+                console.error("RPC Error:", rpcError);
+              } else if (rpcResult && rpcResult.length > 0) {
+                const { success, message } = rpcResult[0];
+
+                if (success) {
+                  // Reward granted!
+                  setUserKP(prev => prev + 2);
+                  triggerToast("✨ You earned 2KP for liking this Spark post!", "success");
+                } else if (message === 'Already claimed') {
+                  // This is the "else" message for when they hit the limit
+                  triggerToast("You've already claimed the reward for this Spark! 🌟", "warning");
+                }
               }
-            }
 
             // B. REWARD THE AUTHOR (Existing Milestone Logic)
             const { count: authorBonusCount } = await supabase
@@ -524,14 +535,15 @@ export default function FeedPost({
                 .eq('id', currentAuthorId)
                 .maybeSingle();
                 
-              triggerToast(`✨ Your like helped @${authorProfile?.account_tag || "the author"} earn a kindness point!`, "success");
-            } else {
-              triggerToast("Daily KP cap reached for this post! 🌟", "warning"); 
+              // triggerToast(`✨ Your like helped @${authorProfile?.account_tag || "the author"} earn a kindness point!`, "success");
+            // } else {
+            //   triggerToast("Daily KP cap reached for this post! 🌟", "warning"); 
             }
           }
         }
       }
     }
+  }
   };
 
   const handleSaveEdit = async () => {

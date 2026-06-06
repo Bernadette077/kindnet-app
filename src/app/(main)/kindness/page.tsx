@@ -95,7 +95,7 @@ export default function ReimaginedKindnessPage() {
         { role: "The Protector", reward: "Earns a large KP bonus for proactively maintaining a safe community space." },
         { role: "The Community", reward: "Enjoys a welcoming environment free from harmful disruptions." }
       ],
-      cost: 20,
+      cost: 5,
       buttonText: "Activate Now",
       link: "/feeds"
     }
@@ -497,14 +497,14 @@ export default function ReimaginedKindnessPage() {
                 /* --- MISSIONS VIEW --- */
                 <section className="space-y-4 animate-in fade-in slide-in-from-bottom-4">
                   <div className="flex items-center justify-between px-2 mb-2">
-                    <h3 className="text-[10px] font-black tracking-[0.2em] text-gray-300 uppercase">Daily Challenges</h3>
+                    <h3 className="text-[10px] font-black tracking-[0.2em] text-gray-300 uppercase">Daily Mission</h3>
                     <span className="text-[10px] font-bold text-gray-600">Refreshes in 14h</span>
                   </div>
 
                   <div className="space-y-3">
                     <MissionCard
                       icon={<Heart size={18} className="text-pink-500" />}
-                      title="Like 3 different Friend's Posts"
+                      title="Like 3 Friend's Posts"
                       desc="Spread some love! Like posts in your feed today to acknowledge others."
                       progress={getProgress('daily_likes')}
                       total={getTarget('daily_likes')}
@@ -524,7 +524,7 @@ export default function ReimaginedKindnessPage() {
                       isComplete={checkStatus('daily_comments', getTarget('daily_comments'))}
                     />
 
-                    <MissionCard
+                    {/* <MissionCard
                       icon={<PenTool size={18} className="text-purple-400" />}
                       title="Write 1 Kind Post"
                       desc="Share a post about a kind event that happened in your life today."
@@ -544,7 +544,7 @@ export default function ReimaginedKindnessPage() {
                       reward={getReward('daily_status')}
                       link="/profile"
                       isComplete={checkStatus('daily_status', getTarget('daily_status'))}
-                    />
+                    /> */}
 
                     <MissionCard
                       icon={<Zap size={18} className="text-teal-400" />}
@@ -768,7 +768,7 @@ export default function ReimaginedKindnessPage() {
               </div> */}
 
               {/* TOP SPARKED POSTS DYNAMIC LIST */}
-              <section className="bg-[#1a1a1a] backdrop-blur-md border border-gray-600 rounded-2xl p-5 shadow-xl">
+              {/* <section className="bg-[#1a1a1a] backdrop-blur-md border border-gray-600 rounded-2xl p-5 shadow-xl">
                 <div className="flex justify-between items-center mb-4">
                   <h3 className="text-[11px] font-black uppercase tracking-widest text-white">
                     Top Sparked Posts
@@ -835,16 +835,10 @@ export default function ReimaginedKindnessPage() {
                         <p className="text-xs font-bold text-gray-400 mb-1">No Sparks Yet</p>
                         <p className="text-[10px] text-gray-600 leading-relaxed">Share kindness with the community to earn your first spark!</p>
                       </div>
-                      {/* <button 
-                        onClick={() => router.push('/create-post')}
-                        className="mt-1 px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg text-[9px] font-black uppercase tracking-widest text-white transition-colors border border-white/10"
-                      >
-                        Create Post
-                      </button> */}
                     </div>
                   )}
                 </div>
-              </section>
+              </section> */}
             </div>
           </aside>
         </div>
