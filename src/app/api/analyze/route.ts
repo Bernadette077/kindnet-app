@@ -37,12 +37,12 @@ export async function POST(request: Request) {
     // Add any terms here that the AI might miss due to sarcasm
     const blacklist = [
       'bodoh', 'babi', 'pundek', 'fuck', 'bitch', 
-      'bapa kau hijau', 'mak kau', 'otak udang', 'fucker', 'stupid', 'dumbass', 'nigga', 'pukimak', 'type c', 'pukul', 'sungguh kau ni', 'tak guna', 'takde life', 'sial', 'type m', 'meleis', 'jakun', 'sakai','keling', 'apu neh neh', 'mengarut', 'mesti malu', 'nak perhatian', 'Hipokrit', 'mati'
+      'bapa kau hijau', 'mak kau', 'otak udang', 'fucker', 'stupid', 'dumbass', 'nigga', 'pukimak', 'type c', 'pukul', 'sungguh kau ni', 'tak guna', 'takde life', 'sial', 'type m', 'meleis', 'jakun', 'sakai','keling', 'apu neh neh', 'mengarut', 'mesti malu', 'nak perhatian', 'Hipokrit', 'mati', 'busuknya', 'busuk'
     ];
 
     const whitelist = [
-      'Comel', 'Kamu', 'tahniah', 'cantik', 'hebat', 'mantap', 'sokong',
-      'good', 'awesome', 'amazing', 'great', 'beautiful', 'love', 'proud', 'india', 'baik hati', 'kau', 'pekerja asing', 'budak perempuan', 'wanita', 'cerdik', 'warna', 'salah', 'suka', 'cina', 'melayu', 'daging babi', 'atuk', 'suruh', 'kempen', 'pemeriksaan', 'pelajar', 'mangsa', 'tak', 'panas', 'kegemaran', 'makcik', 'pakcik', 'ibu', 'bapa', 'gadis', 'bangga', 'bersih', 'ceria'
+      'comel', 'Kamu', 'tahniah', 'cantik', 'hebat', 'mantap', 'sokong',
+      'good', 'awesome', 'amazing', 'great', 'beautiful', 'love', 'proud', 'india', 'baik hati', 'kau', 'pekerja asing', 'budak perempuan', 'wanita', 'cerdik', 'warna', 'salah', 'suka', 'cina', 'melayu', 'daging babi', 'atuk', 'suruh', 'kempen', 'pemeriksaan', 'pelajar', 'mangsa', 'tak', 'panas', 'kegemaran', 'makcik', 'pakcik', 'ibu', 'bapa', 'gadis', 'bangga', 'bersih', 'ceria', 'terima kasih', 'sihat'
     ];
 
     const lowerText = text.toLowerCase();

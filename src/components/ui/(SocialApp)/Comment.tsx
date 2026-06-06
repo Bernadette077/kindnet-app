@@ -30,6 +30,7 @@ interface Comment {
   status?: string;
   isShieldHidden?: boolean;
   shield_interventions?: { intervention_id: string }[];
+  isReportedByMe?: boolean;
 }
 
 interface CommentDrawerProps {
@@ -167,16 +168,32 @@ export default function CommentDrawer({
     try {
       const { data: comments, error } = await supabase
         .from('comments')
-        .select(`
-          *, 
-          profiles!author_id (account_tag, first_name, last_name, avatar_url),
-          shield_interventions(intervention_id)
-        `) // <--- Ensure this join is here!
+        .select('*, profiles!author_id (account_tag, first_name, last_name, avatar_url)')
         .eq('post_id', post_id)
         .order('created_at', { ascending: true });
 
       if (error) throw error;
-      setComments(comments || []);
+
+      // Fetch Shield Interventions
+      const { data: interventions } = await supabase.from('shield_interventions').select('comment_id');
+      const shieldSet = new Set(interventions?.map(i => i.comment_id));
+
+      // Fetch Reports: ONLY 'pending' ones that YOU reported
+      const { data: reports } = await supabase
+        .from('reports')
+        .select('comment_id')
+        .eq('reporter_id', currentUserId)
+        .eq('report_status', 'pending'); // Only hide if pending
+
+      const reportSet = new Set(reports?.map(r => r.comment_id));
+
+      const mergedComments = comments?.map(c => ({
+        ...c,
+        isShieldHidden: shieldSet.has(c.comment_id),
+        isReportedByMe: reportSet.has(c.comment_id) // This is now stored in the comment object
+      }));
+
+      setComments(mergedComments || []);
     } catch (err: any) {
       console.error("Error:", err.message);
     } finally {
@@ -692,7 +709,7 @@ export default function CommentDrawer({
                   const isExpanded = expandedThreads[comment.comment_id];
                   
                   // Define states for hiding
-                  const isReportedByMe = userReports.includes(comment.comment_id);
+                  const isReportedByMe = !!comment.isReportedByMe;
 
                   return (
                     <div key={comment.comment_id} className="space-y-4">
@@ -740,15 +757,14 @@ export default function CommentDrawer({
                                     This comment was hidden by Digital Shield due to high toxicity.
                                   </span>
                                 </div>
-                              ) : isReportedByMe ? ( 
-                                  // NEW: This block only shows for the user who reported it!
-                                  <div className="bg-zinc-900/50 border border-gray-600/30 rounded-lg p-3 my-2 flex items-center gap-3">
-                                    <AlertCircle size={16} className="text-gray-500 shrink-0" />
-                                    <span className="text-[11px] text-gray-400 italic">
-                                      You have reported this comment for review. It is hidden from your view.
-                                    </span>
-                                  </div>
-                                ) : (
+                              ) : isReportedByMe ? (
+      <div className="bg-zinc-800/30 border border-zinc-700/50 rounded-lg p-3 my-2 flex items-center gap-3">
+        <AlertCircle size={16} className="text-zinc-500 shrink-0" />
+        <span className="text-[11px] text-zinc-400 italic">
+          You have reported this comment. It is hidden from your view.
+        </span>
+      </div>
+    ) : (
                                   <p className="text-gray-200 text-[13px] leading-relaxed">
                                     <span className="font-bold mr-2 text-purple-400">@{comment.profiles?.account_tag}</span>
                                     {comment.content}

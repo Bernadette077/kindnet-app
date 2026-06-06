@@ -73,29 +73,38 @@ export default function ReimaginedKindnessPage() {
         "The post is instantly highlighted with a glowing visual effect to signify that it is activated."
       ],
       benefits: [
-        { role: "The Author", reward: "Earns 1 KP per new like (max 5 KP)." },
-        { role: "The Sparker", reward: "Earns 1 KP when the post reaches 5 likes." },
-        { role: "Commenters", reward: "Earns 1 KP per positive comment (max 2 KP)." }
+        { role: "The Author", reward: "Earns 1 KP per new like (max 3 likes)." },
+        { role: "The Sparker", reward: "Earns 1KP for each new like (max 5 likes)" },
+        { role: "Commenters", reward: "Earns 1 KP per positive comment (max 3 comments)." }
       ],
-      cost: 5,
+      cost: 2,
       buttonText: "Activate Now",
       link: "/feeds"
     },
     shield: {
       title: "DIGITAL SHIELD",
       icon: <ShieldCheck size={18} className="text-[#B620C4]" />, // Matches title color
-      purpose: "Deploy an active filter on a specific thread to proactively block harmful or toxic language.",
+      purpose: "Deploy an active filter on a specific thread to proactively block harmful or toxic  malay language.",
       howItWorks: [
         "Select a post that is receiving or is vulnerable to toxic comments.",
-        "Activate the Digital Shield for that specific thread.",
-        "An enhanced NLP moderation layer automatically hides toxicity for 24 hours."
+        "Activate the Digital Shield for that specific post.",
+        "When activated, the digital shield automatically hides any toxic or cyberbullying comments."
       ],
       benefits: [
-        { role: "The Author", reward: "Protected from viewing cyberbullying and toxic remarks on their content." },
-        { role: "The Protector", reward: "Earns a large KP bonus for proactively maintaining a safe community space." },
-        { role: "The Community", reward: "Enjoys a welcoming environment free from harmful disruptions." }
-      ],
-      cost: 5,
+      { 
+        role: "Instant Community Shielding", 
+        reward: "Detected cyberbullying comments are instantly hidden from related viewers the moment it is posted." 
+      },
+      { 
+        role: "Active Deterrence", 
+        reward: "Users who post harmful content are automatically penalized with a deduction of 2KP points." 
+      },
+      { 
+        role: "Private Transparency", 
+        reward: "Bullying comments remain visible only to the original comment author who wrote it, but hidden from post author and other commenters." 
+      }
+    ],
+      cost: 2,
       buttonText: "Activate Now",
       link: "/feeds"
     }
@@ -450,7 +459,7 @@ export default function ReimaginedKindnessPage() {
 
                 <div className="flex-1 max-w-sm">
                   <div className="flex justify-between items-center mb-2">
-                    <h3 className="text-[10px] font-black uppercase tracking-widest text-gray-300">Weekly Streak</h3>
+                    <h3 className="text-[10px] font-black uppercase tracking-widest text-gray-300">Daily Streak</h3>
                     <span className="text-[10px] text-[#B620C4] font-bold">{kindnessData?.current_streak || 0} Days</span>
                   </div>
                   <div className="flex justify-between gap-1.5">
@@ -741,14 +750,14 @@ export default function ReimaginedKindnessPage() {
                   <DetailBox 
                     icon={<Sparkles size={18} className="text-teal-300" />}
                     title="Kindness Spark" 
-                    cost="5"
+                    cost="2"
                     desc="Highlight someone's post to show they are appreciated."
                     onClick={() => setActiveActionModal('spark')} // <-- Added onClick
                   />
                   <DetailBox 
                     icon={<ShieldCheck size={18} className="text-[#B620C4]" />}
                     title="Digital Shield" 
-                    cost="20"
+                    cost="2"
                     desc="Block toxic language on a thread for 24 hours."
                     onClick={() => setActiveActionModal('shield')} // <-- Added onClick
                   />

@@ -242,7 +242,7 @@ export default function FeedPost({
   }, [post_id, isShieldModalOpen]);
 
     // 2. Updated handleSpark function with real logic
-    const SPARK_COST = 0;
+    const SPARK_COST = 2;
 
     const handleSpark = async () => {
       try {
@@ -321,7 +321,7 @@ export default function FeedPost({
 
     //SHIELD LOGIC
 
-    const SHIELD_COST = 5;
+    const SHIELD_COST = 2;
 
     const handleActivateShield = async () => {
       try {
