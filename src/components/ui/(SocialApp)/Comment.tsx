@@ -28,6 +28,8 @@ interface Comment {
   };
   is_hidden?: boolean; // Add this line!
   status?: string;
+  isShieldHidden?: boolean;
+  shield_interventions?: { intervention_id: string }[];
 }
 
 interface CommentDrawerProps {
@@ -163,28 +165,23 @@ export default function CommentDrawer({
   const fetchComments = async (isSilent = false) => {
     if (!isSilent) setIsLoading(true);
     try {
-      const { data, error } = await supabase
+      const { data: comments, error } = await supabase
         .from('comments')
-        // Added is_hidden explicitly to the select string
         .select(`
           *, 
-          is_hidden,
-          status, 
-          profiles!author_id (account_tag, first_name, last_name, avatar_url)
-        `)
+          profiles!author_id (account_tag, first_name, last_name, avatar_url),
+          shield_interventions(intervention_id)
+        `) // <--- Ensure this join is here!
         .eq('post_id', post_id)
         .order('created_at', { ascending: true });
-        
+
       if (error) throw error;
-
-      console.log("Supabase data sample:", data?.[0]);
-
-      setComments(data || []);
+      setComments(comments || []);
     } catch (err: any) {
       console.error("Error:", err.message);
     } finally {
       if (!isSilent) setIsLoading(false);
-    } 
+    }
   };
 
   const fetchPostDetails = async () => {
@@ -288,6 +285,19 @@ export default function CommentDrawer({
       setIsLoading(false);
       return;
     } 
+
+    if (topResult.score >= 0.3) {
+        await supabase.from('shield_interventions').insert({
+            post_id: post_id,
+            comment_id: commentStatus, // The RPC should return the new comment ID
+            protector_id: postData.author_id,
+            bully_id: user.id,
+            points_awarded: -2
+        });
+        triggerToast("Comment hidden due to high toxicity.", "error");
+    } else {
+        triggerToast("Comment published successfully!", "success");
+    }
 
     // 2. CHECK FOR ACTIVE SPARK (Required for both Spark Reward and Mission exclusion)
     const { data: activeSpark } = await supabase
@@ -663,28 +673,26 @@ export default function CommentDrawer({
               comments
                 .filter(c => !c.parent_id) 
                 .filter(c => {
-                  // 1. Admin-hidden: Completely remove from UI for everyone
-                  if (c.status === 'admin_hidden') return false;
+                  // REMOVE THIS: if (c.status === 'admin_hidden') return false;
                   
-                  // 2. Shield-hidden: Keep in UI ONLY if it's the author
-                  // If it's normal (not hidden), keep it for everyone.
-                  return !c.is_hidden || c.author_id === currentUserId;
+                  // Now, both Shield-hidden and Admin-hidden comments will stay in the list
+                  // and be handled by the .map() logic below.
+                  return true; 
                 })
                 .map((comment) => {
 
                   // ADMIN HIDDEN
-                  const isAdminHidden = comment.status === 'admin_hidden' && comment.is_hidden === true;
+                  const isAdminHidden = comment.status === 'admin_hidden';
 
                   // SHIELD HIDDEN
+                  const isShieldHidden = comment.shield_interventions && comment.shield_interventions.length > 0;
                   const isAuthor = comment.author_id === currentUserId;
-                  const isShieldHidden = comment.status === 'shield_hidden' && comment.is_hidden === true;
 
                   const replies = comments.filter(r => r.parent_id === comment.comment_id);
                   const isExpanded = expandedThreads[comment.comment_id];
                   
                   // Define states for hiding
                   const isReportedByMe = userReports.includes(comment.comment_id);
-                  // const isAdminHidden = comment.is_hidden;
 
                   return (
                     <div key={comment.comment_id} className="space-y-4">
@@ -721,21 +729,24 @@ export default function CommentDrawer({
                             ) : (
                               <>
                                {isAdminHidden ? (
-                                  <div className="bg-zinc-900 border border-orange-500/20 rounded-lg p-3 my-2 flex items-center gap-3">
+                                  <div className="bg-orange-900/20 border border-orange-500/10 rounded-lg p-3 my-2 flex items-center gap-3">
                                     <AlertTriangle size={16} className="text-orange-500 shrink-0" />
-                                    <span className="text-[11px] text-gray-400 italic">This comment contains cyberbullying elements and is hidden by admin.</span>
+                                    <span className="text-[11px] text-gray-400 italic">This comment contains cyberbullying elements and is hidden by Admin.</span>
                                   </div>
-                                ) : (comment.status === 'shield_hidden' && comment.is_hidden && !isAuthor) ? (
-                                  <div className="bg-zinc-900 border border-orange-500/20 rounded-lg p-3 my-2 flex items-center gap-3">
-                                    <AlertTriangle size={16} className="text-orange-500 shrink-0" />
-                                    <span className="text-[11px] text-gray-400 italic">
-                                      This comment was hidden by Digital Shield due to high toxicity.
-                                    </span>
-                                  </div>
-                                ) :isReportedByMe ? (
-                                  <div className="bg-zinc-900/90 border border-white/5 rounded-lg p-3 my-2 flex items-center gap-3">
+                                ) : (isShieldHidden && !isAuthor) ? (
+                                <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-3 my-2 flex items-center gap-3">
+                                  <AlertTriangle size={16} className="text-blue-500 shrink-0" />
+                                  <span className="text-[11px] text-blue-200/70 italic">
+                                    This comment was hidden by Digital Shield due to high toxicity.
+                                  </span>
+                                </div>
+                              ) : isReportedByMe ? ( 
+                                  // NEW: This block only shows for the user who reported it!
+                                  <div className="bg-zinc-900/50 border border-gray-600/30 rounded-lg p-3 my-2 flex items-center gap-3">
                                     <AlertCircle size={16} className="text-gray-500 shrink-0" />
-                                    <span className="text-[11px] text-gray-500 italic">Comment has been reported for admin review.</span>
+                                    <span className="text-[11px] text-gray-400 italic">
+                                      You have reported this comment for review. It is hidden from your view.
+                                    </span>
                                   </div>
                                 ) : (
                                   <p className="text-gray-200 text-[13px] leading-relaxed">
@@ -779,10 +790,10 @@ export default function CommentDrawer({
                                   ) : (
                                     !userReports.includes(comment.comment_id) ? (
                                       <button 
-                                        className="w-full text-left px-4 py-2 text-[10px] text-gray-400 hover:bg-zinc-800 font-bold" 
+                                        className="w-full text-left px-3 py-2 text-[10px] text-gray-400 hover:bg-zinc-800 font-bold" 
                                         onClick={() => { setReportedCommentId(comment.comment_id); setIsReportModalOpen(true); setActiveMenuId(null); }}
                                       >
-                                        Flag Comment
+                                        Report Comment
                                       </button>
                                     ) : (
                                       <button 
