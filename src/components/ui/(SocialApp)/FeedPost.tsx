@@ -366,7 +366,7 @@ export default function FeedPost({
     if (!user) return alert("Please log in!");
 
     if (isLiked) {
-      // --- 1. UNLIKE LOGIC ---
+      // --- UNLIKE LOGIC ---
       const { error } = await supabase
         .from('likes')
         .delete()
@@ -376,174 +376,111 @@ export default function FeedPost({
       if (!error) {
         setLocalLikes(prev => Math.max(0, prev - 1));
         setIsLiked(false);
-
-        if (authorId !== user.id) {
+        // Only subtract mission if NOT a sparked post
+        if (authorId !== user.id && !isSparked) {
           await supabase.rpc('increment_mission_progress', { 
-              u_id: user.id, 
-              m_key: 'daily_likes', 
-              t_goal: -1, // Use -1 to subtract progress
-              target_post_id: post_id 
+              u_id: user.id, m_key: 'daily_likes', t_goal: -1, target_post_id: post_id 
           });
         }
-
-        await supabase
-          .from('notifications')
-          .delete()
-          .eq('user_id', authorId)
-          .eq('sender_id', user.id)
-          .eq('target_id', post_id)
-          .eq('type', 'like');
       }
     } else {
-      // --- 2. LIKE LOGIC ---
-      const { error } = await supabase
-        .from('likes')
-        .insert({ post_id, user_id: user.id });
+      // --- LIKE LOGIC ---
+      const { error } = await supabase.from('likes').insert({ post_id, user_id: user.id });
 
       if (!error) {
         setLocalLikes(prev => prev + 1);
         setIsLiked(true);
 
-        // --- 3. MISSION PROGRESS (New Smart Logic) ---
-        if (authorId !== user.id) {
-          const today = new Date().toISOString().split('T')[0];
-          
-          // A. Get old progress
-          const { data: oldData } = await supabase
-            .from('mission_progress')
-            .select('current_progress')
-            .eq('user_id', user.id)
-            .eq('mission_key', 'daily_likes')
-            .eq('day_date', today)
-            .single();
-          const oldProgress = oldData?.current_progress || 0;
+        // 1. SPARK LOGIC (Only runs if Sparked)
+        if (isSparked) {
+          const { data: spark } = await supabase
+              .from('sparks')
+              .select('id, user_id')
+              .eq('post_id', post_id)
+              .gt('expires_at', 'now()')
+              .maybeSingle();
 
-          // B. Increment
-          const { error: rpcError } = await supabase.rpc('increment_mission_progress', { 
-            u_id: user.id, 
-            m_key: 'daily_likes', 
-            t_goal: 3,
-            target_post_id: post_id 
-          });
+          // REMOVED: user.id !== authorId
+          // Now both the Sparker and the Author are eligible for the +2KP reward
+          if (spark) {
+              
+              // CHECK: Has the user already earned the reward for THIS spark?
+              const { count: alreadyEarned } = await supabase
+                  .from('spark_log')
+                  .select('id', { count: 'exact', head: true })
+                  .eq('spark_id', spark.id)
+                  .eq('recipient_id', user.id)
+                  .eq('reward_type', 'spark_like_reward');
 
-          // C. Get new progress and Toast
-          if (!rpcError) {
-            const { data: newData } = await supabase
-              .from('mission_progress')
-              .select('current_progress')
-              .eq('user_id', user.id)
-              .eq('mission_key', 'daily_likes')
-              .eq('day_date', today)
-              .single();
-            
-            const newProgress = newData?.current_progress || oldProgress;
-            if (newProgress > oldProgress) {
-              triggerToast(newProgress >= 3 
-                ? "Mission Completed! 3 Likes done." 
-                : `3 Likes: Progress ${newProgress}/3`, "mission");
-            }
+              if ((alreadyEarned || 0) === 0) {
+                  // A. User (Liker/Author/Sparker): +2KP
+                  const { data: rpcResult } = await supabase.rpc('reward_spark_like', {
+                      p_user_id: user.id, p_spark_id: spark.id, p_post_id: post_id
+                  });
+
+                  if (rpcResult?.[0]?.success) {
+                      triggerToast("✨ +2KP for liking this Spark post!", "success");
+
+                      // B. Author Bonus (Limit 3)
+                      // Note: If the Author likes their own post, they still get this!
+                      const { count: authorCount } = await supabase
+                          .from('spark_log')
+                          .select('id', { count: 'exact', head: true })
+                          .eq('target_id', post_id)
+                          .eq('reward_type', 'author_like_bonus');
+                      
+                      if ((authorCount || 0) < 3) {
+                          await supabase.from('spark_log').insert({
+                              target_id: post_id, recipient_id: authorId, reward_type: 'author_like_bonus', amount_granted: 1
+                          });
+                      }
+
+                      // C. Sparker Bonus (Limit 5)
+                      const { count: sparkerCount } = await supabase
+                          .from('spark_log')
+                          .select('id', { count: 'exact', head: true })
+                          .eq('spark_id', spark.id)
+                          .eq('reward_type', 'sparker_like_bonus');
+                      
+                      if ((sparkerCount || 0) < 5) {
+                          await supabase.from('spark_log').insert({
+                              spark_id: spark.id, recipient_id: spark.user_id, reward_type: 'sparker_like_bonus', amount_granted: 1
+                          });
+                      }
+                  }
+              } else {
+                  triggerToast("You've already claimed the reward for liking this Spark Post! 🌟", "warning");
+              }
           }
+      }
+        // 2. MISSION LOGIC (Only runs if NOT Sparked)
+        else if (authorId !== user.id) {
+            const today = new Date().toISOString().split('T')[0];
+            const { data: oldData } = await supabase.from('mission_progress').select('current_progress').eq('user_id', user.id).eq('mission_key', 'daily_likes').eq('day_date', today).single();
+            const oldProgress = oldData?.current_progress || 0;
+
+            const { error: rpcError } = await supabase.rpc('increment_mission_progress', { 
+                u_id: user.id, m_key: 'daily_likes', t_goal: 3, target_post_id: post_id 
+            });
+
+            if (!rpcError) {
+                const { data: newData } = await supabase.from('mission_progress').select('current_progress').eq('user_id', user.id).eq('mission_key', 'daily_likes').eq('day_date', today).single();
+                const newProgress = newData?.current_progress || oldProgress;
+                if (newProgress > oldProgress) {
+                    triggerToast(newProgress >= 3 ? "Mission Completed! 3 Likes done." : `3 Likes: Progress ${newProgress}/3`, "mission");
+                }
+            }
         }
 
-        // --- 4. NOTIFICATION LOGIC ---
+        // 3. NOTIFICATION (Always happens)
         if (authorId && authorId !== user.id) {
-        // 1. DELETE any previous notification for this specific like
-        await supabase
-          .from('notifications')
-          .delete()
-          .eq('user_id', authorId)
-          .eq('sender_id', user.id)
-          .eq('target_id', post_id)
-          .eq('type', 'like');
-
-        // 2. INSERT the new, fresh notification
-        await supabase.from('notifications').insert({
-          user_id: authorId,
-          sender_id: user.id,
-          type: 'like',
-          message: 'liked your post.',
-          target_id: post_id,
-          metadata: { thumb: imagePreview }
-        });
-      }
-
-        // --- 5. SPARK LIKE LOGIC (Kept as is) ---
-        // 5. COMBINED SPARK LIKE LOGIC
-        const { data: spark } = await supabase
-          .from('sparks')
-          .select('id, user_id')
-          .eq('post_id', post_id)
-          .gt('expires_at', 'now()')
-          .maybeSingle();
-
-        if (spark) {
-          const currentAuthorId = authorId;
-          const isSelfLike = (user.id === currentAuthorId || user.id === spark.user_id);
-
-          if (!isSelfLike && currentAuthorId) {
-            
-            // CHECK: Has this user ALREADY been rewarded for this specific Spark?
-            const { count: previousRewardCount } = await supabase
-              .from('spark_log')
-              .select('id', { count: 'exact', head: true })
-              .eq('spark_id', spark.id)
-              .eq('recipient_id', user.id)
-              .eq('reward_type', 'spark_like_reward');
-
-            // ONLY give points if the count is 0
-            if ((previousRewardCount || 0) === 0) {
-              const { data: rpcResult, error: rpcError } = await supabase.rpc('reward_spark_like', {
-                p_user_id: user.id,
-                p_spark_id: spark.id,
-                p_post_id: post_id
-              });
-
-              if (rpcError) {
-                console.error("RPC Error:", rpcError);
-              } else if (rpcResult && rpcResult.length > 0) {
-                const { success, message } = rpcResult[0];
-
-                if (success) {
-                  // Reward granted!
-                  setUserKP(prev => prev + 2);
-                  triggerToast("✨ You earned 2KP for liking this Spark post!", "success");
-                } else if (message === 'Already claimed') {
-                  // This is the "else" message for when they hit the limit
-                  triggerToast("You've already claimed the reward for this Spark! 🌟", "warning");
-                }
-              }
-
-            // B. REWARD THE AUTHOR (Existing Milestone Logic)
-            const { count: authorBonusCount } = await supabase
-              .from('spark_log')
-              .select('id', { count: 'exact', head: true })
-              .eq('spark_id', spark.id)
-              .eq('reward_type', 'liker_check');
-
-            if ((authorBonusCount || 0) < 5) {
-              await supabase.from('spark_log').insert({
-                spark_id: spark.id, 
-                target_id: post_id, 
-                recipient_id: user.id,
-                reward_type: 'liker_check', 
-                amount_granted: 0
-              });
-              
-              const { data: authorProfile } = await supabase
-                .from('profiles')
-                .select('account_tag')
-                .eq('id', currentAuthorId)
-                .maybeSingle();
-                
-              // triggerToast(`✨ Your like helped @${authorProfile?.account_tag || "the author"} earn a kindness point!`, "success");
-            // } else {
-            //   triggerToast("Daily KP cap reached for this post! 🌟", "warning"); 
-            }
-          }
+            await supabase.from('notifications').delete().eq('user_id', authorId).eq('sender_id', user.id).eq('target_id', post_id).eq('type', 'like');
+            await supabase.from('notifications').insert({
+                user_id: authorId, sender_id: user.id, type: 'like', message: 'liked your post.', target_id: post_id, metadata: { thumb: imagePreview }
+            });
         }
       }
     }
-  }
   };
 
   const handleSaveEdit = async () => {
