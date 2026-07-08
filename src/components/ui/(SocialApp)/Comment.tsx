@@ -690,10 +690,6 @@ export default function CommentDrawer({
               comments
                 .filter(c => !c.parent_id) 
                 .filter(c => {
-                  // REMOVE THIS: if (c.status === 'admin_hidden') return false;
-                  
-                  // Now, both Shield-hidden and Admin-hidden comments will stay in the list
-                  // and be handled by the .map() logic below.
                   return true; 
                 })
                 .map((comment) => {
