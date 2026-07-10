@@ -1,36 +1,87 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# KindNet Cyberbullying Detection System - Developer Handoff
 
-## Getting Started
+This repository contains web-based malay cyberbullying detection system for FYP deployment. The application has a FastAPI backend, a Next.js frontend, and a PostgreSQL database.
 
-First, run the development server:
+## Project Structure
+This project is organized into a frontend (Next.js) and a backend (FastAPI) architecture
 
-```bash
+kindnet-app/
+├── kindnet-backend/         # FastAPI backend
+│   ├── venv/                # Python virtual environment
+│   └── main.py              # API entry point & model initialization
+├── src/                     # Next.js frontend source code
+│   ├── app/                 # App Router (pages & layouts)
+│   ├── components/ui/       # Shared UI components (LandingPage, SocialApp)
+│   └── utils/supabase/      # Supabase client configurations
+├── .env                     # Environment variables (secrets)
+├── .gitignore               # Files to ignore (e.g., .env, node_modules)
+├── next.config.ts           # Next.js configuration
+├── package.json             # Frontend dependencies & scripts
+└── README.md                # Project documentation
+
+## Server Requirements
+Install the following on a windows Server:
+
+- Python 3.10 or newer
+- Node.js 18 or newer
+
+Python setup:
+
+python -m venv venv
+.\venv\Scripts\activate
+uvicorn main:app --reload
+
+Frontend setup:
+
+cd kindnet-app
+npm install 
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Backend Configuration
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Copy '.env.example' to '.env' in the project root and update the values for the project server
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+# Database Configuration
+SUPABASE_URL=https://sithgiijjjuikjeayzjbc.supabase.co
+SUPABASE_ANON_KEY=your_anon_key_here
 
-## Learn More
+For Supabase Anon Key, can retrieve it from the Supabase Settings > API > Anon Key
 
-To learn more about Next.js, take a look at the following resources:
+## Running the Application (Frontend)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Open Command Prompt
+Please navigate to D: Bernadette Lee Pei Chen/kindnet-app before starting
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+cd kindnet-app
+npm run dev
 
-## Deploy on Vercel
+User log in:
+1.
+email: burney@gmail.com
+password: 1234567
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+2.
+daniel@gmail.com
+password: 1234567
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Alternatively create a new user by registration. Emails used can be fake. Email verification has been disable for easier use.
+
+Note: Those 16 and younger cannot register for an account
+
+Admin log in:
+1. 
+admin@gmail.com
+password: 1234567
+
+## Running the Backend
+
+Open a second Command Prompt:
+
+cd kindnet-backend
+venv\Scripts\activate
+uvicorn main:app --reload
+
+## To close app
+1. Close tab
+2. Navigate to frontend CMD and press CTRL + C once.
+3. Navigate to backend CMD and press CTRL + C twice.
