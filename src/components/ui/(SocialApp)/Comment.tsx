@@ -168,7 +168,7 @@ export default function CommentDrawer({
     try {
       const { data: comments, error } = await supabase
         .from('comments')
-        .select('*, profiles!author_id (account_tag, first_name, last_name, avatar_url)')
+        .select('*, status, profiles!author_id (account_tag, first_name, last_name, avatar_url)')
         .eq('post_id', post_id)
         .order('created_at', { ascending: true });
 
@@ -480,9 +480,8 @@ export default function CommentDrawer({
     const { data: { user } } = await supabase.auth.getUser();
     if (!user || !comment) return;
 
-    // 1. Submit the report (NO update to comments.is_hidden here!)
-    // This keeps the comment visible to everyone else, but we will filter it locally.
-    const { error } = await supabase.from('reports').insert({
+    // 1. Submit the report to the reports table
+    const { error: reportError } = await supabase.from('reports').insert({
       comment_id: comment.comment_id,
       post_id: comment.post_id,
       reporter_id: user.id,
@@ -493,22 +492,20 @@ export default function CommentDrawer({
       snapshot_toxicity_category: comment.toxicity_category
     });
 
-    // 2. ADD THIS: Update the comment status to 'reported'
-    const { error: updateError } = await supabase
-      .from('comments')
-      .update({ status: 'reported' })
-      .eq('comment_id', comment.comment_id);
+    // 2. Call the RPC to update the comment status to 'reported'
+    const { error: rpcError } = await supabase.rpc('report_comment', { 
+      p_comment_id: comment.comment_id 
+    });
 
-    if (!error) {
+    if (!reportError && !rpcError) {
       triggerToast("Report sent! Comment hidden from your view.", "success");
       setIsReportModalOpen(false);
 
-      // Manually update the state so the filter catches it instantly
+      // Update local state so it hides immediately
       setUserReports(prev => [...prev, comment.comment_id]);
-      
       fetchComments(true); 
     } else {
-      triggerToast("Error submitting report","error");
+      triggerToast("Error processing report", "error");
     }
   };
 
@@ -713,7 +710,8 @@ export default function CommentDrawer({
                   const isExpanded = expandedThreads[comment.comment_id];
                   
                   // SELF-REPORT
-                  const isReportedByMe = userReports.includes(comment.comment_id);
+                  const isReportedByMe = comment.status === 'reported';
+                  // const isReportedByMe = userReports.includes(comment.comment_id);
 
                   return (
                     <div key={comment.comment_id} className="space-y-4">
@@ -771,13 +769,13 @@ export default function CommentDrawer({
                                   </span>
                                 </div>
                               ) : isReportedByMe ? (
-      <div className="bg-zinc-800/30 border border-zinc-700/50 rounded-lg p-3 my-2 flex items-center gap-3">
-        <AlertCircle size={16} className="text-zinc-500 shrink-0" />
-        <span className="text-[11px] text-zinc-400 italic">
-          You have reported this comment. It is hidden from your view.
-        </span>
-      </div>
-    ) : (
+                                <div className="bg-zinc-800/30 border border-zinc-700/50 rounded-lg p-3 my-2 flex items-center gap-3">
+                                  <AlertCircle size={16} className="text-zinc-500 shrink-0" />
+                                  <span className="text-[11px] text-zinc-400 italic">
+                                   Comment is reported for cyberbullying. It is hidden from your view.
+                                  </span>
+                                </div>
+                              ) : (
                                   <p className="text-gray-200 text-[13px] leading-relaxed">
                                     <span className="font-bold mr-2 text-purple-400">@{comment.profiles?.account_tag}</span>
                                     {comment.content}
@@ -787,62 +785,44 @@ export default function CommentDrawer({
                             )}
                           </div>
                           
-                          {/* 3-DOT MENU WITH HOVER LOGIC */}
-                          <div className={`relative transition-opacity duration-200 ${activeMenuId === comment.comment_id ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
-                            <MoreHorizontal 
-                              size={16} 
-                              className="text-gray-600 hover:text-white cursor-pointer ml-2" 
-                              onClick={() => setActiveMenuId(activeMenuId === comment.comment_id ? null : comment.comment_id)} 
-                            />
-                            
-                            {activeMenuId === comment.comment_id && (
-                            <div className="absolute right-0 mt-2 w-28 bg-zinc-900 border border-white/10 rounded-xl shadow-2xl z-20 py-1 overflow-hidden">
-                              
-                              {/* 🛡️ MODERATION CHECK: If comments are disabled, only allow Flag/Track Report, or show Locked */}
-                              {postData.comments_enabled ? (
-                                <>
-                                  {currentUserId === comment.author_id ? (
-                                    <>
-                                      <button 
-                                        className="w-full text-left px-4 py-2 text-[10px] text-gray-300 hover:bg-purple-500 font-bold" 
-                                        onClick={() => { setEditingCommentId(comment.comment_id); setEditText(comment.content); setActiveMenuId(null); }}
-                                      >
-                                        Edit
-                                      </button>
-                                      <button 
-                                        className="w-full text-left px-4 py-2 text-[10px] text-red-500 hover:bg-red-500/10 font-bold" 
-                                        onClick={() => { setDeleteConfirmId(comment.comment_id); setActiveMenuId(null); }}
-                                      >
-                                        Delete
-                                      </button>
-                                    </>
-                                  ) : (
-                                    !userReports.includes(comment.comment_id) ? (
-                                      <button 
-                                        className="w-full text-left px-3 py-2 text-[10px] text-gray-400 hover:bg-zinc-800 font-bold" 
-                                        onClick={() => { setReportedCommentId(comment.comment_id); setIsReportModalOpen(true); setActiveMenuId(null); }}
-                                      >
-                                        Report Comment
-                                      </button>
-                                    ) : (
-                                      <button 
-                                        className="w-full text-left px-4 py-2 text-[10px] text-purple-400 hover:bg-zinc-800 font-bold"
-                                        onClick={() => { triggerToast("This report is currently pending admin review.", "success"); setActiveMenuId(null); }}
-                                      >
-                                        Track Report
-                                      </button>
-                                    )
-                                  )}
-                                </>
-                              ) : (
-                                // When comments are disabled, provide no author actions, only show a locked state
-                                <div className="px-4 py-2 text-[10px] text-zinc-500 font-bold text-center italic">
-                                  Locked
-                                </div>
-                              )}
-                            </div>
-                          )}
-                        </div>
+                          {/* 3-DOT MENU: Only render if not shielded or admin_hidden */}
+{(comment.status !== 'shielded' && comment.status !== 'admin_hidden') && (
+  <div className={`relative transition-opacity duration-200 ${activeMenuId === comment.comment_id ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
+    <MoreHorizontal 
+      size={16} 
+      className="text-gray-600 hover:text-white cursor-pointer ml-2" 
+      onClick={() => setActiveMenuId(activeMenuId === comment.comment_id ? null : comment.comment_id)} 
+    />
+    
+    {activeMenuId === comment.comment_id && (
+      <div className="absolute right-0 mt-2 w-28 bg-zinc-900 border border-white/10 rounded-xl shadow-2xl z-20 py-1 overflow-hidden">
+        {postData.comments_enabled ? (
+          <>
+            {currentUserId === comment.author_id ? (
+              <>
+                <button className="w-full text-left px-4 py-2 text-[10px] text-gray-300 hover:bg-purple-500 font-bold" onClick={() => { setEditingCommentId(comment.comment_id); setEditText(comment.content); setActiveMenuId(null); }}>Edit</button>
+                <button className="w-full text-left px-4 py-2 text-[10px] text-red-500 hover:bg-red-500/10 font-bold" onClick={() => { setDeleteConfirmId(comment.comment_id); setActiveMenuId(null); }}>Delete</button>
+              </>
+            ) : (
+              // If status is 'reported', show label; otherwise show Report button
+              comment.status === 'reported' ? (
+                <div className="w-full text-left px-4 py-2 text-[10px] text-zinc-500 font-bold italic text-center">
+                  Reported
+                </div>
+              ) : (
+                <button className="w-full text-left px-3 py-2 text-[10px] text-gray-400 hover:bg-zinc-800 font-bold" onClick={() => { setReportedCommentId(comment.comment_id); setIsReportModalOpen(true); setActiveMenuId(null); }}>
+                  Report Comment
+                </button>
+              )
+            )}
+          </>
+        ) : (
+          <div className="px-4 py-2 text-[10px] text-zinc-500 font-bold text-center italic">Locked</div>
+        )}
+      </div>
+    )}
+  </div>
+)}
                         </div>
                         <div className="flex items-center gap-4 mt-2 text-[9px] text-gray-500 font-bold uppercase tracking-tighter">
                           <span>{formatTimeShort(comment.created_at)}</span>
