@@ -660,6 +660,8 @@ export default function CommentDrawer({
                     <div className="flex flex-col flex-1">
                       <div className="flex items-center gap-2 mb-1">
                         <span className="font-bold text-purple-400 text-[13px]">{postAuthor}</span>
+
+                        
                         <span className="text-[10px] text-zinc-500 font-bold uppercase tracking-widest">
                           {formatTimeShort(postData.created_at)}
                         </span>
@@ -724,9 +726,18 @@ export default function CommentDrawer({
                       <div className="flex flex-col flex-1">
                         <div className="flex items-start justify-between">
                           <div className="flex-1">
+                            {(isShieldHidden && isAuthor) && (
+                              <div className="flex items-center gap-1 mt-1 mb-2">
+                                <div className="bg-blue-500/20 border border-blue-500/30 text-blue-400 text-[8px] px-3 py-1 rounded-full font-bold uppercase tracking-wider flex items-center gap-1.5">
+                                  <Lock size={9} />
+                                  Comment Hidden
+                                </div>
+                              </div>
+                            )}
                             {editingCommentId === comment.comment_id ? (
                               <div className="mt-1 flex flex-col gap-2">
                                 <input autoFocus className="bg-zinc-800 border border-purple-500/50 rounded-lg px-3 py-2 text-[13px] text-white outline-none w-full" value={editText} onChange={(e) => setEditText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleEditComment(comment.comment_id)} />
+                                
                                 <div className="flex gap-3">
                                   <button 
                                     onClick={() => handleEditComment(comment.comment_id)} className="text-[10px] text-purple-400 font-bold uppercase"
