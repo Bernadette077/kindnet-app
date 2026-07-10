@@ -698,7 +698,8 @@ export default function CommentDrawer({
                   const isAdminHidden = comment.status === 'admin_hidden';
 
                   // SHIELD HIDDEN
-                  const isShieldHidden = comment.shield_interventions && comment.shield_interventions.length > 0;
+                  const isShieldHidden = comment.status === 'shielded';
+                  // comment.shield_interventions && comment.shield_interventions.length > 0;
                   const isAuthor = comment.author_id === currentUserId;
 
                   const replies = comments.filter(r => r.parent_id === comment.comment_id);
