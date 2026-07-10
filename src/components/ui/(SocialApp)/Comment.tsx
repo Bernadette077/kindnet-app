@@ -493,6 +493,12 @@ export default function CommentDrawer({
       snapshot_toxicity_category: comment.toxicity_category
     });
 
+    // 2. ADD THIS: Update the comment status to 'reported'
+    const { error: updateError } = await supabase
+      .from('comments')
+      .update({ status: 'reported' })
+      .eq('comment_id', comment.comment_id);
+
     if (!error) {
       triggerToast("Report sent! Comment hidden from your view.", "success");
       setIsReportModalOpen(false);
@@ -701,14 +707,13 @@ export default function CommentDrawer({
 
                   // SHIELD HIDDEN
                   const isShieldHidden = comment.status === 'shielded';
-                  // comment.shield_interventions && comment.shield_interventions.length > 0;
                   const isAuthor = comment.author_id === currentUserId;
 
                   const replies = comments.filter(r => r.parent_id === comment.comment_id);
                   const isExpanded = expandedThreads[comment.comment_id];
                   
-                  // Define states for hiding
-                  const isReportedByMe = !!comment.isReportedByMe;
+                  // SELF-REPORT
+                  const isReportedByMe = userReports.includes(comment.comment_id);
 
                   return (
                     <div key={comment.comment_id} className="space-y-4">
