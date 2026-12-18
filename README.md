@@ -39,8 +39,8 @@ The application is organized into five core modules tailored for proactive safet
 
 ## 🧠 Intelligent Methods
 
-- **Pre-Trained Language Models:** Two fine-tuned transformer models classify Malay text into cyberbullying categories and predict toxicity scores respectively, running as a pre-posting check before comments are published.
-- **Natural Language Processing (NLP):** Handles linguistic preprocessing—including tokenization, normalization, and noise reduction—to properly format informal Malay comments for the models.
+- **Pre-Trained Language Models:** Two fine-tuned **MelayuBERT** (`StevenLimcorn/MelayuBERT`) models run as a pre-posting check before comments are published. One pairs MelayuBERT with a Bi-LSTM layer to classify comments into cyberbullying categories, and the other uses a regression head to predict a toxicity score.
+- **Natural Language Processing (NLP):** Handles text preprocessing, including tokenization, normalization, and noise reduction, to format informal Malay comments for the models.
 
 ## 🏗️ Technologies Used
 
