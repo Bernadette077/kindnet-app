@@ -51,8 +51,6 @@ The application is organized into five core modules tailored for proactive safet
 | **AI Inference Service** | Python, FastAPI, PyTorch, Hugging Face | Serving the fine-tuned Malay NLP models as an API |
 | **Model Training** | Google Colab, Python | Data preprocessing, analysis, and model fine-tuning |
 | **Database & Auth** | Supabase (PostgreSQL) | Data storage, real-time updates, and user authentication |
-| **Deployment** | Vercel | Hosting the web application |
-| **Design & Version Control** | Figma, Draw.io, GitHub, VS Code | UI/UX design, architecture diagrams, development, and version control |
 
 ## 📂 Project Structure
 
