@@ -7,7 +7,34 @@
 
 **KindNet** is a full-stack social media web application developed at **Universiti Sains Malaysia (USM)** to promote safer online communication among Malaysian youths (aged 13–24). Unlike platforms that rely solely on reactive takedowns after harm occurs, KindNet runs a **pre-posting check** on comments before they are published—returning a toxicity score, label, and cyberbullying category to notify users if harmful language is detected. Rather than strictly blocking comments, the app gives users the choice to revise their message or proceed with posting. It pairs this proactive intervention with personalized bullying analytics and gamified **Kindness Missions** to encourage prosocial digital habits.
 
+<details>
+<summary><b>📸 Click to view KindNet Screenshots</b></summary>
+<br>
 
+<p align="center">
+  <b>Main Feed &amp; Social Interface &nbsp;&nbsp; | &nbsp;&nbsp; Pre-Posting Cyberbullying Check</b><br><br>
+  <img src="https://github.com/user-attachments/assets/1b51f7c6-8770-4c60-a16d-be3acbf2dce6" alt="KindNet Main Feed" width="48%" />
+  &nbsp;
+  <img src="https://github.com/user-attachments/assets/86b78128-6e86-4bee-bb2b-084c4a1c5bba" alt="Pre-Posting Cyberbullying Detection" width="48%" />
+</p>
+<br>
+
+<p align="center">
+  <b>Bullying Analytics Dashboard &nbsp;&nbsp; | &nbsp;&nbsp; Victim Analytics Dashboard</b><br><br>
+  <img src="https://github.com/user-attachments/assets/e77e3168-037d-47aa-be93-0db7e14758e5" alt="Bullying Analytics Dashboard" width="48%" />
+  &nbsp;
+  <img src="https://github.com/user-attachments/assets/f9b11a7c-ea1f-41df-894c-7a8a981354de" alt="Victim Analytics Dashboard" width="48%" />
+</p>
+<br>
+
+<p align="center">
+  <b>Deep Dive into Victim Post &nbsp;&nbsp; | &nbsp;&nbsp; Kindness Missions Page</b><br><br>
+  <img src="https://github.com/user-attachments/assets/7118755f-3e3f-47c1-a897-99a508334067" alt="Victim Post" width="48%" />
+  &nbsp;
+  <img src="https://github.com/user-attachments/assets/8655487f-74b1-4370-8938-132aa098ac0c" alt="Kindness Missions Page" width="48%" />
+</p>
+
+</details>
 
 ## ✨ Key Features by Module
 
